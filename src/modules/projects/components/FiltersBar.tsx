@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuCheckboxItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
@@ -105,11 +106,11 @@ export function FiltersBar({ filters, participants, locations, meId, onFilters, 
         <button
           type="button"
           className={styles["proj-pill"]}
-          aria-pressed={filters.includeCrossShop}
-          data-active={filters.includeCrossShop ? "true" : undefined}
+          aria-pressed={!filters.includeCrossShop}
+          data-active={!filters.includeCrossShop ? "true" : undefined}
           onClick={() => onFilters({ ...filters, includeCrossShop: !filters.includeCrossShop })}
         >
-          Cross-shop
+          {!filters.includeCrossShop ? "No cross-shop" : "Cross-shop"}
         </button>
       </div>
 
@@ -123,14 +124,15 @@ export function FiltersBar({ filters, participants, locations, meId, onFilters, 
           }
         />
         <DropdownMenuContent align="start" sideOffset={4}>
-          <DropdownMenuLabel>Assignee</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuCheckboxItem
-            checked={filters.assignee === "me"}
-            onClick={() => onFilters({ ...filters, assignee: filters.assignee === "me" ? null : "me" })}
-          >
-            Me
-          </DropdownMenuCheckboxItem>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Assignee</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={filters.assignee === "me"}
+              onClick={() => onFilters({ ...filters, assignee: filters.assignee === "me" ? null : "me" })}
+            >
+              Me
+            </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
             checked={filters.assignee === "unassigned"}
             onClick={() =>
@@ -153,6 +155,7 @@ export function FiltersBar({ filters, participants, locations, meId, onFilters, 
                 </DropdownMenuCheckboxItem>
               );
             })}
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
 

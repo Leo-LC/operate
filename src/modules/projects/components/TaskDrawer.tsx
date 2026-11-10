@@ -100,6 +100,7 @@ function relTime(iso: string): string {
   const ms = new Date(iso).getTime() - Date.now();
   const days = Math.round(ms / 86_400_000);
   if (Math.abs(days) > 3) return fmtTime.format(new Date(iso)) ?? iso;
+  if (Math.abs(ms) < 60_000) return "just now";
   const hours = Math.round(ms / 3_600_000);
   if (Math.abs(hours) > 2) return fmtRel.format(hours, "hours");
   const mins = Math.round(ms / 60_000);
@@ -353,7 +354,7 @@ export function TaskDrawer({
       open={open}
       onClose={onClose}
       width={520}
-      contentClassName={styles["proj-drawer"]}
+      contentClassName={`${styles["proj-drawer"]} proj-portal`}
       title={isEdit ? (task?.archivedAt ? `${STATUS_LABELS[task.status]} · Archived` : STATUS_LABELS[task?.status ?? "ideas"]) : "New task"}
       description={
         isEdit && task
@@ -424,7 +425,7 @@ export function TaskDrawer({
           <textarea
             className={styles["proj-textarea"]}
             value={draft.description}
-            rows={4}
+            rows={3}
             placeholder="Plain text — line breaks are kept"
             onChange={(e) => set("description", e.target.value)}
           />

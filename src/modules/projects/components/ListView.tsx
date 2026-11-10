@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
@@ -166,15 +167,17 @@ function ListRow({
           />
           <DropdownMenuContent align="end" sideOffset={4} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
             <DropdownMenuItem onClick={() => onOpen(task)}>Open details</DropdownMenuItem>
-            <DropdownMenuLabel>Move to…</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {(Object.keys(LABELS) as ProjectStatus[])
-              .filter((s) => s !== task.status)
-              .map((s) => (
-                <DropdownMenuItem key={s} onClick={() => onMoveTo(task, s)}>
-                  {LABELS[s]}
-                </DropdownMenuItem>
-              ))}
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Move to…</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {(Object.keys(LABELS) as ProjectStatus[])
+                .filter((s) => s !== task.status)
+                .map((s) => (
+                  <DropdownMenuItem key={s} onClick={() => onMoveTo(task, s)}>
+                    {LABELS[s]}
+                  </DropdownMenuItem>
+                ))}
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

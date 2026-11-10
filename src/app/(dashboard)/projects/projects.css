@@ -6,7 +6,8 @@
    ========================================================================== */
 
 /* ── Light ── */
-html:not(.dark) .proj {
+html:not(.dark) .proj,
+html:not(.dark) .proj-portal {
   --ui-canvas: #f6f5f2;
   --ui-panel: #ffffff;
   --ui-panel-2: #f2f1ee;
@@ -33,7 +34,8 @@ html:not(.dark) .proj {
 }
 
 /* ── Dark ── */
-.dark .proj {
+.dark .proj,
+.dark .proj-portal {
   --ui-canvas: #141516;
   --ui-panel: #1d1f21;
   --ui-panel-2: #26282b;
@@ -61,7 +63,8 @@ html:not(.dark) .proj {
 }
 
 /* ── Bridge to the legacy token names used by reused primitives ── */
-.proj {
+.proj,
+.proj-portal {
   --canvas: var(--ui-canvas);
   --bg: var(--ui-canvas);
   --bg-2: var(--ui-panel-2);
@@ -115,10 +118,8 @@ html:not(.dark) .proj {
   color: var(--ui-fg-1);
 }
 
-/* Portalled popovers/drawers live outside the DOM subtree: re-scope tokens. */
-.proj-portal {
-  --canvas: var(--proj-bridge-canvas, var(--ui-canvas));
-}
+/* Portalled popovers/drawers re-scope the same tokens via `.proj-portal`
+   (see the blocks above) — callers pass the class on portalled content. */
 
 @media (prefers-reduced-motion: no-preference) {
   .proj-enter {

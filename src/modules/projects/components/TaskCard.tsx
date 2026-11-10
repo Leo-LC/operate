@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
@@ -96,15 +97,17 @@ export function TaskCardContent({
             />
             <DropdownMenuContent align="end" sideOffset={4}>
               <DropdownMenuItem onClick={() => onOpen(task)}>Open details</DropdownMenuItem>
-              <DropdownMenuLabel>Move to…</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {(Object.keys(STATUS_LABELS) as ProjectStatus[])
-                .filter((s) => s !== task.status)
-                .map((s) => (
-                  <DropdownMenuItem key={s} onClick={() => onMoveTo(task, s)}>
-                    {STATUS_LABELS[s]}
-                  </DropdownMenuItem>
-                ))}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Move to…</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {(Object.keys(STATUS_LABELS) as ProjectStatus[])
+                  .filter((s) => s !== task.status)
+                  .map((s) => (
+                    <DropdownMenuItem key={s} onClick={() => onMoveTo(task, s)}>
+                      {STATUS_LABELS[s]}
+                    </DropdownMenuItem>
+                  ))}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

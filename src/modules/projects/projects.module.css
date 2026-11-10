@@ -197,6 +197,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
   font-size: 12px;
   color: var(--ui-fg-3);
 }
@@ -613,7 +614,7 @@
 .proj-drawer-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 0 0 8px;
 }
 
