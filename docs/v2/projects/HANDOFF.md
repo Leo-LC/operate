@@ -43,60 +43,45 @@ The stack expects a scratch DB prepared from the migration (see
 `VERIFICATION.md` §2). Docker is unavailable on this machine, which is why the
 QA stack uses plain Postgres 16 + PostgREST instead of `supabase start`.
 
-## 3. Migration procedure (the only blocking release step)
+## 3. Migration procedure
 
-**Nothing has been applied to the hosted project.** Before go-live:
+**Applied to the hosted project on 2026-11-10** (project `ssopezpkwzuwttzhxtmt`)
+with `npx supabase db push --remote --yes`, excluding the pre-existing
+Loyverse migration (still deliberately unapplied — its own HANDOFF decision).
+Applied via the migration file only; the hosted DB keeps its history intact.
+For other environments, apply `supabase/migrations/20261110120000_projects_module.sql`
+through the normal migration channel.
 
-1. `supabase/migrations/20261110120000_projects_module.sql` must be applied to
-   the hosted database through the normal migration channel
-   (`npx supabase migration up` on the linked project or the team's usual SQL
-   runner). It is additive: new tables + policies + RPC + one CHECK-constraint
-   extension on `user_module_access`; it touches nothing else.
-2. Provision the two participants (below).
-3. Nothing else — no env var changes, no cron, no schema backfills.
+## 4. Access provisioning — done (2026-11-10)
 
-## 4. Access provisioning (explicit, required)
+`project_participants` holds exactly three rows — Leo's two own addresses (same
+person) and Pierre:
 
-Access is **only** the `project_participants` allowlist (deliberately separate
-from the owner/admin bypass):
+- leo.lecee@gmail.com (39db3360…-a86a-4af3-ae51-0a04a41c0c61)
+- leo@capybaracoffeethailand.com (c04b1290-…-2df16861f19f)
+- pierre@capybaracoffeethailand.com (a7bfa67b-…-4b54-8464-f00bb8473ffd)
 
-```sql
--- idempotent provisioning for the two named users
-INSERT INTO project_participants (user_id, added_by)
-SELECT id, id FROM users WHERE email IN ('leo.lecee@gmail.com',
-                                        'pierre@capybaracoffeethailand.com')
-ON CONFLICT (user_id) DO NOTHING;
-```
+`bookings@…` stays excluded (functional mailbox). `bookings@` and any other
+account bounce politely; the API returns 401/403. The hosted run also seeded
+`user_module_access` visibility rows for Leo + Pierre (Admin UI list only —
+not an access grant).
 
-Recommended companion (Admin UI visibility only — *not* an access grant, but it
-lets the Admin module list show it):
-
-```sql
-INSERT INTO user_module_access (user_id, module_key, can_read, can_write, granted_by, granted_at)
-SELECT id, 'projects', true, true, id, now() FROM users
- WHERE email IN ('leo.lecee@gmail.com','pierre@capybaracoffeethailand.com')
-ON CONFLICT (user_id, module_key) DO NOTHING;
-```
-
-Optionally run the "Demo ·" seeded tasks are **only in the local scratch DB** —
-the hosted database starts completely empty. Anyone not listed sees the module
-redirect (`/projects` → `/home`) and every API call returns 401/403.
-
-One prerequisite for live use: both named users must have rows in the `users`
-table of the hosted DB (they log in through the existing credentials/Google
-flow, so this is normally already true).
+End-to-end verified against the hosted DB through `npm run dev`: unauth → 401,
+Leo & Pierre → board, create/edit shared, stale write → 409, stranger → rejected.
 
 ## 5. Outstanding release checklist
 
-1. Apply the migration remotely (see §3).
-2. Insert the two `project_participants` rows (+ optional visibility grants).
-3. Verify `/projects` as each participant; spot-check one create/move/comment.
+1. ~~Apply the migration remotely~~ — done 2026-11-10.
+2. ~~Provision participants~~ — done 2026-11-10 (§4).
+3. Spot-check `/projects` as each participant; spot-check one create/move/comment
+   — done via the hosted session (one task created then shared/edited).
 4. Decide nothing else — polling interval (12 s), board cursor limits
    (1000 tasks on a full load) and the 240-char title / 50 checklist /
    10 links caps are runtime defaults that can be tuned later without
    schema changes.
 5. The synthetic datasets ("Demo ·", "Perf QA ·") exist **only in the local
-   scratch DB** — the hosted database starts completely empty.
+   scratch DB** — the hosted database contains just the single real first task
+   ("Premier test réel · accueil du module"), archive it from the UI if unwanted.
 
 ## 6. Non-goals (standing)
 

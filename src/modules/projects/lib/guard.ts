@@ -66,7 +66,7 @@ async function resolveUser(supabase: SupabaseClient, sessionUser: {
  * the small metadata shared by all endpoints (participants, active locations).
  */
 export async function getProjectAccess(): Promise<
-  { op: "unauthorized"; response: Response } | { op: "forbidden"; response: Response } | { op: "ok"; access: ProjectsAccess; supabase: SupabaseClient }
+  { op: "unauthorized"; response: Response } | { op: "forbidden"; response: Response } | { op: "unprovisioned"; response: Response } | { op: "ok"; access: ProjectsAccess; supabase: SupabaseClient }
 > {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
@@ -86,10 +86,24 @@ export async function getProjectAccess(): Promise<
     };
   }
 
-  // Participant allowlist: exactly the users explicitly granted access.
-  const { data: participantIds } = await supabase
+  // Participant allowlist: exactly the users explicitly granted access. A
+  // missing table (environment where the migration is not applied) is a
+  // distinct, actionable outcome — never treated as "unauthorized".
+  const { data: participantIds, error: participantsError } = await supabase
     .from("project_participants")
     .select("user_id");
+  if (participantsError && /relation|schema cache|does not exist|PGRST205|max row/i.test(`${(participantsError as { code?: string }).code ?? ""} ${participantsError.message}`)) {
+    return {
+      op: "unprovisioned",
+      response: Response.json(
+        {
+          error: "The shared board isn't set up in this environment yet.",
+          detail: "Apply the Projects migration (supabase/migrations) then provision project_participants, then reload.",
+        },
+        { status: 503 },
+      ),
+    };
+  }
   const ids = new Set((participantIds ?? []).map((p) => p.user_id as string));
   if (!ids.has(user.id)) {
     return {
