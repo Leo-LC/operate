@@ -5,7 +5,7 @@ import { writeAuditLog } from "@/modules/admin/lib/audit";
 import type { ModuleKey } from "@/core/permissions/types";
 
 const VALID_MODULES: ModuleKey[] = [
-  "reviews", "documents", "animals", "schedules", "accounting", "reports", "contacts", "wiki", "brand", "loyverse", "loyverse_preview", "challenges", "attendance", "payments", "direction",
+  "reviews", "documents", "animals", "schedules", "accounting", "reports", "contacts", "wiki", "brand", "loyverse", "loyverse_preview", "challenges", "attendance", "payments", "direction", "projects",
 ];
 
 /** Sub-module grants (module_key avec un point) — cf. direction.coffre. */

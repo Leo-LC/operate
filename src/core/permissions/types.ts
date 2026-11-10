@@ -17,7 +17,8 @@ export type ModuleKey =
   | "direction"
   | "treasury"
   | "loyverse-sandbox"
-  | "customer-insights";
+  | "customer-insights"
+  | "projects";
 
 export type GlobalRole = "owner" | "admin" | "member" | "reviewer" | "direction";
 export type SessionRole = GlobalRole | "staff";
