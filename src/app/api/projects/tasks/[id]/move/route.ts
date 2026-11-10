@@ -45,10 +45,10 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!["append", "top", "after", "before"].includes(mode)) {
     return Response.json({ error: "Invalid move mode." }, { status: 400 });
   }
-  if (mode === "after" && (typeof body.afterId !== "string" || !isValidUuid(body.afterId as string))) {
+  if ((mode === "after" || mode === "before") && (typeof body.afterId !== "string" || !isValidUuid(body.afterId as string))) {
     return Response.json({ error: "Missing reference task." }, { status: 400 });
   }
-  const afterId = mode === "after" ? (body.afterId as string) : null;
+  const afterId = mode === "after" || mode === "before" ? (body.afterId as string) : null;
 
   // Pre-read for the activity record + fast conflict feedback (the RPC still
   // verifies the version atomically).
