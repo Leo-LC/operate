@@ -75,6 +75,25 @@
   background: var(--ui-negative-soft);
 }
 
+.proj-noaccess {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--ui-warn);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-warn-soft);
+  color: var(--ui-warn);
+  font-size: 13px;
+  padding: 18px 20px;
+  margin-top: 12px;
+  max-width: 560px;
+}
+
+.proj-noaccess-title {
+  font-size: 14px;
+  font-weight: 550;
+}
+
 .proj-dot {
   width: 8px;
   height: 8px;

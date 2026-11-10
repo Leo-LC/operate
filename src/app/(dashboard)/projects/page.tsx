@@ -3,13 +3,15 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getProjectAccess } from "@/modules/projects/lib/guard";
 import { ProjectsClient } from "@/modules/projects/components/ProjectsClient";
+import { NoAccessPanel } from "@/modules/projects/components/NoAccessPanel";
 import "./projects.css";
 
 /**
  * Projects — private shared board (explicit two-participant allowlist).
  * The server component authorizes before rendering anything: participants
- * only. Unauthorized accounts are redirected; an environment missing the
- * Projects tables renders an honest "not ready yet" state instead.
+ * only. An authorized session that is NOT on the allowlist gets an explicit,
+ * actionable state (with a switch-account button) instead of a silent
+ * redirect; users not signed in at all are routed to the login page.
  */
 export default async function ProjectsPage() {
   const session = await getServerSession(authOptions);
@@ -49,5 +51,9 @@ export default async function ProjectsPage() {
       </div>
     );
   }
-  redirect("/home");
+  return (
+    <div className="proj">
+      <NoAccessPanel email={session.user.email} />
+    </div>
+  );
 }
