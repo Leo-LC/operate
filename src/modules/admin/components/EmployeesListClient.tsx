@@ -808,7 +808,7 @@ export function EmployeesListClient({ locations }: Props) {
               tabs={[
                 { value: "list", label: "List" },
                 { value: "matrix", label: "Documents" },
-                { value: "top_level", label: "Top level" },
+                { value: "top_level", label: "Associés" },
               ]}
               ariaLabel="Employees view"
               variant="segmented"

@@ -1,19 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2Icon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { Drawer } from "@/components/ui/drawer";
-import { Pill } from "@/components/ui/pill";
+import { Modal } from "@/components/ui/modal";
+import { ShopSingleSelect } from "@/components/ui/filters";
 import type { AdminLocation } from "@/modules/admin/types";
 import { THAI_BANKS } from "@/modules/admin/components/EmployeeForm";
 import { formatThaiBankAccount } from "@/modules/admin/lib/thai-bank-account";
 import { EmployeeDocumentsSection } from "@/modules/admin/components/EmployeeDocumentsSection";
 
 /**
- * Onglet « Top level » du module Employees : les boss et les associés.
+ * Onglet « Associés » du module Employees : les boss et les associés.
  * Comme les employés, ils sont liés à des shops ; sans la partie Compensation,
  * avec plusieurs comptes en banque et une section documents (passeport…).
  * Source de vérité de la saisie des dépôts (Direction › Coffre).
@@ -24,6 +24,7 @@ interface BankAccount {
   bank: string;
   label: string | null;
   accountNumber: string | null;
+  holderName: string | null;
 }
 
 interface TopLevelPerson {
@@ -38,13 +39,9 @@ interface TopLevelPerson {
 
 interface DraftPerson {
   name: string;
-  role: "boss" | "associé";
   shopIds: Set<string>;
   banks: BankAccount[];
 }
-
-const ROLE_LABEL: Record<string, string> = { boss: "Boss", "associé": "Associé" };
-const ROLE_TONE: Record<string, "bronze" | "neutral"> = { boss: "bronze", "associé": "neutral" };
 
 const INPUT_CLASS =
   "w-full rounded-[var(--r-sm)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--fg)] outline-none transition-colors focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] disabled:opacity-60";
@@ -54,7 +51,11 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 }
 
 function emptyDraft(): DraftPerson {
-  return { name: "", role: "associé", shopIds: new Set(), banks: [] };
+  return { name: "", shopIds: new Set(), banks: [] };
+}
+
+function shortName(name: string): string {
+  return name.replace(/^Capybara Coffee\s*/i, "").trim() || name;
 }
 
 export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[] }) {
@@ -62,7 +63,8 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [shopFilter, setShopFilter] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftPerson>(emptyDraft());
   const [saving, setSaving] = useState(false);
@@ -100,14 +102,13 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
     setFormError(null);
     setDocsBase(null);
     setEditingDocs([]);
-    setDrawerOpen(true);
+    setModalOpen(true);
   }
 
   function openEdit(person: TopLevelPerson) {
     setEditingId(person.id);
     setDraft({
       name: person.name,
-      role: person.role === "boss" ? "boss" : "associé",
       shopIds: new Set(person.shops.map((s) => s.locationId)),
       banks: person.bankAccounts.map((b) => ({ ...b })),
     });
@@ -115,8 +116,8 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
     const base = `/api/admin/top-level-people/${person.id}/documents`;
     setDocsBase(base);
     setEditingDocs([]);
-    setDrawerOpen(true);
-    // Charge les documents pour l'édition (la route renvoie un tableau brut).
+    setModalOpen(true);
+    // Charge les documents (la route renvoie un tableau brut).
     void (async () => {
       try {
         const res = await fetch(base, { cache: "no-store" });
@@ -143,7 +144,7 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
   }
 
   function addBank() {
-    setDraft((d) => ({ ...d, banks: [...d.banks, { bank: "", label: null, accountNumber: null }] }));
+    setDraft((d) => ({ ...d, banks: [...d.banks, { bank: "", label: null, accountNumber: null, holderName: null }] }));
   }
 
   function updateBank(index: number, patch: Partial<BankAccount>) {
@@ -167,9 +168,13 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
     setFormError(null);
     const payload = {
       name: draft.name.trim(),
-      role: draft.role,
       shops: Array.from(draft.shopIds),
-      bankAccounts: draft.banks.map((b) => ({ bank: b.bank, label: b.label, account_number: b.accountNumber })),
+      bankAccounts: draft.banks.map((b) => ({
+        bank: b.bank,
+        label: b.label,
+        account_number: b.accountNumber,
+        holder_name: b.holderName,
+      })),
     };
     try {
       const res = await fetch(editingId ? `/api/admin/top-level-people/${editingId}` : "/api/admin/top-level-people", {
@@ -182,7 +187,7 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
         throw new Error(err?.error ?? "Enregistrement impossible.");
       }
       toast.success(editingId ? "Personne mise à jour" : "Personne ajoutée");
-      setDrawerOpen(false);
+      setModalOpen(false);
       void load();
     } catch (saveError) {
       setFormError(saveError instanceof Error ? saveError.message : "Enregistrement impossible.");
@@ -191,15 +196,15 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
     }
   }
 
+  const visiblePeople = useMemo(() => {
+    const list = people ?? [];
+    return shopFilter ? list.filter((p) => p.shops.some((s) => s.locationId === shopFilter)) : list;
+  }, [people, shopFilter]);
+
   return (
     <div className="dir-stack">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="dir-panel-title">Boss &amp; associés</h3>
-          <p className="mt-0.5 text-[11px] text-[var(--fg-4)]">
-            Personnes du top level — liées aux shops, comptes en banque et documents. Alimente la saisie des dépôts.
-          </p>
-        </div>
+        <ShopSingleSelect options={locations} value={shopFilter ?? ""} onChange={(id) => setShopFilter(id === "" ? null : id)} allowAll compactMobile allLabel="Tous les shops" />
         <Button onClick={openCreate}>
           <PlusIcon />
           Ajouter une personne
@@ -207,9 +212,9 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
       </div>
 
       {loading && !people ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Chargement">
+        <div className="flex flex-col gap-3" aria-label="Chargement">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-40 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+            <div key={i} className="h-20 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
           ))}
         </div>
       ) : error ? (
@@ -219,54 +224,61 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
           <Button variant="secondary" className="w-fit" onClick={() => void load()}>Réessayer</Button>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {(people ?? []).map((person) => (
+        <div className="flex flex-col gap-3">
+          {visiblePeople.map((person) => (
             <button
               key={person.id}
               type="button"
               className="dir-panel cursor-pointer text-left outline-none transition-colors hover:border-[var(--line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-              style={{ gap: 8 }}
+              style={{ gap: 10 }}
               onClick={() => openEdit(person)}
             >
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="truncate text-[13px] font-semibold text-[var(--fg)]">{person.name}</h3>
-                <Pill tone={ROLE_TONE[person.role] ?? "neutral"} size="sm">{ROLE_LABEL[person.role] ?? person.role}</Pill>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h3 className="truncate text-[15px] font-semibold text-[var(--fg)]">{person.name}</h3>
+                  <PencilIcon className="size-3.5 shrink-0 text-[var(--fg-4)]" />
+                </div>
+                <span className="text-[11px] text-[var(--fg-4)]">
+                  {person.documentsCount > 0 ? `${person.documentsCount} document${person.documentsCount > 1 ? "s" : ""}` : "Aucun document"}
+                </span>
               </div>
-              <p className="text-[11px] text-[var(--fg-4)]">
-                {person.shops.length === 0
-                  ? "Aucun shop lié"
-                  : person.shops.map((s) => s.locationName.replace(/^Capybara Coffee\s*/i, "").trim() || s.locationName).join(" · ")}
-              </p>
-              <div className="flex flex-col gap-1">
-                {person.bankAccounts.length === 0 ? (
-                  <p className="text-[11px] text-[var(--fg-4)]">Aucun compte en banque</p>
-                ) : (
-                  person.bankAccounts.map((b, i) => (
-                    <p key={b.id ?? i} className="font-mono text-[11px] tabular-nums text-[var(--fg-2)]">
-                      {b.bank}
-                      {b.accountNumber ? ` · ${formatThaiBankAccount(b.accountNumber)}` : ""}
-                      {b.label ? ` (${b.label})` : ""}
-                    </p>
-                  ))
-                )}
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <div className="min-w-0">
+                  <FieldLabel>Shops</FieldLabel>
+                  <p className="text-[12px] text-[var(--fg-2)]">
+                    {person.shops.length === 0 ? "—" : person.shops.map((s) => shortName(s.locationName)).join(" · ")}
+                  </p>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <FieldLabel>Comptes en banque</FieldLabel>
+                  {person.bankAccounts.length === 0 ? (
+                    <p className="text-[12px] text-[var(--fg-2)]">—</p>
+                  ) : (
+                    person.bankAccounts.map((b, i) => (
+                      <p key={b.id ?? i} className="text-[12px] tabular-nums text-[var(--fg-2)]">
+                        <span className="font-mono">{b.bank}{b.accountNumber ? ` · ${formatThaiBankAccount(b.accountNumber)}` : ""}</span>
+                        {b.holderName ? <span className="text-[var(--fg-4)]"> — {b.holderName}</span> : null}
+                      </p>
+                    ))
+                  )}
+                </div>
               </div>
-              <p className="text-[11px] text-[var(--fg-4)]">
-                {person.documentsCount > 0 ? `${person.documentsCount} document${person.documentsCount > 1 ? "s" : ""}` : "Aucun document"}
-              </p>
             </button>
           ))}
+          {visiblePeople.length === 0 && (
+            <div className="dir-empty">Aucune personne{shopFilter ? " sur ce shop" : ""}.</div>
+          )}
         </div>
       )}
 
-      <Drawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
         title={editingId ? "Modifier la personne" : "Ajouter une personne"}
-        description="Boss ou associé — lié aux shops, avec ses comptes en banque et ses documents."
-        width={480}
+        width={560}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setDrawerOpen(false)} disabled={saving}>Annuler</Button>
+            <Button variant="ghost" onClick={() => setModalOpen(false)} disabled={saving}>Annuler</Button>
             <Button onClick={() => void save()} disabled={saving}>
               {saving ? <Loader2Icon className="animate-spin" /> : null}
               {editingId ? "Enregistrer" : "Ajouter"}
@@ -279,20 +291,12 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
             <FieldLabel>Nom</FieldLabel>
             <input className={INPUT_CLASS} type="text" value={draft.name} onChange={(e) => setDraftPatch({ name: e.target.value })} disabled={saving} />
           </label>
-          <label className="flex flex-col gap-1.5">
-            <FieldLabel>Rôle</FieldLabel>
-            <select className={INPUT_CLASS} value={draft.role} onChange={(e) => setDraftPatch({ role: e.target.value as "boss" | "associé" })} disabled={saving}>
-              <option value="boss">Boss</option>
-              <option value="associé">Associé</option>
-            </select>
-          </label>
 
           <div className="flex flex-col gap-1.5">
             <FieldLabel>Shops</FieldLabel>
             <div className="flex flex-wrap gap-1.5">
               {locations.map((loc) => {
                 const active = draft.shopIds.has(loc.id);
-                const short = loc.name.replace(/^Capybara Coffee\s*/i, "").trim() || loc.name;
                 return (
                   <button
                     key={loc.id}
@@ -305,12 +309,11 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                         : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--fg-3)] hover:text-[var(--fg)]"
                     }`}
                   >
-                    {short}
+                    {shortName(loc.name)}
                   </button>
                 );
               })}
             </div>
-            <span className="text-[11px] text-[var(--fg-4)]">Sans shop lié, la personne est proposée partout à la saisie des dépôts.</span>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -321,9 +324,7 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                 Ajouter un compte
               </Button>
             </div>
-            {draft.banks.length === 0 && (
-              <p className="text-[11px] text-[var(--fg-4)]">Aucun compte — la saisie des dépôts proposera les banques usuelles.</p>
-            )}
+            {draft.banks.length === 0 && <p className="text-[11px] text-[var(--fg-4)]">Aucun compte.</p>}
             {draft.banks.map((bank, index) => (
               <div key={index} className="flex flex-col gap-1.5 rounded-[var(--r-sm)] bg-[var(--surface-2)] p-2.5">
                 <div className="flex items-center justify-between">
@@ -338,6 +339,14 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                     <option key={b} value={b}>{b}</option>
                   ))}
                 </select>
+                <input
+                  className={INPUT_CLASS}
+                  type="text"
+                  placeholder="Titulaire du compte"
+                  value={bank.holderName ?? ""}
+                  onChange={(e) => updateBank(index, { holderName: e.target.value })}
+                  disabled={saving}
+                />
                 <input
                   className={INPUT_CLASS}
                   type="text"
@@ -362,30 +371,27 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
 
           {editingId && docsBase && (
             <div className="border-t border-[var(--line)] pt-3">
-              <FieldLabel>Documents (passeport, contrat…)</FieldLabel>
-              <div className="mt-2">
-                <EmployeeDocumentsSection
-                  employeeId={editingId}
-                  apiBase={docsBase}
-                  documents={editingDocs as never}
-                  onRefresh={() => {
-                    void (async () => {
-                      try {
-                        const res = await fetch(docsBase, { cache: "no-store" });
-                        if (res.ok) {
-                          const payload = (await res.json()) as Array<Record<string, unknown>>;
-                          setEditingDocs(Array.isArray(payload) ? payload : []);
-                        }
-                      } catch {}
-                      void load();
-                    })();
-                  }}
-                />
-              </div>
+              <EmployeeDocumentsSection
+                employeeId={editingId}
+                apiBase={docsBase}
+                documents={editingDocs as never}
+                onRefresh={() => {
+                  void (async () => {
+                    try {
+                      const res = await fetch(docsBase, { cache: "no-store" });
+                      if (res.ok) {
+                        const payload = (await res.json()) as Array<Record<string, unknown>>;
+                        setEditingDocs(Array.isArray(payload) ? payload : []);
+                      }
+                    } catch {}
+                    void load();
+                  })();
+                }}
+              />
             </div>
           )}
         </div>
-      </Drawer>
+      </Modal>
     </div>
   );
 }

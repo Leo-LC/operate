@@ -32,7 +32,7 @@ export async function GET() {
       ? supabase.from("top_level_people_shops").select("person_id, location_id, locations(name)").in("person_id", personIds)
       : Promise.resolve({ data: [] as Array<Record<string, unknown>> | null, error: null as unknown }),
     personIds.length > 0
-      ? supabase.from("top_level_people_bank_accounts").select("id, person_id, bank, label, account_number").in("person_id", personIds)
+      ? supabase.from("top_level_people_bank_accounts").select("id, person_id, bank, label, account_number, holder_name").in("person_id", personIds)
       : Promise.resolve({ data: [] as Array<Record<string, unknown>> | null, error: null as unknown }),
     supabase.from("employee_documents").select("id, person_id").eq("organization_id", DEFAULT_ORG_ID).not("person_id", "is", null),
   ]);
@@ -45,7 +45,7 @@ export async function GET() {
     list.push({ locationId: String(row.location_id), locationName: location?.name ?? "" });
     shopsByPerson.set(personId, list);
   }
-  const banksByPerson = new Map<string, Array<{ id: string; bank: string; label: string | null; accountNumber: string | null }>>();
+  const banksByPerson = new Map<string, Array<{ id: string; bank: string; label: string | null; accountNumber: string | null; holderName: string | null }>>();
   for (const row of (banksResult.data ?? []) as Array<Record<string, unknown>>) {
     const personId = String(row.person_id);
     const list = banksByPerson.get(personId) ?? [];
@@ -54,6 +54,7 @@ export async function GET() {
       bank: String(row.bank),
       label: row.label === null || row.label === undefined ? null : String(row.label),
       accountNumber: row.account_number === null || row.account_number === undefined ? null : String(row.account_number),
+      holderName: row.holder_name === null || row.holder_name === undefined ? null : String(row.holder_name),
     });
     banksByPerson.set(personId, list);
   }
