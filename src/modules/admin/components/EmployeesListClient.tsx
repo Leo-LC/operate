@@ -13,6 +13,7 @@ import { EMPTY_EMPLOYEE_FORM, NATIONALITIES, THAI_BANKS, type EmployeeFormState 
 import { BankAccountDisplay, BankAccountInput } from "./BankAccountField";
 import { formatThaiBankAccount } from "@/modules/admin/lib/thai-bank-account";
 import { EmployeeDocumentsSection } from "./EmployeeDocumentsSection";
+import { TopLevelPeopleClient } from "./TopLevelPeopleClient";
 
 interface Props {
   locations: AdminLocation[];
@@ -371,7 +372,7 @@ export function EmployeesListClient({ locations }: Props) {
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [shopFilter, setShopFilter] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [view, setView] = useState<"list" | "matrix">("list");
+  const [view, setView] = useState<"list" | "matrix" | "top_level">("list");
   // Matrix sorting: "name" | "shop" | "missing" | <doc_type slug>.
   // Doc columns sort missing-first on first click (0 = missing, 1 = present).
   const [matrixSortKey, setMatrixSortKey] = useState<string>("name");
@@ -782,6 +783,43 @@ export function EmployeesListClient({ locations }: Props) {
     toast.success(`Exported ${list.length} employee${list.length > 1 ? "s" : ""}`);
   }
 
+  // Vue Top level : les boss et les associés (hors employés) — header + client dédié,
+  // sans la toolbar ni la table des employés.
+  if (view === "top_level") {
+    return (
+      <div className="adm" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <header className="ui-module-header">
+          <nav aria-label="Breadcrumb">
+            <ol className="ui-breadcrumb">
+              <li>
+                <span aria-current="page">Employees</span>
+                <span className="ui-breadcrumb-sep" aria-hidden> / </span>
+              </li>
+              <li>
+                <span aria-current="page">Top level</span>
+              </li>
+            </ol>
+          </nav>
+          <div className="ui-module-header-row">
+            <h1 className="ui-module-title">Employees</h1>
+            <ControlledTabs
+              value={view}
+              onChange={(next) => setView(next as typeof view)}
+              tabs={[
+                { value: "list", label: "List" },
+                { value: "matrix", label: "Documents" },
+                { value: "top_level", label: "Top level" },
+              ]}
+              ariaLabel="Employees view"
+              variant="segmented"
+            />
+          </div>
+        </header>
+        <TopLevelPeopleClient locations={locations} />
+      </div>
+    );
+  }
+
   return (
     <div className="adm" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <header className="ui-module-header">
@@ -804,6 +842,7 @@ export function EmployeesListClient({ locations }: Props) {
             tabs={[
               { value: "list", label: "List" },
               { value: "matrix", label: "Documents" },
+              { value: "top_level", label: "Top level" },
             ]}
             ariaLabel="Employees view"
             variant="segmented"

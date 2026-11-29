@@ -4,20 +4,47 @@ import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { hasAllLocationsAccess, hasModuleAccess } from "@/core/permissions/guards";
 import { getUserPermissionsFromSession } from "@/core/permissions/server";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
-import { DEPOSIT_BANKS, DEPOSIT_PEOPLE } from "@/modules/direction/config";
 
 /**
  * Dépôts versés sur les comptes des boss et associés.
  *
  * GET  : lecture pour les rôles du module direction (boss inclus) — dépôts
- *        d'une période, filtrables par boutiques.
- * POST : saisie OWNER uniquement (Pierre + owner de l'app).
+ *        d'une période filtrables par boutiques + les top-level people (nom,
+ *        rôle, shops liés, comptes en banque) pour pré-remplir la saisie.
+ * POST : saisie OWNER uniquement (Pierre + owner de l'app). Accepte un dépôt
+ *        unique ou une série ({ deposits: [...] }) pour l'entrée en tableau.
  *
  * Le POST ne vérifie volontairement pas la borne « veille » : un dépôt est
  * daté du jour où le virement part, y compris aujourd'hui.
  */
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+interface DepositInput {
+  entryDate: string;
+  locationId: string;
+  personId: string;
+  amount: number;
+  bank: string;
+  comment: string;
+}
+
+function parseDepositRow(raw: Record<string, unknown>): DepositInput | string {
+  const entryDate = typeof raw.entryDate === "string" ? raw.entryDate : "";
+  const locationId = typeof raw.locationId === "string" ? raw.locationId : "";
+  const personId = typeof raw.personId === "string" ? raw.personId : "";
+  const bank = typeof raw.bank === "string" ? raw.bank.trim() : "";
+  const comment = typeof raw.comment === "string" ? raw.comment.trim() : "";
+  const amount = Number(raw.amount);
+
+  if (!DATE_RE.test(entryDate)) return "Date invalide";
+  if (!locationId) return "Shop manquant";
+  if (!personId) return "Personne manquante";
+  if (!bank || bank.length > 60) return "Banque invalide";
+  if (!Number.isFinite(amount) || amount <= 0) return "Montant invalide";
+  if (comment.length > 500) return "Commentaire trop long";
+  return { entryDate, locationId, personId, amount, bank, comment };
+}
 
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
@@ -36,12 +63,22 @@ export async function GET(request: Request) {
   }
 
   const supabase = getSupabaseServerClient();
-  const { data: locsData } = await supabase
-    .from("locations")
-    .select("id, name")
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .eq("is_active", true)
-    .order("name");
+  const [{ data: locsData }, { data: peopleData }, { data: peopleShopsData }, { data: peopleBanksData }] = await Promise.all([
+    supabase
+      .from("locations")
+      .select("id, name")
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("top_level_people")
+      .select("id, name, role, active")
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .eq("active", true)
+      .order("name"),
+    supabase.from("top_level_people_shops").select("person_id, location_id"),
+    supabase.from("top_level_people_bank_accounts").select("person_id, bank, label, account_number").order("created_at"),
+  ]);
 
   const allLocations = ((locsData ?? []) as { id: string; name: string }[]).filter((l) =>
     hasAllLocationsAccess(perms) ? true : perms.location_access.some((a) => a.location_id === l.id),
@@ -50,9 +87,38 @@ export async function GET(request: Request) {
     ? allLocations.map((l) => l.id)
     : locationsParam.split(",").filter((id) => allLocations.some((l) => l.id === id));
 
+  const shopsByPerson = new Map<string, string[]>();
+  for (const row of (peopleShopsData ?? []) as Array<Record<string, unknown>>) {
+    const personId = String(row.person_id);
+    const list = shopsByPerson.get(personId) ?? [];
+    list.push(String(row.location_id));
+    shopsByPerson.set(personId, list);
+  }
+  const banksByPerson = new Map<string, Array<{ bank: string; label: string | null; accountNumber: string | null }>>();
+  for (const row of (peopleBanksData ?? []) as Array<Record<string, unknown>>) {
+    const personId = String(row.person_id);
+    const list = banksByPerson.get(personId) ?? [];
+    list.push({
+      bank: String(row.bank),
+      label: row.label === null || row.label === undefined ? null : String(row.label),
+      accountNumber: row.account_number === null || row.account_number === undefined ? null : String(row.account_number),
+    });
+    banksByPerson.set(personId, list);
+  }
+  const people = ((peopleData ?? []) as Array<Record<string, unknown>>).map((row) => {
+    const id = String(row.id);
+    return {
+      id,
+      name: String(row.name),
+      role: String(row.role),
+      shops: shopsByPerson.get(id) ?? [],
+      bankAccounts: banksByPerson.get(id) ?? [],
+    };
+  });
+
   const { data: rowsData, error } = await supabase
     .from("boss_deposits")
-    .select("id, location_id, entry_date, person, bank, amount, comment")
+    .select("id, location_id, entry_date, person_id, person, bank, amount, comment")
     .eq("organization_id", DEFAULT_ORG_ID)
     .gte("entry_date", from)
     .lte("entry_date", to)
@@ -60,20 +126,21 @@ export async function GET(request: Request) {
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
   const nameById = new Map(allLocations.map((l) => [l.id, l.name]));
-  const deposits = ((rowsData ?? []) as Record<string, unknown>[])
+  const deposits = ((rowsData ?? []) as Array<Record<string, unknown>>)
     .filter((row) => selectedIds.includes(String(row.location_id)))
     .map((row) => ({
       id: String(row.id),
       entryDate: String(row.entry_date),
       locationId: String(row.location_id),
       locationName: nameById.get(String(row.location_id)) ?? "",
-      person: String(row.person),
+      personId: row.person_id === null || row.person_id === undefined ? null : String(row.person_id),
+      person: String(row.person ?? ""),
       bank: String(row.bank),
       amount: Number(row.amount),
       comment: row.comment === null || row.comment === undefined ? null : String(row.comment),
     }));
 
-  return Response.json({ period: { from, to }, locations: allLocations, deposits });
+  return Response.json({ period: { from, to }, locations: allLocations, people, deposits });
 }
 
 export async function POST(request: Request) {
@@ -90,63 +157,75 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const entryDate = typeof body.entryDate === "string" ? body.entryDate : "";
-  const locationId = typeof body.locationId === "string" ? body.locationId : "";
-  const person = typeof body.person === "string" ? body.person.trim() : "";
-  const bank = typeof body.bank === "string" ? body.bank.trim() : "";
-  const comment = typeof body.comment === "string" ? body.comment.trim() : "";
-  const amount = Number(body.amount);
+  // Série ({ deposits: [...] }) ou dépôt unique (ancien format, gardé pour compat).
+  const rowsInput: unknown[] = Array.isArray(body.deposits) ? (body.deposits as unknown[]) : [body];
+  if (rowsInput.length === 0) return Response.json({ error: "Aucun dépôt à enregistrer" }, { status: 400 });
+  if (rowsInput.length > 50) return Response.json({ error: "Maximum 50 dépôts par lot" }, { status: 400 });
 
-  if (!DATE_RE.test(entryDate)) return Response.json({ error: "Date invalide" }, { status: 400 });
-  if (!locationId) return Response.json({ error: "Shop manquant" }, { status: 400 });
-  if (!person || person.length > 60) return Response.json({ error: "Personne invalide" }, { status: 400 });
-  if (!bank || bank.length > 60) return Response.json({ error: "Banque invalide" }, { status: 400 });
-  if (!Number.isFinite(amount) || amount <= 0) return Response.json({ error: "Montant invalide" }, { status: 400 });
-  if (comment.length > 500) return Response.json({ error: "Commentaire trop long" }, { status: 400 });
-  const knownPerson = DEPOSIT_PEOPLE.some((p) => p.name === person);
-  if (!knownPerson) return Response.json({ error: "Personne inconnue — ajoute-la dans modules/direction/config.ts" }, { status: 400 });
-  if (!(DEPOSIT_BANKS as readonly string[]).includes(bank)) {
-    return Response.json({ error: "Banque inconnue — ajoute-la dans modules/direction/config.ts" }, { status: 400 });
+  const parsed: DepositInput[] = [];
+  for (const row of rowsInput) {
+    const result = parseDepositRow(row as Record<string, unknown>);
+    if (typeof result === "string") return Response.json({ error: result }, { status: 400 });
+    parsed.push(result);
   }
 
   const supabase = getSupabaseServerClient();
-  const { data: location } = await supabase
+
+  // Personnes : nom (snapshot) + existence.
+  const personIds = Array.from(new Set(parsed.map((d) => d.personId)));
+  const { data: peopleRows, error: peopleError } = await supabase
+    .from("top_level_people")
+    .select("id, name")
+    .eq("organization_id", DEFAULT_ORG_ID)
+    .in("id", personIds);
+  if (peopleError) return Response.json({ error: peopleError.message }, { status: 500 });
+  const personNameById = new Map(((peopleRows ?? []) as Array<Record<string, unknown>>).map((row) => [String(row.id), String(row.name)]));
+  for (const d of parsed) {
+    if (!personNameById.has(d.personId)) return Response.json({ error: "Personne inconnue" }, { status: 400 });
+  }
+
+  // Shops : existence dans l'organisation.
+  const locationIds = Array.from(new Set(parsed.map((d) => d.locationId)));
+  const { data: locationRows, error: locationError } = await supabase
     .from("locations")
     .select("id")
-    .eq("id", locationId)
     .eq("organization_id", DEFAULT_ORG_ID)
     .eq("is_active", true)
-    .maybeSingle();
-  if (!location) return Response.json({ error: "Shop inconnu" }, { status: 400 });
+    .in("id", locationIds);
+  if (locationError) return Response.json({ error: locationError.message }, { status: 500 });
+  const knownLocations = new Set(((locationRows ?? []) as Array<Record<string, unknown>>).map((row) => String(row.id)));
+  for (const d of parsed) {
+    if (!knownLocations.has(d.locationId)) return Response.json({ error: "Shop inconnu" }, { status: 400 });
+  }
 
-  const { data: created, error: insertError } = await supabase
+  const { data: createdRows, error: insertError } = await supabase
     .from("boss_deposits")
-    .insert({
-      organization_id: DEFAULT_ORG_ID,
-      location_id: locationId,
-      entry_date: entryDate,
-      person,
-      bank,
-      amount,
-      comment: comment || null,
-      created_by: session.user.userId,
-    })
-    .select("id, location_id, entry_date, person, bank, amount, comment")
-    .single();
+    .insert(
+      parsed.map((d) => ({
+        organization_id: DEFAULT_ORG_ID,
+        location_id: d.locationId,
+        entry_date: d.entryDate,
+        person_id: d.personId,
+        person: personNameById.get(d.personId) ?? "",
+        bank: d.bank,
+        amount: d.amount,
+        comment: d.comment || null,
+        created_by: session.user.userId ?? null,
+      })),
+    )
+    .select("id, location_id, entry_date, person_id, person, bank, amount, comment");
   if (insertError) return Response.json({ error: insertError.message }, { status: 500 });
 
-  return Response.json(
-    {
-      deposit: {
-        id: String(created.id),
-        entryDate: String(created.entry_date),
-        locationId: String(created.location_id),
-        person: String(created.person),
-        bank: String(created.bank),
-        amount: Number(created.amount),
-        comment: created.comment === null || created.comment === undefined ? null : String(created.comment),
-      },
-    },
-    { status: 201 },
-  );
+  const deposits = ((createdRows ?? []) as Array<Record<string, unknown>>).map((row) => ({
+    id: String(row.id),
+    entryDate: String(row.entry_date),
+    locationId: String(row.location_id),
+    personId: String(row.person_id),
+    person: String(row.person ?? ""),
+    bank: String(row.bank),
+    amount: Number(row.amount),
+    comment: row.comment === null || row.comment === undefined ? null : String(row.comment),
+  }));
+
+  return Response.json({ deposits }, { status: 201 });
 }

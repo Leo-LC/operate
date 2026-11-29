@@ -58,9 +58,13 @@ interface EmployeeDocumentsSectionProps {
   employeeId: string;
   documents: EmployeeDocument[];
   onRefresh: () => void;
+  /** Base des routes documents — par défaut le flux employés ; les top-level
+   *  people passent `/api/admin/top-level-people/<id>/documents`. */
+  apiBase?: string;
 }
 
-export function EmployeeDocumentsSection({ employeeId, documents, onRefresh }: EmployeeDocumentsSectionProps) {
+export function EmployeeDocumentsSection({ employeeId, documents, onRefresh, apiBase }: EmployeeDocumentsSectionProps) {
+  const docsBase = apiBase ?? `/api/admin/employees/${employeeId}/documents`;
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [docType, setDocType] = useState<string>("id_card");
@@ -152,7 +156,7 @@ export function EmployeeDocumentsSection({ employeeId, documents, onRefresh }: E
         }
       }
 
-      const reqRes = await fetch(`/api/admin/employees/${employeeId}/documents/request-upload`, {
+      const reqRes = await fetch(`${docsBase}/request-upload`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -182,7 +186,7 @@ export function EmployeeDocumentsSection({ employeeId, documents, onRefresh }: E
         return;
       }
 
-      const confRes = await fetch(`/api/admin/employees/${employeeId}/documents/confirm`, {
+      const confRes = await fetch(`${docsBase}/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -235,7 +239,7 @@ export function EmployeeDocumentsSection({ employeeId, documents, onRefresh }: E
 
   async function handlePreview(doc: EmployeeDocument) {
     try {
-      const res = await fetch(`/api/admin/employees/${employeeId}/documents/${doc.id}/signed-url`);
+      const res = await fetch(`${docsBase}/${doc.id}/signed-url`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((data as { error?: string }).error);
       const d = data as { url: string; file_name: string; mime_type: string };
@@ -247,7 +251,7 @@ export function EmployeeDocumentsSection({ employeeId, documents, onRefresh }: E
 
   async function handleDownload(doc: EmployeeDocument) {
     try {
-      const res = await fetch(`/api/admin/employees/${employeeId}/documents/${doc.id}/signed-url`);
+      const res = await fetch(`${docsBase}/${doc.id}/signed-url`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((data as { error?: string }).error);
       const d = data as { url: string; file_name: string };
@@ -268,7 +272,7 @@ export function EmployeeDocumentsSection({ employeeId, documents, onRefresh }: E
     if (!deleteConfirm) return;
     setDeleting(true);
     try {
-      const res = await fetch(`/api/admin/employees/${employeeId}/documents/${deleteConfirm.id}`, {
+      const res = await fetch(`${docsBase}/${deleteConfirm.id}`, {
         method: "DELETE",
       });
       const result = await res.json().catch(() => ({}));
@@ -294,7 +298,7 @@ export function EmployeeDocumentsSection({ employeeId, documents, onRefresh }: E
 
   async function saveRename(doc: EmployeeDocument) {
     try {
-      const res = await fetch(`/api/admin/employees/${employeeId}/documents/${doc.id}`, {
+      const res = await fetch(`${docsBase}/${doc.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ file_name: editFileName, doc_type: editDocType }),

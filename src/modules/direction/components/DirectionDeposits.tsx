@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDownIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDownIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Drawer } from "@/components/ui/drawer";
-import { DateRangePicker, ShopMultiSelect, SingleDatePicker, bangkokToday, monthStartToday, reconcileShopMulti } from "@/components/ui/filters";
+import { DateRangePicker, ShopMultiSelect, bangkokToday, monthStartToday, reconcileShopMulti } from "@/components/ui/filters";
 import { Pill } from "@/components/ui/pill";
 import { useDirectionShops } from "@/modules/direction/lib/useDirectionPeriod";
-import { DEPOSIT_BANKS, DEPOSIT_PEOPLE, peopleForShop, type DepositPerson } from "@/modules/direction/config";
+import { DEPOSIT_BANKS } from "@/modules/direction/config";
+import { formatThaiBankAccount } from "@/modules/admin/lib/thai-bank-account";
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 function fmtN(n: number) {
@@ -40,20 +41,29 @@ interface Deposit {
   entryDate: string;
   locationId: string;
   locationName: string;
+  personId: string | null;
   person: string;
   bank: string;
   amount: number;
   comment: string | null;
 }
+interface PersonOption {
+  id: string;
+  name: string;
+  role: string;
+  shops: string[];
+  bankAccounts: Array<{ bank: string; label: string | null; accountNumber: string | null }>;
+}
 interface DepositsData {
   period: { from: string; to: string };
   locations: { id: string; name: string }[];
+  people: PersonOption[];
   deposits: Deposit[];
 }
 
 interface PersonCard {
   name: string;
-  role: DepositPerson["role"] | null;
+  role: string | null;
   deposits: Deposit[];
   total: number;
 }
@@ -68,194 +78,310 @@ function LoadingView() {
   );
 }
 
-// ── Formulaire de saisie (owner) ─────────────────────────────────────
-interface FormState {
+// ── Saisie en tableau (owner) ────────────────────────────────────────
+interface GridRow {
+  key: number;
   date: string;
   locationId: string;
-  person: string;
+  personId: string;
   amount: string;
   bank: string;
   comment: string;
 }
 
-const INPUT_CLASS =
-  "w-full rounded-[var(--r-sm)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--fg)] outline-none transition-colors focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] disabled:opacity-60";
+const GRID_INPUT =
+  "w-full rounded-[var(--r-sm)] border border-transparent bg-[var(--surface-2)] px-2 py-1.5 text-[12px] text-[var(--fg)] outline-none transition-colors focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:ring-1 focus:ring-[var(--accent)]";
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
-  return <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">{children}</span>;
+function invalidClass(invalid: boolean) {
+  return invalid ? "border-[var(--bad)] bg-[var(--bad-soft)]" : "";
 }
 
-function DepositDrawer({
+function DepositGridDrawer({
   open,
   onClose,
-  locations,
+  data,
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
-  locations: { id: string; name: string }[];
+  data: DepositsData | null;
   onSaved: () => void;
 }) {
-  const yesterday = useMemo(() => {
-    const [y, m, d] = bangkokToday().split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
-  }, []);
-  const [form, setForm] = useState<FormState>({ date: yesterday, locationId: "", person: "", amount: "", bank: "", comment: "" });
+  const [rows, setRows] = useState<GridRow[]>([]);
   const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [gridError, setGridError] = useState<string | null>(null);
+  const nextKey = useRef(1);
 
-  const selectedLocation = locations.find((l) => l.id === form.locationId);
-  const allowedPeople = selectedLocation ? peopleForShop(selectedLocation.name) : DEPOSIT_PEOPLE;
-  const bosses = allowedPeople.filter((p) => p.role === "boss");
-  const associes = allowedPeople.filter((p) => p.role === "associé");
-
-  function set(patch: Partial<FormState>) {
-    setForm((f) => ({ ...f, ...patch }));
-    setFormError(null);
-  }
-
-  function selectLocation(locationId: string) {
-    const nextLocation = locations.find((l) => l.id === locationId);
-    const stillAllowed = nextLocation ? peopleForShop(nextLocation.name).some((p) => p.name === form.person) : true;
-    // Un shop ne concerne que certaines personnes : on vide la personne si elle
-    // n'est plus proposée, pour éviter les coquilles.
-    set({ locationId, person: stillAllowed ? form.person : "" });
-  }
-
-  async function save(keepOpen: boolean) {
-    if (!form.date || !form.locationId || !form.person || !form.bank) {
-      setFormError("Date, shop, personne et banque sont obligatoires.");
-      return;
+  // Une ligne neuve au début d'une session de saisie, pré-remplie à la date du jour.
+  useEffect(() => {
+    if (open) {
+      const today = bangkokToday();
+      setRows([{ key: nextKey.current++, date: today, locationId: "", personId: "", amount: "", bank: "", comment: "" }]);
+      setGridError(null);
     }
-    const amount = Number(form.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setFormError("Montant invalide.");
+  }, [open]);
+
+  const people = data?.people ?? [];
+  const locations = data?.locations ?? [];
+
+  const personById = useMemo(() => new Map((data?.people ?? []).map((p) => [p.id, p])), [data]);
+
+  /** Personnes proposées pour un shop : celles qui y sont liées, plus celles sans aucun lien. */
+  function peopleForLocation(locationId: string): PersonOption[] {
+    const linked = people.filter((p) => p.shops.includes(locationId));
+    if (linked.length > 0) return linked;
+    return people.filter((p) => p.shops.length === 0);
+  }
+
+  /** Banques proposées : les comptes de la personne, sinon la liste de repli. */
+  function banksForPerson(personId: string): Array<{ value: string; text: string }> {
+    const person = personById.get(personId);
+    const accounts = person?.bankAccounts ?? [];
+    const seen = new Set<string>();
+    const out: Array<{ value: string; text: string }> = [];
+    for (const account of accounts) {
+      if (seen.has(account.bank)) continue;
+      seen.add(account.bank);
+      const bits = [account.bank];
+      if (account.label) bits.push(account.label);
+      if (account.accountNumber) bits.push(formatThaiBankAccount(account.accountNumber));
+      out.push({ value: account.bank, text: bits.join(" · ") });
+    }
+    if (out.length === 0) return DEPOSIT_BANKS.map((b) => ({ value: b, text: b }));
+    return out;
+  }
+
+  function updateRow(key: number, patch: Partial<GridRow>) {
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setGridError(null);
+  }
+
+  function selectLocation(key: number, locationId: string) {
+    setRows((rs) =>
+      rs.map((r) => {
+        if (r.key !== key) return r;
+        // Un shop ne concerne que certaines personnes : on vide si la personne
+        // actuelle n'est plus proposée (évite les coquilles).
+        const linked = people.filter((p) => p.shops.includes(locationId));
+        const allowed = linked.length > 0 ? linked.map((p) => p.id) : people.filter((p) => p.shops.length === 0).map((p) => p.id);
+        const stillAllowed = allowed.includes(r.personId);
+        return { ...r, locationId, personId: stillAllowed ? r.personId : "", bank: stillAllowed ? r.bank : "" };
+      }),
+    );
+  }
+
+  function selectPerson(key: number, personId: string) {
+    const accounts = personById.get(personId)?.bankAccounts ?? [];
+    const firstBank = accounts.length > 0 ? accounts[0].bank : "";
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, personId, bank: firstBank } : r)));
+  }
+
+  function addRow() {
+    // Entrée en chaîne : la date se recopie de la dernière ligne.
+    const lastDate = rows[rows.length - 1]?.date ?? bangkokToday();
+    setRows((rs) => [...rs, { key: nextKey.current++, date: lastDate, locationId: "", personId: "", amount: "", bank: "", comment: "" }]);
+  }
+
+  function removeRow(key: number) {
+    setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.key !== key) : rs));
+  }
+
+  const rowInvalid = (row: GridRow) => ({
+    date: !row.date,
+    locationId: !row.locationId,
+    personId: !row.personId,
+    amount: !(Number(row.amount) > 0),
+    bank: !row.bank,
+  });
+  const hasInvalid = rows.some((r) => Object.values(rowInvalid(r)).some(Boolean));
+
+  async function saveAll() {
+    if (hasInvalid) {
+      setGridError("Complète les cellules en rouge (ou supprime les lignes incomplètes).");
       return;
     }
     setSaving(true);
-    setFormError(null);
+    setGridError(null);
     try {
       const res = await fetch("/api/direction/deposits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          entryDate: form.date,
-          locationId: form.locationId,
-          person: form.person,
-          bank: form.bank,
-          amount,
-          comment: form.comment,
+          deposits: rows.map((r) => ({
+            entryDate: r.date,
+            locationId: r.locationId,
+            personId: r.personId,
+            amount: Number(r.amount),
+            bank: r.bank,
+            comment: r.comment,
+          })),
         }),
       });
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(payload?.error ?? "Enregistrement impossible.");
       }
-      toast.success(`Dépôt enregistré — ${form.person} · ${fmtMoney(amount)}`);
+      const created = rows.length;
+      toast.success(`${created} dépôt${created > 1 ? "s" : ""} enregistré${created > 1 ? "s" : ""}`);
       onSaved();
-      if (keepOpen) {
-        // Saisie en série : on garde date, shop et banque, on vide le reste.
-        set({ person: "", amount: "", comment: "" });
-      } else {
-        onClose();
-      }
+      onClose();
     } catch (saveError) {
-      setFormError(saveError instanceof Error ? saveError.message : "Enregistrement impossible.");
+      setGridError(saveError instanceof Error ? saveError.message : "Enregistrement impossible.");
     } finally {
       setSaving(false);
     }
   }
 
+  const total = rows.reduce((s, r) => s + (Number(r.amount) > 0 ? Number(r.amount) : 0), 0);
+
   return (
     <Drawer
       open={open}
       onClose={onClose}
-      title="Ajouter un dépôt"
-      description="Virement versé sur le compte d'un boss ou associé."
-      width={420}
+      title="Ajouter des dépôts"
+      description="Une ligne par virement — Tab pour passer d'une cellule à l'autre, les lignes se remplissent en chaîne."
+      width={860}
       footer={
         <>
-          <Button variant="outline" onClick={() => void save(true)} disabled={saving}>
-            Enregistrer + nouveau
-          </Button>
-          <Button onClick={() => void save(false)} disabled={saving}>
-            Enregistrer
-          </Button>
+          <span className="text-[12px] text-[var(--fg-3)]">
+            {rows.length} ligne{rows.length > 1 ? "s" : ""} · {fmtMoney(total)}
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="ghost" onClick={onClose} disabled={saving}>Annuler</Button>
+            <Button onClick={() => void saveAll()} disabled={saving}>
+              Enregistrer tout
+            </Button>
+          </div>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5">
-          <FieldLabel>Date</FieldLabel>
-          <SingleDatePicker value={form.date} onChange={(v) => set({ date: v })} disabled={saving} />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <FieldLabel>Shop</FieldLabel>
-          <select className={INPUT_CLASS} value={form.locationId} onChange={(e) => selectLocation(e.target.value)} disabled={saving}>
-            <option value="">Choisir un shop…</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>{shortShopName(l.name)}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <FieldLabel>Personne</FieldLabel>
-          <select className={INPUT_CLASS} value={form.person} onChange={(e) => set({ person: e.target.value })} disabled={saving || !form.locationId}>
-            <option value="">Choisir une personne…</option>
-            {bosses.length > 0 && (
-              <optgroup label="Boss">
-                {bosses.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-              </optgroup>
-            )}
-            {associes.length > 0 && (
-              <optgroup label="Associés">
-                {associes.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-              </optgroup>
-            )}
-          </select>
-          {form.locationId && <span className="text-[11px] text-[var(--fg-4)]">Personnes du shop uniquement — évite les coquilles.</span>}
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <FieldLabel>Montant (฿)</FieldLabel>
-          <input
-            className={INPUT_CLASS}
-            type="number"
-            min={0}
-            step="any"
-            inputMode="numeric"
-            placeholder="Ex. 100000"
-            value={form.amount}
-            onChange={(e) => set({ amount: e.target.value })}
-            disabled={saving}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <FieldLabel>Banque</FieldLabel>
-          <select className={INPUT_CLASS} value={form.bank} onChange={(e) => set({ bank: e.target.value })} disabled={saving}>
-            <option value="">Choisir une banque…</option>
-            {DEPOSIT_BANKS.map((b) => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <FieldLabel>Commentaire</FieldLabel>
-          <input
-            className={INPUT_CLASS}
-            type="text"
-            placeholder="Optionnel"
-            value={form.comment}
-            onChange={(e) => set({ comment: e.target.value })}
-            disabled={saving}
-          />
-        </label>
-        {formError && <p className="text-[12px] text-[var(--bad)]">{formError}</p>}
+      <div className="ui-table-scroll">
+        <table className="w-full" style={{ minWidth: 760 }}>
+          <thead>
+            <tr className="border-b border-[var(--line)] text-left text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">
+              <th className="px-1.5 py-2 font-medium" style={{ width: 128 }}>Date</th>
+              <th className="px-1.5 py-2 font-medium" style={{ width: 150 }}>Shop</th>
+              <th className="px-1.5 py-2 font-medium" style={{ width: 150 }}>Personne</th>
+              <th className="px-1.5 py-2 text-right font-medium" style={{ width: 110 }}>Montant ฿</th>
+              <th className="px-1.5 py-2 font-medium" style={{ width: 190 }}>Banque</th>
+              <th className="px-1.5 py-2 font-medium">Commentaire</th>
+              <th className="px-1.5 py-2 font-medium" style={{ width: 34 }} />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const invalid = rowInvalid(row);
+              const personOptions = row.locationId ? peopleForLocation(row.locationId) : people;
+              const bosses = personOptions.filter((p) => p.role === "boss");
+              const associes = personOptions.filter((p) => p.role !== "boss");
+              const bankOptions = banksForPerson(row.personId);
+              return (
+                <tr key={row.key} className="border-b border-[var(--line-2)] last:border-0">
+                  <td className="px-1 py-1">
+                    <input
+                      type="date"
+                      className={`${GRID_INPUT} ${invalidClass(invalid.date)}`}
+                      value={row.date}
+                      onChange={(e) => updateRow(row.key, { date: e.target.value })}
+                      disabled={saving}
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <select
+                      className={`${GRID_INPUT} ${invalidClass(invalid.locationId)}`}
+                      value={row.locationId}
+                      onChange={(e) => selectLocation(row.key, e.target.value)}
+                      disabled={saving}
+                    >
+                      <option value="">Shop…</option>
+                      {locations.map((l) => (
+                        <option key={l.id} value={l.id}>{shortShopName(l.name)}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-1 py-1">
+                    <select
+                      className={`${GRID_INPUT} ${invalidClass(invalid.personId)}`}
+                      value={row.personId}
+                      onChange={(e) => selectPerson(row.key, e.target.value)}
+                      disabled={saving || !row.locationId}
+                    >
+                      <option value="">Personne…</option>
+                      {bosses.length > 0 && (
+                        <optgroup label="Boss">
+                          {bosses.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        </optgroup>
+                      )}
+                      {associes.length > 0 && (
+                        <optgroup label="Associés">
+                          {associes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        </optgroup>
+                      )}
+                    </select>
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="numeric"
+                      placeholder="100000"
+                      className={`${GRID_INPUT} text-right font-mono tabular-nums ${invalidClass(invalid.amount)}`}
+                      value={row.amount}
+                      onChange={(e) => updateRow(row.key, { amount: e.target.value })}
+                      disabled={saving}
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <select
+                      className={`${GRID_INPUT} ${invalidClass(invalid.bank)}`}
+                      value={row.bank}
+                      onChange={(e) => updateRow(row.key, { bank: e.target.value })}
+                      disabled={saving || !row.personId}
+                    >
+                      <option value="">Banque…</option>
+                      {bankOptions.map((b) => (
+                        <option key={b.value} value={b.value}>{b.text}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      type="text"
+                      placeholder="Optionnel"
+                      className={GRID_INPUT}
+                      value={row.comment}
+                      onChange={(e) => updateRow(row.key, { comment: e.target.value })}
+                      disabled={saving}
+                    />
+                  </td>
+                  <td className="px-1 py-1 text-right">
+                    <button
+                      type="button"
+                      onClick={() => removeRow(row.key)}
+                      disabled={saving}
+                      className="text-[var(--fg-4)] transition-colors hover:text-[var(--bad)]"
+                      aria-label="Supprimer cette ligne"
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+      <div className="mt-3">
+        <Button variant="outline" size="sm" onClick={addRow} disabled={saving}>
+          <PlusIcon />
+          Ajouter une ligne
+        </Button>
+      </div>
+      {gridError && <p className="mt-2 text-[12px] text-[var(--bad)]">{gridError}</p>}
     </Drawer>
   );
 }
-
-/** Facade : SingleDatePicker expose une API string propre (YYYY-MM-DD). */
 
 // ── Section Dépôts — sous les coffres dans l'onglet Coffre ────────────
 export function DirectionDeposits({ canManage = false }: { canManage?: boolean }) {
@@ -308,27 +434,30 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
     if (filtered.length !== selectedShops.length) setSelectedShops(filtered);
   }, [locations.map((l) => l.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Cards par personne : config d'abord (bosses puis associés), puis toute
-  // personne inconnue trouvée dans les données, triées par total décroissant.
+  // Cards par personne : bosses puis associés, triées par total décroissant.
   const personCards: PersonCard[] = useMemo(() => {
     if (!data) return [];
     const byPerson = new Map<string, Deposit[]>();
     for (const d of data.deposits) {
-      const list = byPerson.get(d.person) ?? [];
+      const key = d.personId ?? d.person;
+      const list = byPerson.get(key) ?? [];
       list.push(d);
-      byPerson.set(d.person, list);
+      byPerson.set(key, list);
     }
-    const names = new Set<string>(DEPOSIT_PEOPLE.map((p) => p.name));
-    for (const name of Array.from(byPerson.keys())) names.add(name);
-    const roleOf = (name: string): DepositPerson["role"] | null => DEPOSIT_PEOPLE.find((p) => p.name === name)?.role ?? null;
-    const cards: PersonCard[] = Array.from(names).map((name) => {
-      const deposits = byPerson.get(name) ?? [];
-      return { name, role: roleOf(name), deposits, total: deposits.reduce((s, d) => s + d.amount, 0) };
+    const nameById = new Map((data.people ?? []).map((p) => [p.id, p]));
+    const cards: PersonCard[] = Array.from(byPerson.entries()).map(([key, deposits]) => {
+      const known = nameById.get(key);
+      return {
+        name: known?.name ?? deposits[0]?.person ?? key,
+        role: known?.role ?? null,
+        deposits,
+        total: deposits.reduce((s, d) => s + d.amount, 0),
+      };
     });
-    const order = { boss: 0, "associé": 1 };
+    const order: Record<string, number> = { boss: 0, "associé": 1 };
     return cards.sort((a, b) => {
-      const ra = a.role ? order[a.role] : 2;
-      const rb = b.role ? order[b.role] : 2;
+      const ra = a.role ? (order[a.role] ?? 2) : 2;
+      const rb = b.role ? (order[b.role] ?? 2) : 2;
       if (ra !== rb) return ra - rb;
       return b.total - a.total;
     });
@@ -374,7 +503,7 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
             {canManage && (
               <Button variant="secondary" onClick={() => setDrawerOpen(true)}>
                 <PlusIcon />
-                Ajouter un dépôt
+                Ajouter des dépôts
               </Button>
             )}
             <Button variant="ghost" size="icon" onClick={() => void load(range.from, range.to)} disabled={loading} aria-label="Actualiser les dépôts">
@@ -408,8 +537,8 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
           <div key={card.name} className="dir-panel" style={{ gap: 6 }}>
             <div className="flex items-center justify-between gap-3">
               <h3 className="truncate text-[13px] font-semibold text-[var(--fg)]">{card.name}</h3>
-              <Pill tone={card.role === "boss" ? "bronze" : card.role === "associé" ? "neutral" : "neutral"} size="sm">
-                {card.role === "boss" ? "Boss" : card.role === "associé" ? "Associé" : "—"}
+              <Pill tone={card.role === "boss" ? "bronze" : "neutral"} size="sm">
+                {card.role === "boss" ? "Boss" : "Associé"}
               </Pill>
             </div>
             <span className="dir-equation-value" style={{ fontSize: "clamp(1.5rem, 2.4vw, 2.1rem)" }}>{fmtMoney(card.total)}</span>
@@ -451,10 +580,10 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
       </div>
 
       {canManage && (
-        <DepositDrawer
+        <DepositGridDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          locations={locations}
+          data={data}
           onSaved={() => void load(range.from, range.to)}
         />
       )}
