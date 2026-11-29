@@ -209,8 +209,8 @@ export function DirectionOverview() {
       : shopsAll.filter((s) => selectedShops.includes(s.locationId));
   const statusByShop = new Map(data.perShopStatus.map((s) => [s.locationId, s]));
   const totals = shops.reduce(
-    (acc, s) => ({ ventes: acc.ventes + s.revenue, depenses: acc.depenses + s._depenses, resultat: acc.resultat + s.netProfit }),
-    { ventes: 0, depenses: 0, resultat: 0 },
+    (acc, s) => ({ ventes: acc.ventes + s.revenue, depenses: acc.depenses + s._depenses }),
+    { ventes: 0, depenses: 0 },
   );
   const safeTotal = data.perShopStatus.reduce<number | null>(
     (sum, s) => (s.cashSafe === null ? sum : (sum ?? 0) + s.cashSafe),
@@ -331,7 +331,6 @@ export function DirectionOverview() {
                 <th className="py-2 font-medium">Boutique</th>
                 <th className="py-2 text-right font-medium">Ventes</th>
                 <th className="py-2 text-right font-medium">Dépenses</th>
-                <th className="py-2 text-right font-medium" title="Ventes − dépenses saisies — approximation, voir le rappel en haut de page">Résultat</th>
                 <th className="py-2 text-right font-medium" title="Dernier montant connu du coffre">Cash in safe</th>
               </tr>
             </thead>
@@ -343,7 +342,6 @@ export function DirectionOverview() {
                     <td className="py-2.5 font-medium">{shortShopName(s.locationName)}</td>
                     <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(s.revenue)}</td>
                     <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(s._depenses)}</td>
-                    <td className="py-2.5 text-right font-mono tabular-nums" style={{ color: s.netProfit >= 0 ? "var(--good)" : "var(--bad)" }}>{fmtMoney(s.netProfit)}</td>
                     <td className="py-2.5 text-right font-mono tabular-nums">
                       {safe?.cashSafe === null || safe?.cashSafe === undefined
                         ? <span className="text-[var(--fg-3)]">Non renseigné</span>
@@ -358,7 +356,6 @@ export function DirectionOverview() {
                 <td className="py-2.5">Total</td>
                 <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(totals.ventes)}</td>
                 <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(totals.depenses)}</td>
-                <td className="py-2.5 text-right font-mono tabular-nums" style={{ color: totals.resultat >= 0 ? "var(--good)" : "var(--bad)" }}>{fmtMoney(totals.resultat)}</td>
                 <td className="py-2.5 text-right font-mono tabular-nums">
                   {safeTotal === null ? <span className="font-normal text-[var(--fg-3)]">—</span> : fmtMoney(safeTotal)}
                 </td>
