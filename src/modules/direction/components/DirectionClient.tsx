@@ -2,25 +2,28 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { LayoutDashboardIcon, LayersIcon, CalculatorIcon, BarChart3Icon, PlugIcon, CalendarClockIcon } from "lucide-react";
+import { LayoutDashboardIcon, LayersIcon, CalculatorIcon, BarChart3Icon, PlugIcon, CalendarClockIcon, VaultIcon } from "lucide-react";
 import { ControlledTabs, type ControlledTab } from "@/components/ui/module-tabs";
 import { TableScrollAffordance } from "@/components/ui/table-scroll-affordance";
 import { useUiVisibility } from "@/components/visibility";
 import { LoyverseDashboard } from "@/modules/loyverse/components/LoyverseDashboard";
 import { DirectionOverview } from "./DirectionOverview";
+import { DirectionCashSafes } from "./DirectionCashSafes";
 import { DirectionSourceBanner } from "./DirectionSourceBanner";
 import { DirectionComparaison } from "./DirectionComparaison";
 import { DirectionDetails } from "./DirectionDetails";
 import { DirectionDaily } from "./DirectionDaily";
 import { DirectionEndOfMonth } from "./DirectionEndOfMonth";
 
-type TabKey = "overview" | "loyverse" | "comparaison" | "daily" | "details" | "end_of_month";
+type TabKey = "overview" | "coffre" | "loyverse" | "comparaison" | "daily" | "details" | "end_of_month";
 type TabDef = { value: TabKey; label: string; icon: React.ElementType };
 
 const ALL_TABS: TabDef[] = [
   // La Vue d'ensemble a absorbé l'ancien onglet Dashboard (une seule lecture,
   // chiffres saisis des accounting sheets) — elle ouvre le module.
   { value: "overview", label: "Vue d'ensemble", icon: LayoutDashboardIcon },
+  // Coffre : uniquement les soldes et mouvements de coffre par boutique.
+  { value: "coffre", label: "Coffre", icon: VaultIcon },
   { value: "loyverse", label: "Loyverse", icon: PlugIcon },
   { value: "comparaison", label: "Comparaison", icon: BarChart3Icon },
   { value: "daily", label: "Résultat quotidien", icon: CalculatorIcon },
@@ -82,7 +85,7 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
             onChange={(v) => setActive(v as TabKey)}
             ariaLabel="Direction"
           />
-          {/* Six tabs do not fit a phone: say that the strip scrolls. */}
+          {/* Seven tabs do not fit a phone: say that the strip scrolls. */}
           <p className="ui-scroll-note">↔ Faites défiler les onglets</p>
         </div>
       </div>
@@ -94,6 +97,7 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
       ) : (
         <div className="dir dir-body">
           {active === "overview" && <DirectionOverview />}
+          {active === "coffre" && <DirectionCashSafes />}
           {active === "comparaison" && <DirectionComparaison />}
           {active === "daily" && <DirectionDaily />}
           {active === "details" && <DirectionDetails />}
