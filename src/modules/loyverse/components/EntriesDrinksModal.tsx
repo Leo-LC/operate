@@ -38,49 +38,55 @@ type ApiReportRow = {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  generated_at: string;
 };
 
 export interface HistoryGroup {
   periodStart: string;
   periodEnd: string;
+  /** Instantané immuable : horodatage de la génération. */
+  generatedAt: string;
   label: string;
   rows: EntriesDrinksRow[];
   totalEntries: number;
   totalDrinks: number;
-  updatedAt: string;
 }
 
-function groupFrom(rows: EntriesDrinksRow[], periodStart: string, periodEnd: string, updatedAt: string): HistoryGroup {
+function generationTimeLabel(generatedAt: string): string {
+  return new Date(generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+function groupFrom(rows: EntriesDrinksRow[], periodStart: string, periodEnd: string, generatedAt: string): HistoryGroup {
   const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name));
   return {
     periodStart,
     periodEnd,
-    label: formatPeriodLabel(periodStart, periodEnd),
+    generatedAt,
+    label: `${formatPeriodLabel(periodStart, periodEnd)} · ${generationTimeLabel(generatedAt)}`,
     rows: sorted,
     totalEntries: sorted.reduce((s, r) => s + r.entries, 0),
     totalDrinks: sorted.reduce((s, r) => s + r.drinks, 0),
-    updatedAt,
   };
 }
 
 function groupApiRows(apiRows: ApiReportRow[]): HistoryGroup[] {
-  const byPeriod = new Map<string, ApiReportRow[]>();
+  // Une génération = un instantané immuable, groupé par generated_at.
+  const byGeneration = new Map<string, ApiReportRow[]>();
   for (const r of apiRows) {
-    const key = `${r.period_start}|${r.period_end}`;
-    const arr = byPeriod.get(key);
+    const arr = byGeneration.get(r.generated_at);
     if (arr) arr.push(r);
-    else byPeriod.set(key, [r]);
+    else byGeneration.set(r.generated_at, [r]);
   }
-  const groups = Array.from(byPeriod.entries()).map(([, rows]) =>
+  const groups = Array.from(byGeneration.entries()).map(([generatedAt, rows]) =>
     groupFrom(
       rows.map((r) => ({ name: r.shop, entries: r.entries, drinks: r.drinks })),
       rows[0]!.period_start,
       rows[0]!.period_end,
-      rows.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), rows[0]!.updated_at),
+      generatedAt,
     ),
   );
-  // Newest period first; a same-end longer range wins (e.g. month over week).
-  return groups.sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || b.periodStart.localeCompare(a.periodStart));
+  // Newest generation first.
+  return groups.sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
 }
 
 interface Props {
@@ -140,6 +146,13 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
     }
   };
 
+  function exportSlug(): string {
+    if (!detail) return "capybara-entrees-drinks";
+    const t = new Date(detail.generatedAt);
+    const hhmm = `${String(t.getHours()).padStart(2, "0")}${String(t.getMinutes()).padStart(2, "0")}`;
+    return `capybara-entrees-drinks-${detail.periodEnd}-${hhmm}`;
+  }
+
   async function exportJpeg() {
     const node = exportRef.current;
     if (!node || !detail) return;
@@ -147,7 +160,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
       const { toJpeg } = await import("html-to-image");
       const dataUrl = await toJpeg(node, { quality: 0.92, pixelRatio: 2, backgroundColor: "#ffffff" });
       const a = document.createElement("a");
-      a.download = `capybara-entrees-drinks-${detail.periodEnd}.jpg`;
+      a.download = `${exportSlug()}.jpg`;
       a.href = dataUrl;
       a.click();
       toast.success("Image téléchargée");
@@ -164,11 +177,11 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
         <EntriesDrinksExportCard
           title={detail.label}
           rows={detail.rows}
-          footer={`Généré le ${new Date().toLocaleDateString("en-GB")} · Source : Loyverse`}
+          footer={`Généré le ${new Date(detail.generatedAt).toLocaleString("en-GB")} · Source : Loyverse`}
         />,
       );
       const doc =
-        `<!DOCTYPE html><html><head><meta charset="utf-8"><title>capybara-entrees-drinks-${detail.periodEnd}</title>` +
+        `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${exportSlug()}</title>` +
         `<style>@page{size:A4 landscape;margin:12mm}html,body{margin:0;padding:0;background:#fff}</style>` +
         `</head><body>${markup}</body></html>`;
       const iframe = document.createElement("iframe");
@@ -198,16 +211,26 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
     }
   }
 
-  const trendData = React.useMemo(
-    () =>
-      [...history]
-        .sort((a, b) => a.periodEnd.localeCompare(b.periodEnd) || a.periodStart.localeCompare(b.periodStart))
-        .map((g) => ({
-          label: new Date(`${g.periodEnd}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
-          ratio: g.totalEntries > 0 ? Number((g.totalDrinks / g.totalEntries).toFixed(2)) : 0,
-        })),
-    [history],
-  );
+  const trendData = React.useMemo(() => {
+    const asc = [...history].sort((a, b) => a.generatedAt.localeCompare(b.generatedAt));
+    // Plusieurs générations le même jour : afficher l'heure pour les distinguer.
+    const perDay = new Map<string, number>();
+    for (const g of asc) {
+      const day = g.generatedAt.slice(0, 10);
+      perDay.set(day, (perDay.get(day) ?? 0) + 1);
+    }
+    return asc.map((g) => {
+      const d = new Date(g.generatedAt);
+      const day = g.generatedAt.slice(0, 10);
+      const many = (perDay.get(day) ?? 0) > 1;
+      return {
+        label: many
+          ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + generationTimeLabel(g.generatedAt)
+          : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+        ratio: g.totalEntries > 0 ? Number((g.totalDrinks / g.totalEntries).toFixed(2)) : 0,
+      };
+    });
+  }, [history]);
 
   const footer =
     view === "detail" && detail ? (
@@ -253,7 +276,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                   : `Générer pour la période affichée (${formatPeriodLabel(periodStart, periodEnd)})`}
               </Button>
               <p className="text-[11px] text-[var(--fg-4)]">
-                Sync Loyverse puis enregistrement de la période dans l&apos;historique (met à jour si elle existe déjà).
+                Sync Loyverse puis création d&apos;un nouvel instantané dans l&apos;historique (une génération n&apos;est jamais modifiée).
               </p>
             </div>
 
@@ -296,12 +319,12 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                 <Loader2Icon className="size-5 animate-spin text-[var(--fg-4)]" />
               </div>
             ) : history.length === 0 ? (
-              <p className="py-6 text-center text-sm text-[var(--fg-4)]">Aucun historique — générez la première période.</p>
+              <p className="py-6 text-center text-sm text-[var(--fg-4)]">Aucun historique — générez le premier instantané.</p>
             ) : (
               <div>
                 {history.map((g) => (
                   <button
-                    key={`${g.periodStart}|${g.periodEnd}`}
+                    key={g.generatedAt}
                     type="button"
                     onClick={() => {
                       setDetail(g);
@@ -312,7 +335,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] font-semibold text-[var(--fg)]">{g.label}</span>
                       <span className="block text-[10px] text-[var(--fg-4)]">
-                        maj {new Date(g.updatedAt).toLocaleDateString("en-GB")} · {g.rows.length} shop{g.rows.length > 1 ? "s" : ""}
+                        {g.rows.length} shop{g.rows.length > 1 ? "s" : ""}
                       </span>
                     </span>
                     <span className="text-right">
@@ -385,7 +408,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
             <EntriesDrinksExportCard
               title={detail.label}
               rows={detail.rows}
-              footer={`Généré le ${new Date().toLocaleDateString("en-GB")} · Source : Loyverse`}
+              footer={`Généré le ${new Date(detail.generatedAt).toLocaleString("en-GB")} · Source : Loyverse`}
             />
           </div>
         </div>

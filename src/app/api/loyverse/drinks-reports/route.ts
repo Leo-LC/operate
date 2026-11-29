@@ -4,6 +4,8 @@ import { requireLoyverseOwner } from "@/modules/loyverse/lib/guard";
 
 // Historique "Entrées & Drinks" — feature owner-only, comme le bouton du
 // dashboard qui la pilote. Lecture et écriture via requireLoyverseOwner.
+// Une génération = un instantané immuable : chaque POST insère un nouveau jeu
+// de lignes (timestamp generated_at partagé par le batch), jamais d'upsert.
 
 type ReportRow = {
   period_start: string;
@@ -14,6 +16,7 @@ type ReportRow = {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  generated_at: string;
 };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -26,9 +29,8 @@ export async function GET() {
   try {
     const { data, error } = await supabase
       .from("loyverse_drinks_reports")
-      .select("period_start, period_end, shop, entries, drinks, created_by, created_at, updated_at")
-      .order("period_end", { ascending: false })
-      .order("period_start", { ascending: false })
+      .select("period_start, period_end, shop, entries, drinks, created_by, created_at, updated_at, generated_at")
+      .order("generated_at", { ascending: false })
       .order("shop", { ascending: true })
       .limit(2000);
     if (error) throw error;
@@ -58,7 +60,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid rows" }, { status: 400 });
     }
 
-    const upserts = [];
+    const generatedAt = new Date().toISOString();
+    const rowsToInsert = [];
     for (const raw of body.rows) {
       const row = raw as { shop?: unknown; entries?: unknown; drinks?: unknown };
       const shop = typeof row.shop === "string" ? row.shop.trim() : "";
@@ -67,28 +70,26 @@ export async function POST(request: Request) {
       if (!shop || shop.length > 80 || !Number.isFinite(entries) || !Number.isFinite(drinks) || entries < 0 || drinks < 0) {
         return NextResponse.json({ error: "Invalid row" }, { status: 400 });
       }
-      upserts.push({
+      rowsToInsert.push({
         period_start: periodStart,
         period_end: periodEnd,
         shop,
         entries: Math.round(entries),
         drinks: Math.round(drinks),
         created_by: guard.email,
-        updated_at: new Date().toISOString(),
+        generated_at: generatedAt,
       });
     }
 
     const supabase = getSupabaseServerClient();
-    const { error } = await supabase
-      .from("loyverse_drinks_reports")
-      .upsert(upserts, { onConflict: "period_start,period_end,shop" });
+    // Insert immuable : jamais d'upsert, une génération ne modifie rien.
+    const { error } = await supabase.from("loyverse_drinks_reports").insert(rowsToInsert);
     if (error) throw error;
 
     const { data, error: readError } = await supabase
       .from("loyverse_drinks_reports")
-      .select("period_start, period_end, shop, entries, drinks, created_by, created_at, updated_at")
-      .eq("period_start", periodStart)
-      .eq("period_end", periodEnd)
+      .select("period_start, period_end, shop, entries, drinks, created_by, created_at, updated_at, generated_at")
+      .eq("generated_at", generatedAt)
       .order("shop", { ascending: true });
     if (readError) throw readError;
     return NextResponse.json({ reports: (data ?? []) as ReportRow[] });
