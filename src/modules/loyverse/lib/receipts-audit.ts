@@ -34,8 +34,10 @@ export interface AuditedReceipt {
   drinks: number;
   /** Absolute receipt total (THB). */
   total: number;
-  /** SALE receipt with entries < drinks. */
+  /** SALE receipt with drinks < entries. */
   suspicious: boolean;
+  /** SALE receipt with drinks > entries (more drinks than people). */
+  excess: boolean;
   /** Line items for the expandable detail in the audit drawer. */
   lines: AuditedLine[];
 }
@@ -93,6 +95,8 @@ export function auditReceipt(
     // Règle "1 drink par personne" : un ticket avec des entrées doit avoir
     // au moins autant de boissons. drinks < entries = entrée sans boisson.
     suspicious: type === "SALE" && drinks < entries,
+    // Plus de boissons que de personnes : OK aussi (consommation libre).
+    excess: type === "SALE" && drinks > entries,
     lines,
   };
 }

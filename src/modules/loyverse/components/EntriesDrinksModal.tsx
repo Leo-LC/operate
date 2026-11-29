@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { ImageDownIcon, FileTextIcon, ArrowLeftIcon, Loader2Icon, HistoryIcon, AlertTriangleIcon, ChevronDownIcon } from "lucide-react";
+import { ImageDownIcon, FileTextIcon, ArrowLeftIcon, Loader2Icon, HistoryIcon, AlertTriangleIcon, ChevronDownIcon, CircleCheckIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   Bar,
@@ -510,7 +510,11 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                 <div
                   key={r.receipt_number}
                   className={`overflow-hidden rounded-[var(--r-sm)] border ${
-                    r.suspicious ? "border-[var(--bad-soft)] bg-[var(--bad-soft)]" : "border-[var(--line)]"
+                    r.suspicious
+                      ? "border-[var(--bad-soft)] bg-[var(--bad-soft)]"
+                      : r.excess
+                        ? "border-[var(--good-soft)] bg-[var(--good-soft)]"
+                        : "border-[var(--line)]"
                   }`}
                 >
                   <button
@@ -530,6 +534,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                     />
                     <span className="mono w-[44px] shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">{r.time}</span>
                     {r.suspicious && <AlertTriangleIcon className="size-3.5 shrink-0 text-[var(--bad)]" />}
+                    {r.excess && <CircleCheckIcon className="size-3.5 shrink-0 text-[var(--good)]" />}
                     <span className="mono min-w-0 flex-1 truncate text-[11px] text-[var(--fg-4)]">{r.receipt_number}</span>
                     {r.type !== "SALE" && (
                       <span className="shrink-0 rounded-full bg-[var(--line-2)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">

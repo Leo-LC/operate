@@ -72,6 +72,7 @@ describe("auditReceipts", () => {
     expect(first.time).toBe("11:07");
     expect(second.suspicious).toBe(false);
     expect(second.entries).toBe(1);
+    expect(second.excess).toBe(true); // 1 entrée, 3 boissons
   });
 
   it("keeps the line items for the expandable detail", () => {
