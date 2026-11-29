@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auditReceipts } from "./receipts-audit";
+import { isFreeKidEntry } from "@/modules/loyverse-sandbox/mapping-config";
 import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
 
 function mkReceipt(overrides: Partial<LoyverseReceipt> = {}): LoyverseReceipt {
@@ -27,6 +28,22 @@ const cats = new Map<string, string>([
   ["cat-drinks", "Drinks"],
   ["cat-ticket", "Ticket"],
 ]);
+
+describe("isFreeKidEntry", () => {
+  it("matches only free child entries", () => {
+    expect(isFreeKidEntry("Kid Free")).toBe(true);
+    expect(isFreeKidEntry("FREE KID")).toBe(true);
+    expect(isFreeKidEntry("Kid gratuit")).toBe(true);
+    expect(isFreeKidEntry("Child Free")).toBe(true);
+    expect(isFreeKidEntry("Kid")).toBe(false);
+    expect(isFreeKidEntry("Kid 20%")).toBe(false);
+    expect(isFreeKidEntry("A.Kid")).toBe(false);
+    expect(isFreeKidEntry("AB CHILDREN")).toBe(false);
+    expect(isFreeKidEntry("A ENTRY child")).toBe(false);
+    expect(isFreeKidEntry("Adult")).toBe(false);
+    expect(isFreeKidEntry("Free water")).toBe(false);
+  });
+});
 
 describe("auditReceipts", () => {
   it("flags SALE receipts with fewer drinks than entries (1 drink per person)", () => {
@@ -73,6 +90,24 @@ describe("auditReceipts", () => {
     expect(audited.lines[0]).toMatchObject({ item_name: "A ENTRY adult", bucket: "ticket", quantity: 1, total: 400 });
     expect(audited.lines[1]).toMatchObject({ item_name: "Latte", bucket: "drinks", quantity: 2, total: 260 });
     expect(audited.lines[2]!.bucket).toBe("goodies");
+  });
+
+  it("exempts free kid entries from the drink rule", () => {
+    const receipts = [
+      mkReceipt({
+        receipt_number: "R-KIDS",
+        line_items: [
+          { item_id: "item-ticket", item_name: "Adult", quantity: 1, total_money: 400 },
+          { item_id: "item-ticket", item_name: "Kid Free", quantity: 1, total_money: 0 },
+          { item_id: "item-drink", item_name: "Latte", quantity: 1, total_money: 130 },
+        ],
+      }),
+    ];
+    const [audited] = auditReceipts(receipts, map, cats);
+    expect(audited.entries).toBe(1); // Kid Free n'est pas compté
+    expect(audited.drinks).toBe(1);
+    expect(audited.suspicious).toBe(false);
+    expect(audited.lines.find((l) => l.item_name === "Kid Free")?.exempt).toBe(true);
   });
 
   it("marks refunds and cancelled receipts, never suspicious", () => {

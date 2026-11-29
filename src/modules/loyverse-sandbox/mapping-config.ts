@@ -153,6 +153,17 @@ export function isAdultEntryItem(
   return resolveSalesBucket(categoryId, categoryName, itemName) === "ticket";
 }
 
+/**
+ * Free child entries ("Kid Free" et variantes) : les seuls titres exemptés
+ * de la règle « 1 drink par personne » — un enfant entré gratuitement n'a
+ * pas à prendre de boisson. Les kids payants ("Kid", "A.Kid", "Kid 20%")
+ * restent soumis à la règle comme les adultes.
+ */
+export function isFreeKidEntry(itemName: string | null | undefined): boolean {
+  const normalized = normalizeItemName(itemName);
+  return /(kid|child|enfant)/.test(normalized) && /(free|gratuit)/.test(normalized);
+}
+
 export function resolveSalesBucket(
   categoryId: string | null | undefined,
   categoryName: string | null | undefined,

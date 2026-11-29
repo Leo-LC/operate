@@ -3,7 +3,8 @@
  *
  * Classifies each Loyverse receipt the same way the daily sync does (same
  * bucket resolvers), then flags suspicious ones: a ticket (SALE) with fewer
- * drinks than entries — the "1 drink per person" rule (drinks >= entries).
+ * drinks than owed entries — the "1 drink per person" rule (drinks >=
+ * entries), where free child entries ("Kid Free") are exempt.
  * Pure function, no I/O: the endpoint feeds it the receipts it fetched.
  */
 
@@ -11,6 +12,7 @@ import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
 import {
   resolveSalesBucket,
   resolveSalesBucketForSamui,
+  isFreeKidEntry,
 } from "@/modules/loyverse-sandbox/mapping-config";
 
 export interface AuditedLine {
@@ -19,6 +21,8 @@ export interface AuditedLine {
   bucket: string;
   quantity: number;
   total: number;
+  /** Ticket line exempt from the 1-drink-per-person rule ("Kid Free"). */
+  exempt?: boolean;
 }
 
 export interface AuditedReceipt {
@@ -65,14 +69,18 @@ export function auditReceipt(
       : resolveSalesBucket(categoryId, categoryName, line.item_name ?? null);
     const qty = line.quantity ?? 0;
     if (type === "SALE") {
-      if (bucket === "ticket") entries += qty;
-      else if (bucket === "drinks") drinks += qty;
+      if (bucket === "ticket") {
+        // "Kid Free" (et variantes) n'a pas à prendre de boisson : exclu du
+        // compte d'entrées qui doit être couvert par les boissons.
+        if (!isFreeKidEntry(line.item_name)) entries += qty;
+      } else if (bucket === "drinks") drinks += qty;
     }
     lines.push({
       item_name: line.item_name ?? "(sans nom)",
       bucket,
       quantity: qty,
       total: (line.total_money ?? 0) * mult,
+      ...(bucket === "ticket" && isFreeKidEntry(line.item_name) ? { exempt: true } : {}),
     });
   }
   return {

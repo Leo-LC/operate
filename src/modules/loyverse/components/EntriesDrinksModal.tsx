@@ -553,6 +553,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                             style={{ color: bucketColor(l.bucket) }}
                           >
                             {bucketLabel(l.bucket)}
+                            {l.exempt ? " · exempté" : ""}
                           </span>
                           <span className="mono w-[36px] shrink-0 text-right tabular-nums text-[var(--fg-3)]">
                             ×{l.quantity}
