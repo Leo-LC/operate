@@ -9,6 +9,7 @@ import { useUiVisibility } from "@/components/visibility";
 import { LoyverseDashboard } from "@/modules/loyverse/components/LoyverseDashboard";
 import { DirectionOverview } from "./DirectionOverview";
 import { DirectionCashSafes } from "./DirectionCashSafes";
+import { DirectionDeposits } from "./DirectionDeposits";
 import { DirectionSourceBanner } from "./DirectionSourceBanner";
 import { DirectionComparaison } from "./DirectionComparaison";
 import { DirectionDetails } from "./DirectionDetails";
@@ -97,7 +98,12 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
       ) : (
         <div className="dir dir-body">
           {active === "overview" && <DirectionOverview />}
-          {active === "coffre" && <DirectionCashSafes />}
+          {active === "coffre" && (
+            <>
+              <DirectionCashSafes />
+              <DirectionDeposits canManage={userRole === "owner"} />
+            </>
+          )}
           {active === "comparaison" && <DirectionComparaison />}
           {active === "daily" && <DirectionDaily />}
           {active === "details" && <DirectionDetails />}
