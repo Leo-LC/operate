@@ -19,6 +19,7 @@ function fmtInt(n: number) {
 }
 import { bangkokToday, parseDay, capitalizeShop } from "@/lib/loyverse/dates";
 import { groupStoresByLocation, type GroupedStore } from "@/modules/loyverse/lib/group-stores";
+import { EntriesDrinksModal } from "./EntriesDrinksModal";
 
 function daysBetween(from: string, to: string): number {
   const a = parseDay(from);
@@ -205,7 +206,7 @@ function DailyBarChart({ data, onSelectDate }: { data: { date: string; revenue: 
   );
 }
 
-export function LoyverseDashboard({ canSync = true }: { canSync?: boolean }) {
+export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync?: boolean; isOwner?: boolean }) {
   const [dateRange, setDateRange] = React.useState<{ from: string; to: string }>(() => {
     const t = bangkokToday();
     return { from: t, to: t };
@@ -382,6 +383,33 @@ export function LoyverseDashboard({ canSync = true }: { canSync?: boolean }) {
     }
   };
 
+  // Owner-only: sync then open the "Entrées & Drinks" summary for the selected range.
+  const [entriesDrinksOpen, setEntriesDrinksOpen] = React.useState(false);
+  const [syncingEntriesDrinks, setSyncingEntriesDrinks] = React.useState(false);
+
+  const handleSyncEntriesDrinks = async () => {
+    setSyncingEntriesDrinks(true);
+    setSyncError(null);
+    try {
+      const body: Record<string, unknown> = {};
+      if (rangeDays > 1) body.days = rangeDays;
+      if (rangeDays === 1 && effectiveEnd !== bangkokToday()) body.dates = [effectiveEnd];
+      const res = await fetch("/api/loyverse/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Sync failed");
+      await fetchDashboard(effectiveEnd, rangeDays);
+      setEntriesDrinksOpen(true);
+    } catch (e) {
+      setSyncError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSyncingEntriesDrinks(false);
+    }
+  };
+
   const shopLocations = React.useMemo(() => {
     // When we have data, derive strictly from mapped stores (already filtered to allowed shops)
     // so direction with 2 allowed shops only sees 2 pills, not all 9 from status.accounts
@@ -555,8 +583,18 @@ export function LoyverseDashboard({ canSync = true }: { canSync?: boolean }) {
                 {lastRun.status === "completed" ? "✓" : "●"} {new Date(lastRun.finished_at).toLocaleDateString("en-GB")} {new Date(lastRun.finished_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
+            {isOwner && canSync && (
+              <Button
+                onClick={handleSyncEntriesDrinks}
+                disabled={syncing || syncingEntriesDrinks}
+                variant="outline"
+              >
+                <RefreshCwIcon className={cn("size-3.5", syncingEntriesDrinks && "animate-spin")} />
+                {syncingEntriesDrinks ? "Sync + vue…" : "Entrées & Drinks"}
+              </Button>
+            )}
             {canSync && (
-              <Button onClick={handleSync} disabled={syncing} size="default">
+              <Button onClick={handleSync} disabled={syncing || syncingEntriesDrinks} size="default">
                 <RefreshCwIcon className={cn("size-3.5", syncing && "animate-spin")} />
                 {syncing ? "Syncing…" : "Sync"}
               </Button>
@@ -877,6 +915,17 @@ export function LoyverseDashboard({ canSync = true }: { canSync?: boolean }) {
           })}
         </div>
       )}
+
+      <EntriesDrinksModal
+        open={entriesDrinksOpen}
+        onClose={() => setEntriesDrinksOpen(false)}
+        rows={perStore.map((s) => ({ name: capitalizeShop(s.account_key), entries: s.ticket_count, drinks: s.drinks_sold }))}
+        periodLabel={(() => {
+          const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+          return dateRange.from === dateRange.to ? fmtDay(dateRange.to) : `${fmtDay(dateRange.from)} – ${fmtDay(dateRange.to)}`;
+        })()}
+        fileSlug={`capybara-entrees-drinks-${dateRange.to}`}
+      />
     </div>
   );
 }

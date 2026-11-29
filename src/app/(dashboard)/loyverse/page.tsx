@@ -20,5 +20,5 @@ export default async function LoyversePage() {
   // Formerly /overview — now /loyverse is the primary dashboard for every user.
   const role = session!.user!.role ?? "";
   const canSync = ["owner", "admin", "direction"].includes(role);
-  return <LoyverseDashboard canSync={canSync} />;
+  return <LoyverseDashboard canSync={canSync} isOwner={role === "owner"} />;
 }
