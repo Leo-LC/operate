@@ -11,7 +11,7 @@ import { bulkReplyQueue } from "@/modules/reviews/lib/bulk-queue";
  * rest of the UI stays fully clickable.
  */
 export function BulkReplyIndicator() {
-  const state = useSyncExternalStore(bulkReplyQueue.subscribe, bulkReplyQueue.getState);
+  const state = useSyncExternalStore(bulkReplyQueue.subscribe, bulkReplyQueue.getState, bulkReplyQueue.getServerState);
   if (!state.running || state.total === 0) return null;
 
   return (

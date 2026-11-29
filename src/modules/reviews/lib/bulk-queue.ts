@@ -48,6 +48,14 @@ class BulkReplyQueue {
 
   getState = (): BulkQueueState => this.state;
 
+  /**
+   * Server snapshot for useSyncExternalStore — required as the third argument,
+   * otherwise the SSR pass of any page (the indicator lives in the app shell)
+   * throws "Missing getServerSnapshot" and intermittently 500s. The queue never
+   * runs on the server, so the snapshot is always idle.
+   */
+  getServerState = (): BulkQueueState => IDLE;
+
   /** Inbox callbacks — re-registered on every DashboardClient mount. */
   setHandlers(handlers: BulkQueueHandlers) {
     this.handlers = handlers;

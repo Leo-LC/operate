@@ -129,6 +129,20 @@
 
 /* ── Owner-only source disclosure ─────────────────────────────────────────── */
 
+.dir-source-alert {
+  margin: 0;
+  padding: 8px 12px 10px 30px;
+  border-top: var(--ui-line-width) solid color-mix(in oklab, var(--bad) 30%, transparent);
+  background: color-mix(in oklab, var(--bad) 7%, transparent);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--bad);
+}
+
+.dir-source-alert::before {
+  content: "⚠ ";
+}
+
 .dir-source {
   border: var(--ui-line-width) solid var(--ui-line);
   border-radius: var(--ui-radius-sm);
@@ -299,6 +313,13 @@
   letter-spacing: -0.035em;
   /* Inherit so the result cell can colour a profit/loss figure. */
   color: inherit;
+}
+
+/* Small caption under each hero figure (source, breakdown, TVA note). */
+.dir-equation-sub {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ui-fg-4);
 }
 
 .dir-equation-value[data-large="true"] {

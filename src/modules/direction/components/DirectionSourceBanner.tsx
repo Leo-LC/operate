@@ -78,6 +78,15 @@ export function DirectionSourceBanner({ userRole }: { userRole?: string }) {
           <dd>{data.lastSheetsImport ? fmtDate(data.lastSheetsImport.created_at) : "—"}</dd>
         </div>
       </dl>
+      {/* Rappel permanent : risque de double comptabilisation des salaires.
+          Les paiements de salaires notés en comptabilité (hr_salary_*) s'ajoutent
+          aux charges RH des charges mensuelles (recurring costs) — à tester. */}
+      <p className="dir-source-alert" role="note">
+        Salaires — risque de double comptabilisation : les paiements de salaires saisis en
+        comptabilité (hr_salary_cash / bank) s’ajoutent aux charges RH déjà intégrées dans les
+        charges mensuelles (recurring costs). À tester : vérifier qu’aucune dépense n’est comptée
+        deux fois et créer des règles spécifiques si besoin.
+      </p>
     </details>
   );
 }

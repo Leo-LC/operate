@@ -13,15 +13,15 @@ import { DirectionComparaison } from "./DirectionComparaison";
 import { DirectionDetails } from "./DirectionDetails";
 import { DirectionDaily } from "./DirectionDaily";
 import { DirectionEndOfMonth } from "./DirectionEndOfMonth";
-import { DirectionExecutiveDashboard } from "./DirectionExecutiveDashboard";
 
-type TabKey = "dashboard" | "loyverse" | "overview" | "comparaison" | "daily" | "details" | "end_of_month";
+type TabKey = "overview" | "loyverse" | "comparaison" | "daily" | "details" | "end_of_month";
 type TabDef = { value: TabKey; label: string; icon: React.ElementType };
 
 const ALL_TABS: TabDef[] = [
-  { value: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
-  { value: "loyverse", label: "Loyverse", icon: PlugIcon },
+  // La Vue d'ensemble a absorbé l'ancien onglet Dashboard (une seule lecture,
+  // chiffres saisis des accounting sheets) — elle ouvre le module.
   { value: "overview", label: "Vue d'ensemble", icon: LayoutDashboardIcon },
+  { value: "loyverse", label: "Loyverse", icon: PlugIcon },
   { value: "comparaison", label: "Comparaison", icon: BarChart3Icon },
   { value: "daily", label: "Résultat quotidien", icon: CalculatorIcon },
   { value: "details", label: "Détails", icon: LayersIcon },
@@ -36,7 +36,7 @@ const ALL_TABS: TabDef[] = [
 export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: boolean; userRole?: string }) {
   const { isVisible, canSeeHidden } = useUiVisibility();
 
-  const [active, setActive] = useState<TabKey>("dashboard");
+  const [active, setActive] = useState<TabKey>("overview");
 
   // Tabs the current user may open (the tab bar itself hides/dims masked tabs).
   const tabsForUser = ALL_TABS.filter((t) => canSeeHidden || isVisible(`tab:direction.${t.value}`));
@@ -44,7 +44,7 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
   // Ensure active is visible; if not, switch to first visible
   useEffect(() => {
     if (!tabsForUser.some((t) => t.value === active)) {
-      setActive(tabsForUser[0]?.value ?? "dashboard");
+      setActive(tabsForUser[0]?.value ?? "overview");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSeeHidden, isVisible]);
@@ -74,9 +74,7 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
               </li>
             </ol>
           </nav>
-          <div className="ui-module-header-row">
-            <h1 className="ui-module-title">Direction</h1>
-          </div>
+          {/* Pas de titre : le breadcrumb suffit. */}
           {/* Tab bar with eye toggle per tab for privileged users */}
           <ControlledTabs
             tabs={controlledTabs}
@@ -84,7 +82,7 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
             onChange={(v) => setActive(v as TabKey)}
             ariaLabel="Direction"
           />
-          {/* Seven tabs do not fit a phone: say that the strip scrolls. */}
+          {/* Six tabs do not fit a phone: say that the strip scrolls. */}
           <p className="ui-scroll-note">↔ Faites défiler les onglets</p>
         </div>
       </div>
@@ -95,7 +93,6 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
         <LoyverseDashboard canSync={canSync} />
       ) : (
         <div className="dir dir-body">
-          {active === "dashboard" && <DirectionExecutiveDashboard />}
           {active === "overview" && <DirectionOverview />}
           {active === "comparaison" && <DirectionComparaison />}
           {active === "daily" && <DirectionDaily />}

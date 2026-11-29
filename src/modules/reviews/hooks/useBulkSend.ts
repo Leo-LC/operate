@@ -28,7 +28,7 @@ export function useBulkSend({ replyDrafts, onReplySent }: UseBulkSendParams): Us
 
   // Live queue state — the queue is a module singleton, so sending survives
   // navigating away from the inbox (only a reload interrupts it).
-  const queueState = useSyncExternalStore(bulkReplyQueue.subscribe, bulkReplyQueue.getState);
+  const queueState = useSyncExternalStore(bulkReplyQueue.subscribe, bulkReplyQueue.getState, bulkReplyQueue.getServerState);
   const bulkSending = queueState.running;
   const bulkProgress = bulkSending ? { current: queueState.done, total: queueState.total } : null;
 

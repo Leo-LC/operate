@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { InfoIcon, RefreshCwIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DateRangePicker, ShopMultiSelect, bangkokToday, reconcileShopMulti } from "@/components/ui/filters";
-import { KpiStat } from "@/components/ui/kpi-stat";
-import { PillButton } from "@/components/ui/pill-button";
+import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { DateRangePicker, ShopMultiSelect, bangkokYesterday, reconcileShopMulti } from "@/components/ui/filters";
 import { useDirectionPeriod, useDirectionShops } from "@/modules/direction/lib/useDirectionPeriod";
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -14,6 +13,22 @@ function fmtN(n: number) {
 }
 function fmtMoney(n: number) {
   return `${n < 0 ? "−" : ""}฿${fmtN(Math.abs(n))}`;
+}
+function dateLabel(value: string, withYear = true) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
+}
+/** "2026-11-29T02:41:00Z" → "9h41" (heure locale du navigateur). */
+function timeLabel(iso: string) {
+  const d = new Date(iso);
+  return `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}`;
+}
+function shortShopName(name: string): string {
+  return name.replace(/^Capybara Coffee\s*/i, "").trim() || name;
 }
 
 // ── Types mirroring /api/reports/accounting ───────────────────────────
@@ -48,13 +63,20 @@ interface ShopAgg {
   cashToBoss: number;
   closingCashSafe: number;
 }
+interface ShopStatus {
+  locationId: string;
+  lastRealDate: string | null;
+  lastUpdatedAt: string | null;
+  cashSafe: number | null;
+  cashSafeDate: string | null;
+}
 interface AccountingData {
   period: { from: string; to: string };
   locations: { id: string; name: string }[];
   overview: ShopAgg;
   byShop: ShopAgg[];
-  previousPeriod: { period: { from: string; to: string }; overview: ShopAgg; byShop?: ShopAgg[] };
-  dailyTotals: { date: string; revenue: number }[];
+  dailyTotals: { date: string; revenue: number; expenses: number }[];
+  perShopStatus: ShopStatus[];
   monthlyExpenses: { categories: { key: string; label: string }[]; totals: Record<string, number>; entered: boolean };
   completeness: { totalExpected: number; totalFilled: number; percent: number; shopsIncomplete: string[] };
 }
@@ -68,62 +90,62 @@ function MoneyBar({ value, max, color }: { value: number; max: number; color: st
   );
 }
 
-// ── Main Overview ─────────────────────────────────────────────────────
+function LoadingView() {
+  return (
+    <div className="grid gap-4" aria-label="Chargement des chiffres">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="h-32 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+        <div className="h-32 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="h-64 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+        <div className="h-64 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+      </div>
+    </div>
+  );
+}
+
+// ── Vue d'ensemble — fusion Dashboard + ancienne Vue d'ensemble ─────────
+// Source unique : les accounting sheets (/api/reports/accounting). Jamais la
+// journée en cours (sheets remplis à J+1) : la période est bornée à la veille.
 export function DirectionOverview() {
+  const yesterday = useMemo(() => bangkokYesterday(), []);
   const { from, to, setRange } = useDirectionPeriod();
   const { selectedShops, setSelectedShops } = useDirectionShops();
   const [data, setData] = useState<AccountingData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showMoneyOutBreakdown, setShowMoneyOutBreakdown] = useState(false);
-  const [shopSort, setShopSort] = useState<"resultat" | "sales" | "expenses">("resultat");
+  const [error, setError] = useState<string | null>(null);
 
   // locations is derived from server response (already filtered to allowed shops)
   const locations = data?.locations ?? [];
 
-  const fetchData = useCallback(
-    async (f: string, t: string, shops: string[]) => {
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
       setLoading(true);
+      setError(null);
+      const locParam = selectedShops.length > 0 ? selectedShops.join(",") : "all";
       try {
-        // Use derived locations (allowed) to decide param; empty means all
-        const locParam = locations.length > 0 && shops.length !== locations.length && shops.length > 0 ? shops.join(",") : "all";
-        const res = await fetch(`/api/reports/accounting?from=${f}&to=${t}&locations=${locParam}`, { cache: "no-store" });
-        if (!res.ok) return;
-        const json = (await res.json()) as AccountingData;
-        setData(json);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [locations]
-  );
-
-  // Initial + period change fetch
-  useEffect(() => {
-    void (async () => {
-      setLoading(true);
-      try {
-        // Use current selectedShops if any, otherwise all
-        const locParam = locations.length > 0 && selectedShops.length !== locations.length && selectedShops.length > 0 ? selectedShops.join(",") : "all";
-        const res = await fetch(`/api/reports/accounting?from=${from}&to=${to}&locations=${locParam}`, { cache: "no-store" });
-        if (!res.ok) return;
-        const json = (await res.json()) as AccountingData;
-        setData(json);
-        // If no shops selected (all) or stale, sync to allowed
-        if (selectedShops.length === 0 && json.locations.length > 0) {
-          // keep empty as all, don't auto-select
+        const res = await fetch(`/api/reports/accounting?from=${from}&to=${to}&locations=${locParam}`, { cache: "no-store", signal });
+        if (!res.ok) {
+          throw new Error(res.status === 403 ? "Vous n’avez pas accès à ces chiffres." : "Impossible de charger les chiffres.");
+        }
+        setData((await res.json()) as AccountingData);
+      } catch (loadError) {
+        if ((loadError as Error).name !== "AbortError") {
+          setError(loadError instanceof Error ? loadError.message : "Impossible de charger les chiffres.");
         }
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to]);
+    },
+    [from, to, selectedShops],
+  );
 
   useEffect(() => {
-    if (!data) return;
-    void fetchData(from, to, selectedShops);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedShops.join(",")]);
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   // Reconcile selectedShops when allowed locations shrink (admin restricts) — hide disallowed pills
   useEffect(() => {
@@ -133,15 +155,18 @@ export function DirectionOverview() {
     if (filtered.length !== selectedShops.length) {
       setSelectedShops(filtered);
     }
-  }, [locations.map((l) => l.id).join(",")]);
+  }, [locations.map((l) => l.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading && !data) {
+    return <LoadingView />;
+  }
+  if (!data && error) {
     return (
-      <div className="ui-kpi-grid">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-24 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--line-2)]" />
-        ))}
-      </div>
+      <Card className="gap-3 border-[var(--bad)] bg-[var(--bad-soft)]">
+        <CardTitle>Les chiffres ne sont pas disponibles</CardTitle>
+        <CardDescription className="text-[var(--bad)]">{error}</CardDescription>
+        <Button variant="secondary" className="w-fit" onClick={() => void load()}>Réessayer</Button>
+      </Card>
     );
   }
   if (!data) return <div className="dir-empty">Pas de données</div>;
@@ -152,139 +177,105 @@ export function DirectionOverview() {
   // revenue = somme ventes net (drinks+ticket+snack+goodies+surcharge) -> o.revenue
   // expenses = expTotal (opérationnel hors RH) -> o.expenses
   // hrCosts = hrTotal -> o.hrCosts
-  // netProfit = revenue - expenses - hrCosts -> o.netProfit (Résultat)
-  // vat -> o.vat
-  const chargesFixes = o.expenses;
+  // Charges fixes mensuelles (recurring costs) -> monthlyExpenses.totals
+  const fixedTotal = Object.values(data.monthlyExpenses.totals).reduce((s, v) => s + (v as number), 0);
+  const depensesExploitation = o.expenses;
   const chargesRH = o.hrCosts;
-  const resultat = o.netProfit;
-  const bossExpenses = o.expenses + o.hrCosts;
+  const depensesTotal = depensesExploitation + chargesRH + fixedTotal;
 
-  // Money in
+  // ── Fraîcheur des saisies : dernière modification d'une vraie saisie
+  const lastUpdate = data.perShopStatus.reduce<string | null>(
+    (max, s) => (s.lastUpdatedAt && (!max || s.lastUpdatedAt > max) ? s.lastUpdatedAt : max),
+    null,
+  );
+
+  // ── Money in — détail des VENTES
   const moneyInRows = [
-    { label: "Tickets", value: o.tickets, color: "var(--info)" },
-    { label: "Drinks", value: o.drinks, color: "var(--bronze)" },
+    { label: "Boissons", value: o.drinks, color: "var(--info)" },
+    { label: "Tickets", value: o.tickets, color: "var(--bronze)" },
     { label: "Snacks", value: o.snacks, color: "var(--good)" },
-    { label: "Goods", value: o.goodies, color: "var(--warn)" },
-    { label: "Other", value: o.surcharge, color: "var(--fg-4)" },
+    { label: "Goodies", value: o.goodies, color: "var(--warn)" },
+    { label: "Autres", value: o.surcharge, color: "var(--fg-4)" },
   ]
     .filter((r) => r.value !== 0)
     .sort((a, b) => b.value - a.value);
   const moneyInMax = Math.max(...moneyInRows.map((r) => r.value), 1);
 
-  // Money out — keep existing grouping
-  const operating = o.expStaffFoodCash + o.expDrinksCash + o.expGoodiesCash + o.expAnimalsCash + o.expSupplyCash + o.expOtherCash + o.expMakroBank + o.expOtherBank;
-  const salaries = o.hrSalaryCash;
-  const serviceBonus = o.hrServiceChargeCash + o.hrChallengeCash;
-  const fixedTotal = Object.values(data.monthlyExpenses.totals).reduce((s, v) => s + (v as number), 0);
-  const moneyOutRows = [
-    { label: "Salaries", value: salaries, color: "var(--purple)" },
-    { label: "Operations", value: operating, color: "var(--warn)" },
-    { label: "Fixed costs", value: fixedTotal, color: "var(--fg-3)" },
-    { label: "Service / Bonus", value: serviceBonus, color: "var(--info)" },
-  ]
-    .filter((r) => r.value > 0)
-    .sort((a, b) => b.value - a.value);
-  const moneyOutMax = Math.max(...moneyOutRows.map((r) => r.value), 1);
-
-  const detailedOutRows = [
-    { label: "Staff food", value: o.expStaffFoodCash },
-    { label: "Drinks cash", value: o.expDrinksCash },
-    { label: "Goodies cash", value: o.expGoodiesCash },
-    { label: "Animals", value: o.expAnimalsCash },
-    { label: "Supply", value: o.expSupplyCash },
-    { label: "Other cash", value: o.expOtherCash },
-    { label: "Makro bank", value: o.expMakroBank },
-    { label: "Other bank", value: o.expOtherBank },
-  ].filter((r) => r.value > 0);
-
-  // Shops
-  const shopsAll = data.byShop.map((s) => {
-    const sExp = s.expenses + s.hrCosts;
-    const sProfit = s.netProfit; // revenue - expenses - hrCosts (formule existante)
-    return { ...s, _exp: sExp, _profit: sProfit };
-  });
+  // ── Boutiques — tableau propre, une colonne par métrique
+  const shopsAll = data.byShop.map((s) => ({ ...s, _depenses: s.expenses + s.hrCosts }));
   const shops =
     selectedShops.length === 0 || selectedShops.length === locations.length
       ? shopsAll
       : shopsAll.filter((s) => selectedShops.includes(s.locationId));
-  const sortedShops = [...shops].sort((a, b) => {
-    if (shopSort === "resultat") return b._profit - a._profit;
-    if (shopSort === "sales") return b.revenue - a.revenue;
-    return b._exp - a._exp;
-  });
-  // For bar max, use relevant metric
-  const shopMax =
-    shopSort === "resultat"
-      ? Math.max(...sortedShops.map((s) => Math.abs(s._profit)), 1)
-      : shopSort === "sales"
-        ? Math.max(...sortedShops.map((s) => s.revenue), 1)
-        : Math.max(...sortedShops.map((s) => s._exp), 1);
+  const statusByShop = new Map(data.perShopStatus.map((s) => [s.locationId, s]));
+  const totals = shops.reduce(
+    (acc, s) => ({ ventes: acc.ventes + s.revenue, depenses: acc.depenses + s._depenses, resultat: acc.resultat + s.netProfit }),
+    { ventes: 0, depenses: 0, resultat: 0 },
+  );
+  const safeTotal = data.perShopStatus.reduce<number | null>(
+    (sum, s) => (s.cashSafe === null ? sum : (sum ?? 0) + s.cashSafe),
+    null,
+  );
+
+  const fixedCategories = data.monthlyExpenses.categories.map((c) => ({ ...c, amount: data.monthlyExpenses.totals[c.key] ?? 0 }));
 
   return (
     <div className="dir-stack">
-      {/* Période + Boutiques */}
-      <div className="ui-toolbar">
-        <div className="ui-filter-rows">
-          <div className="ui-filter-row">
-            <span className="ui-filter-label" id="dir-overview-period-label">Période</span>
-            <div className="ui-filter-control" role="group" aria-labelledby="dir-overview-period-label">
-              <DateRangePicker value={{ from, to }} onChange={({ from: f, to: t }) => setRange(f, t)} today={bangkokToday()} />
-            </div>
+      {/* Filtres — même interface que Loyverse : sélecteurs nus, sans labels */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <DateRangePicker value={{ from, to }} onChange={({ from: f, to: t }) => setRange(f, t)} today={yesterday} language="fr" />
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+              <RefreshCwIcon className={loading ? "animate-spin" : ""} />
+              Actualiser
+            </Button>
           </div>
-          {locations.length > 0 && (
-            <div className="ui-filter-row">
-              <span className="ui-filter-label" id="dir-overview-shops-label">Boutiques</span>
-              <div className="ui-filter-control" role="group" aria-labelledby="dir-overview-shops-label">
-                <ShopMultiSelect
-                  options={locations}
-                  selected={selectedShops}
-                  onChange={setSelectedShops}
-                  allLabel="Toutes les boutiques"
-                  getLabel={(loc) => shortShopName(loc.name)}
-                />
-              </div>
-            </div>
-          )}
         </div>
-        <div className="ui-toolbar-actions">
-          <Button size="sm" variant="outline" onClick={() => void fetchData(from, to, selectedShops)}>
-            <RefreshCwIcon size={13} />
-            Actualiser
-          </Button>
+        {locations.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <ShopMultiSelect
+              options={locations}
+              selected={selectedShops}
+              onChange={setSelectedShops}
+              allLabel="Toutes les boutiques"
+              getLabel={(loc) => shortShopName(loc.name)}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Fraîcheur + rappel — neutre, sans alarme */}
+      <div className="dir-note" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+        <span>
+          Dernière mise à jour le {lastUpdate ? `${dateLabel(lastUpdate.slice(0, 10), false)} à ${timeLabel(lastUpdate)}` : "—"}
+        </span>
+        <span>Rappel : les résultats sont une approximation et peuvent varier en fonction des frais réels</span>
+      </div>
+
+      {/* 2 gros KPI — leurs détails juste en dessous */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="dir-panel" style={{ gap: 6 }}>
+          <h3 className="dir-panel-title">Ventes</h3>
+          <span className="dir-equation-value">{fmtMoney(o.revenue)}</span>
+        </div>
+        <div className="dir-panel" style={{ gap: 6 }}>
+          <h3 className="dir-panel-title">Dépenses</h3>
+          <span className="dir-equation-value">{fmtMoney(depensesTotal)}</span>
         </div>
       </div>
 
-      {/* Hiérarchie subtile */}
-      <p className="text-xs text-[var(--fg-4)] hidden lg:block" style={{ margin: "-4px 0 0" }}>
-        Chiffre d’affaires <span style={{ color: "var(--fg-3)" }}> − </span> Charges fixes / opérationnelles <span style={{ color: "var(--fg-3)" }}> − </span> Charges RH <span style={{ color: "var(--fg-3)" }}> = </span> <strong style={{ color: "var(--fg)" }}>Résultat</strong>
-        <span style={{ color: "var(--fg-4)", marginLeft: 12 }}>·</span> <span style={{ marginLeft: 12 }}>TVA encaissée informative</span>
-      </p>
-
-      {/* KPI — exactement 5, sans variations */}
-      <div className="ui-kpi-grid">
-        <KpiStat label="Chiffre d'affaires" value={`฿${fmtN(o.revenue)}`} />
-        <KpiStat label="Charges fixes / opérationnelles" value={`฿${fmtN(chargesFixes)}`} />
-        <KpiStat label="Charges RH" value={`฿${fmtN(chargesRH)}`} />
-        <KpiStat
-          label="Résultat"
-          value={fmtMoney(resultat)}
-          tone={resultat >= 0 ? "positive" : "negative"}
-          hint="CA − charges opérationnelles − RH, hors TVA et impôt"
-        />
-        <KpiStat label="TVA encaissée" value={`฿${fmtN(o.vat)}`} hint="Informatif" />
-      </div>
-
-      {/* Money in / Money out — inchangé */}
+      {/* Détails des deux KPI, côte à côte */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="dir-panel">
-          <h3 className="dir-panel-title">Entrées — Répartition</h3>
+          <h3 className="dir-panel-title">Répartition des ventes</h3>
           <div className="flex flex-col gap-3">
             {moneyInRows.length === 0 ? (
               <p className="py-4 text-center text-sm text-[var(--fg-4)]">Pas de chiffre d’affaires</p>
             ) : (
               moneyInRows.map((r) => (
                 <div key={r.label} className="flex items-center gap-3">
-                  <span className="w-16 text-xs text-[var(--fg-3)]">{r.label === "Tickets" ? "Tickets" : r.label === "Drinks" ? "Boissons" : r.label === "Snacks" ? "Snacks" : r.label === "Goods" ? "Goodies" : "Autres"}</span>
+                  <span className="w-16 text-xs text-[var(--fg-3)]">{r.label}</span>
                   <MoneyBar value={r.value} max={moneyInMax} color={r.color} />
                   <span className="w-20 text-right font-mono text-xs tabular-nums">{fmtMoney(r.value)}</span>
                 </div>
@@ -298,108 +289,84 @@ export function DirectionOverview() {
         </div>
 
         <div className="dir-panel">
-          <h3 className="dir-panel-title">Sorties — Dépenses</h3>
-          <div className="flex flex-col gap-3">
-            {moneyOutRows.map((r) => (
-              <div key={r.label} className="flex items-center gap-3">
-                <span className="w-24 text-xs text-[var(--fg-3)]">{r.label === "Salaries" ? "Salaires" : r.label === "Operations" ? "Exploitation" : r.label === "Fixed costs" ? "Charges fixes" : "Primes / Bonus"}</span>
-                <MoneyBar value={r.value} max={moneyOutMax} color={r.color} />
-                <span className="w-20 text-right font-mono text-xs tabular-nums">{fmtMoney(r.value)}</span>
-              </div>
-            ))}
-            <div className="flex justify-between border-t border-[var(--line)] pt-3 text-xs font-semibold">
-              <span>Total dépenses</span>
-              <span className="font-mono">{fmtMoney(bossExpenses)}</span>
+          <h3 className="dir-panel-title">Dépenses, par poste</h3>
+          <div className="flex flex-col">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <span className="text-[12px] text-[var(--fg-2)]">Exploitation (caisse + banque)</span>
+              <span className="font-mono text-[13px] font-semibold tabular-nums">{fmtMoney(depensesExploitation)}</span>
             </div>
-            {showMoneyOutBreakdown && detailedOutRows.length > 0 && (
-              <div className="mt-2 rounded bg-[var(--bg-2)] p-3">
-                <p className="mb-2 text-[11px] font-medium uppercase text-[var(--fg-4)]">Détail</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  {detailedOutRows.map((r) => (
-                    <div key={r.label} className="flex justify-between">
-                      <span className="text-[var(--fg-4)]">{r.label === "Staff food" ? "Repas staff" : r.label === "Drinks cash" ? "Boissons" : r.label === "Goodies cash" ? "Goodies" : r.label === "Animals" ? "Animaux" : r.label === "Supply" ? "Fournitures" : r.label === "Other cash" ? "Autres cash" : r.label === "Makro bank" ? "Makro banque" : "Autres banque"}</span>
-                      <span className="font-mono">{fmtMoney(r.value)}</span>
-                    </div>
-                  ))}
-                </div>
-                {data.monthlyExpenses.categories.length > 0 && (
-                  <div className="mt-3 border-t border-[var(--line)] pt-2">
-                    <p className="mb-1 text-[11px] font-medium uppercase text-[var(--fg-4)]">Charges fixes</p>
-                    {data.monthlyExpenses.categories.map((c) => (
-                      <div key={c.key} className="flex justify-between text-xs">
-                        <span className="text-[var(--fg-4)]">{c.label}</span>
-                        <span className="font-mono">{fmtMoney(data.monthlyExpenses.totals[c.key] ?? 0)}</span>
-                      </div>
-                    ))}
+            <div className="flex items-center justify-between gap-4 border-t border-[var(--line)] py-2.5">
+              <span className="text-[12px] text-[var(--fg-2)]">Salaires &amp; RH</span>
+              <span className="font-mono text-[13px] font-semibold tabular-nums">{fmtMoney(chargesRH)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t border-[var(--line)] py-2.5">
+              <span className="text-[12px] text-[var(--fg-2)]">Charges fixes mensuelles</span>
+              <span className="font-mono text-[13px] font-semibold tabular-nums">{fmtMoney(fixedTotal)}</span>
+            </div>
+            {fixedCategories.length > 0 && (
+              <div className="rounded-[var(--r-sm)] bg-[var(--surface-2)] px-3 py-2">
+                {fixedCategories.map((c) => (
+                  <div key={c.key} className="flex items-center justify-between gap-4 py-1.5 text-[12px]">
+                    <span className="text-[var(--fg-3)]">{c.label}</span>
+                    <span className="font-mono tabular-nums">{fmtMoney(c.amount)}</span>
                   </div>
-                )}
+                ))}
               </div>
             )}
-            <button
-              onClick={() => setShowMoneyOutBreakdown((v) => !v)}
-              className="mx-auto mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg-2)] px-3 py-1.5 text-xs font-medium text-[var(--fg-3)] hover:bg-[var(--surface-2)]"
-            >
-              {showMoneyOutBreakdown ? "Masquer le détail" : "Voir le détail"}
-              <span className="text-[10px] leading-none">{showMoneyOutBreakdown ? "▲" : "▼"}</span>
-            </button>
+            <div className="flex items-center justify-between gap-4 border-t border-[var(--line)] py-2.5 text-[12px] font-semibold">
+              <span>Total dépenses</span>
+              <span className="font-mono tabular-nums">{fmtMoney(depensesTotal)}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Boutiques — Résultat (défaut) / Ventes / Dépenses */}
+      {/* Boutiques — ventes / dépenses / résultat / coffre, une ligne par boutique */}
       <div className="dir-panel">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h3 className="dir-panel-title">Boutiques</h3>
-            <span className="group relative inline-flex">
-              <InfoIcon size={13} className="text-[var(--fg-4)] cursor-help" />
-              <span className="pointer-events-none absolute left-1/2 top-full z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--fg-3)] shadow-lg group-hover:block" style={{ marginTop: 6, maxWidth: 260, whiteSpace: "normal" }}>
-                Chiffre d’affaires moins charges opérationnelles et RH enregistrées. TVA à reverser et impôt non inclus.
-              </span>
-            </span>
-          </div>
-          <div className="flex gap-1">
-            {(["resultat", "sales", "expenses"] as const).map((k) => (
-              <PillButton key={k} active={shopSort === k} onClick={() => setShopSort(k)}>
-                {k === "resultat" ? "Résultat" : k === "sales" ? "Ventes" : "Dépenses"}
-              </PillButton>
-            ))}
-          </div>
-        </div>
+        <h3 className="dir-panel-title">Boutiques</h3>
         <div className="ui-table-scroll">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--line)] text-left text-xs text-[var(--fg-4)]">
                 <th className="py-2 font-medium">Boutique</th>
-                <th className="py-2 text-right font-medium">{shopSort === "resultat" ? "Résultat" : shopSort === "sales" ? "Ventes" : "Dépenses"}</th>
-                <th className="py-2 w-24 font-medium"> </th>
+                <th className="py-2 text-right font-medium">Ventes</th>
+                <th className="py-2 text-right font-medium">Dépenses</th>
+                <th className="py-2 text-right font-medium" title="Ventes − dépenses saisies — approximation, voir le rappel en haut de page">Résultat</th>
+                <th className="py-2 text-right font-medium" title="Dernier montant connu du coffre">Cash in safe</th>
               </tr>
             </thead>
             <tbody>
-              {sortedShops.map((s) => {
-                const value = shopSort === "resultat" ? s._profit : shopSort === "sales" ? s.revenue : s._exp;
-                const barColor = shopSort === "resultat" ? (value >= 0 ? "var(--good)" : "var(--bad)") : shopSort === "sales" ? "var(--good)" : "var(--warn)";
-                const pct = shopMax > 0 ? (Math.abs(value) / shopMax) * 100 : 0;
+              {shops.map((s) => {
+                const safe = statusByShop.get(s.locationId);
                 return (
                   <tr key={s.locationId} className="border-b border-[var(--line-2)] last:border-0">
                     <td className="py-2.5 font-medium">{shortShopName(s.locationName)}</td>
-                    <td className="py-2.5 text-right font-mono tabular-nums" style={{ color: shopSort === "resultat" ? (value >= 0 ? "var(--good)" : "var(--bad)") : undefined }}>{fmtMoney(value)}</td>
-                    <td className="py-2.5">
-                      <div className="h-1.5 w-full rounded-full bg-[var(--line-2)]">
-                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: barColor }} />
-                      </div>
+                    <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(s.revenue)}</td>
+                    <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(s._depenses)}</td>
+                    <td className="py-2.5 text-right font-mono tabular-nums" style={{ color: s.netProfit >= 0 ? "var(--good)" : "var(--bad)" }}>{fmtMoney(s.netProfit)}</td>
+                    <td className="py-2.5 text-right font-mono tabular-nums">
+                      {safe?.cashSafe === null || safe?.cashSafe === undefined
+                        ? <span className="text-[var(--fg-3)]">Non renseigné</span>
+                        : fmtMoney(safe.cashSafe)}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-[var(--line)] text-[13px] font-semibold">
+                <td className="py-2.5">Total</td>
+                <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(totals.ventes)}</td>
+                <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(totals.depenses)}</td>
+                <td className="py-2.5 text-right font-mono tabular-nums" style={{ color: totals.resultat >= 0 ? "var(--good)" : "var(--bad)" }}>{fmtMoney(totals.resultat)}</td>
+                <td className="py-2.5 text-right font-mono tabular-nums">
+                  {safeTotal === null ? <span className="font-normal text-[var(--fg-3)]">—</span> : fmtMoney(safeTotal)}
+                </td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
     </div>
   );
-}
-
-function shortShopName(name: string): string {
-  return name.replace(/^Capybara Coffee\s*/i, "").trim() || name;
 }

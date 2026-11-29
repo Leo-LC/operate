@@ -6,6 +6,8 @@ import { getUserPermissionsFromSession } from "@/core/permissions/server";
 import { salesNetTotal, expTotal, hrTotal, DAILY_ENTRY_SUMMARY_COLUMNS } from "@/modules/accounting/types";
 import type { DailyEntry } from "@/modules/accounting/types";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
+import { bangkokOffsetDate, bangkokYesterday } from "@/lib/dates";
+import { lastRealEntryByShop } from "@/modules/direction/lib/freshness";
 
 function agg(entries: DailyEntry[]) {
   const revenue = entries.reduce((s, e) => s + salesNetTotal(e), 0);
@@ -112,6 +114,9 @@ export async function GET(request: Request) {
     { data: costRulesData },
     { data: costOverridesData },
     { data: costCatsData },
+    // Fraîcheur des saisies + coffre : fenêtre glissante se terminant à la veille
+    // (les sheets sont remplis à J+1 — jamais la journée en cours).
+    { data: statusEntriesData },
   ] = await Promise.all([
     supabase
       .from("locations")
@@ -163,6 +168,19 @@ export async function GET(request: Request) {
       .select("slug, label")
       .eq("organization_id", DEFAULT_ORG_ID)
       .order("label"),
+    // Fenêtre de 90 jours ≤ veille, colonnes comptables seulement : sert à la fois
+    // à la fraîcheur par boutique (dernière vraie saisie) et au dernier coffre connu.
+    // Filtrée sur les boutiques sélectionnées côté serveur (selectedIds connu plus bas).
+    supabase
+      .from("daily_entries")
+      .select([
+        ...DAILY_ENTRY_SUMMARY_COLUMNS,
+        "location_id", "entry_date",
+        "cash_to_boss", "cash_safe", "updated_at",
+      ].join(", "))
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .gte("entry_date", bangkokOffsetDate(-90))
+      .lte("entry_date", bangkokYesterday()),
   ]);
 
   const rawAllLocations = (locsData ?? []) as { id: string; name: string }[];
@@ -194,14 +212,43 @@ export async function GET(request: Request) {
       return { locationId: loc.id, locationName: loc.name, ...agg(shopEntries) };
     });
 
-  // Daily series for "Daily Rhythm" — revenue per day, summed across selected locations
-  const dailyMap = new Map<string, number>();
+  // Daily series for "Daily Rhythm" — revenue and entered expenses (operating + HR)
+  // per day, summed across selected locations. Monthly fixed costs are not in
+  // daily_entries — they surface in the "par poste" breakdown instead.
+  const dailyMap = new Map<string, { revenue: number; expenses: number }>();
   for (const e of filtered) {
-    dailyMap.set(e.entry_date, (dailyMap.get(e.entry_date) ?? 0) + salesNetTotal(e));
+    const day = dailyMap.get(e.entry_date) ?? { revenue: 0, expenses: 0 };
+    dailyMap.set(e.entry_date, {
+      revenue: day.revenue + salesNetTotal(e),
+      expenses: day.expenses + expTotal(e) + hrTotal(e),
+    });
   }
   const dailyTotals = Array.from(dailyMap.entries())
-    .map(([date, revenue]) => ({ date, revenue }))
+    .map(([date, v]) => ({ date, revenue: v.revenue, expenses: v.expenses }))
     .sort((a, b) => a.date.localeCompare(b.date));
+
+  // ── Fraîcheur des saisies + dernier coffre connu (règle dans lib/freshness) ──
+  // Une vraie saisie = au moins un champ comptable non nul (une ligne write-back
+  // Loyverse ne contient que ventes/paiements). Horizon = la veille, jamais la
+  // journée en cours ; les provisions à dates futures sont ignorées.
+  const statusHorizon = bangkokYesterday();
+  const statusByShop = lastRealEntryByShop(
+    ((statusEntriesData ?? []) as unknown as DailyEntry[])
+      .filter((e) => selectedIds.includes(e.location_id)),
+    statusHorizon,
+  );
+  const perShopStatus = allLocations
+    .filter((l) => selectedIds.includes(l.id))
+    .map((loc) => {
+      const status = statusByShop.get(loc.id);
+      return {
+        locationId: loc.id,
+        lastRealDate: status?.lastRealDate ?? null,
+        lastUpdatedAt: status?.lastUpdatedAt ?? null,
+        cashSafe: status?.cashSafe ?? null,
+        cashSafeDate: status?.cashSafeDate ?? null,
+      };
+    });
 
   // Recurring costs — somme par catégorie sur les mois de la période (override mensuel
   // prioritaire sur l'estimé). Scope location direct ; les règles multi-shops sont ventilées à parts égales.
@@ -264,6 +311,8 @@ export async function GET(request: Request) {
     byShop,
     previousPeriod: { period: prev, overview: prevOverview },
     dailyTotals,
+    // Dernière vraie saisie + dernier coffre connu par boutique (voir lib/freshness).
+    perShopStatus,
     monthlyExpenses: {
       categories: fixedExpenseCategories.map((c) => ({ key: c.key, label: c.label })),
       totals: fixedExpenseTotals,
