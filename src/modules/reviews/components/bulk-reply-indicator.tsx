@@ -21,7 +21,7 @@ export function BulkReplyIndicator() {
       style={{
         position: "fixed",
         bottom: 24,
-        left: 24,
+        right: 24,
         zIndex: 60,
         width: 280,
         borderRadius: "var(--r-lg)",
@@ -61,6 +61,21 @@ export function BulkReplyIndicator() {
         </button>
       </div>
       <Progress value={(state.done / state.total) * 100} className="mt-2" />
+      {state.failed > 0 && (
+        <p
+          title={state.lastError ?? undefined}
+          style={{
+            marginTop: 6,
+            fontSize: 11,
+            color: "var(--bad)",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          {state.failed} failed{state.lastError ? ` — ${state.lastError}` : ""}
+        </p>
+      )}
       <p style={{ marginTop: 6, fontSize: 11, color: "var(--fg-4)" }}>
         You can leave this page — sending continues in the background.
       </p>

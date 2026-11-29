@@ -11,6 +11,9 @@ export interface BulkQueueState {
   /** Replies processed so far, failures included. */
   done: number;
   total: number;
+  /** Failures so far — surfaced in the floating indicator, not as toasts. */
+  failed: number;
+  lastError: string | null;
 }
 
 type Listener = () => void;
@@ -19,7 +22,7 @@ interface BulkQueueHandlers {
   onSent?: (reviewId: string) => void;
 }
 
-const IDLE: BulkQueueState = { running: false, done: 0, total: 0 };
+const IDLE: BulkQueueState = { running: false, done: 0, total: 0, failed: 0, lastError: null };
 
 /**
  * Module-level singleton queue for bulk review replies.
@@ -59,14 +62,15 @@ class BulkReplyQueue {
   async start(items: BulkQueueItem[]): Promise<void> {
     if (this.state.running || items.length === 0) return;
     this.stopRequested = false;
-    this.setAndNotify({ running: true, done: 0, total: items.length });
+    this.setAndNotify({ running: true, done: 0, total: items.length, failed: 0, lastError: null });
 
     let sent = 0;
     let failed = 0;
+    let lastError: string | null = null;
     for (let i = 0; i < items.length; i++) {
       if (this.stopRequested) break;
       const item = items[i]!;
-      this.setAndNotify({ running: true, done: i, total: items.length });
+      this.setAndNotify({ running: true, done: i, total: items.length, failed, lastError });
       try {
         const res = await fetch("/api/reviews/reply", {
           method: "PUT",
@@ -80,17 +84,16 @@ class BulkReplyQueue {
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           failed += 1;
-          toast.error(`Failed: ${(err as { error?: string }).error ?? res.statusText}`);
+          lastError = (err as { error?: string }).error ?? res.statusText;
         } else {
           sent += 1;
-          toast.success("Reply sent");
           this.handlers.onSent?.(item.reviewId);
         }
       } catch (e) {
         failed += 1;
-        toast.error(e instanceof Error ? e.message : "Request failed");
+        lastError = e instanceof Error ? e.message : "Request failed";
       }
-      this.setAndNotify({ running: true, done: i + 1, total: items.length });
+      this.setAndNotify({ running: true, done: i + 1, total: items.length, failed, lastError });
     }
 
     this.setAndNotify(IDLE);
