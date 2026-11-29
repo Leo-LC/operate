@@ -24,9 +24,15 @@ export function formatPeriodLabel(start: string, end: string): string {
   return start === end ? fmt(end) : `${fmt(start)} – ${fmt(end)}`;
 }
 
-function drinksPerEntry(drinks: number, entries: number): string {
+function drinksPct(drinks: number, entries: number): string {
   if (!Number.isFinite(drinks) || !Number.isFinite(entries) || entries <= 0) return "—";
-  return (drinks / entries).toFixed(2);
+  return `${Math.round((drinks / entries) * 100)}%`;
+}
+
+/** Numeric uptake rate for sorting; shops without entries rank first when drinks > 0. */
+function uptakeRate(drinks: number, entries: number): number {
+  if (entries <= 0) return drinks > 0 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  return drinks / entries;
 }
 
 type ApiReportRow = {
@@ -57,7 +63,8 @@ function generationTimeLabel(generatedAt: string): string {
 }
 
 function groupFrom(rows: EntriesDrinksRow[], periodStart: string, periodEnd: string, generatedAt: string): HistoryGroup {
-  const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name));
+  // % décroissant : les shops suspects (drinks ≥ entrées) en premier.
+  const sorted = [...rows].sort((a, b) => uptakeRate(b.drinks, b.entries) - uptakeRate(a.drinks, a.entries));
   return {
     periodStart,
     periodEnd,
@@ -227,7 +234,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
         label: many
           ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + generationTimeLabel(g.generatedAt)
           : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
-        ratio: g.totalEntries > 0 ? Number((g.totalDrinks / g.totalEntries).toFixed(2)) : 0,
+        pct: g.totalEntries > 0 ? Math.round((g.totalDrinks / g.totalEntries) * 100) : 0,
       };
     });
   }, [history]);
@@ -258,32 +265,20 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
         open={open}
         onClose={onClose}
         title={view === "detail" && detail ? detail.label : "Entrées & Drinks"}
-        description={
-          view === "detail" && detail
-            ? "Entrées vs drinks par shop"
-            : "Historique des périodes générées · ré-ouvrez et re-partagez un export"
-        }
         width={640}
         footer={footer}
       >
         {view === "history" ? (
           <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <Button onClick={() => void handleGenerate()} disabled={generating}>
-                {generating ? <Loader2Icon className="size-4 animate-spin" /> : <HistoryIcon className="size-4" />}
-                {generating
-                  ? "Sync + enregistrement…"
-                  : `Générer pour la période affichée (${formatPeriodLabel(periodStart, periodEnd)})`}
-              </Button>
-              <p className="text-[11px] text-[var(--fg-4)]">
-                Sync Loyverse puis création d&apos;un nouvel instantané dans l&apos;historique (une génération n&apos;est jamais modifiée).
-              </p>
-            </div>
+            <Button onClick={() => void handleGenerate()} disabled={generating}>
+              {generating ? <Loader2Icon className="size-4 animate-spin" /> : <HistoryIcon className="size-4" />}
+              {generating ? "Génération…" : "Générer un rapport"}
+            </Button>
 
             {trendData.length > 0 && (
               <div>
                 <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">
-                  Progression — drinks / entrée
+                  Progression — prise de boisson
                 </p>
                 <div className="h-[140px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -295,19 +290,17 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                         cursor={{ fill: "var(--line-2)" }}
                         content={({ active, payload }) => {
                           if (!active || !payload?.[0]) return null;
-                          const p = payload[0].payload as { label: string; ratio: number };
+                          const p = payload[0].payload as { label: string; pct: number };
                           return (
                             <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-md">
                               <div className="text-xs font-medium text-[var(--fg)]">{p.label}</div>
-                              <div className="font-mono text-xs tabular-nums text-[var(--bronze)]">
-                                {p.ratio.toFixed(2)} drinks / entrée
-                              </div>
+                              <div className="font-mono text-xs tabular-nums text-[var(--bronze)]">{p.pct}%</div>
                             </div>
                           );
                         }}
                       />
-                      <ReferenceLine y={1} stroke="var(--line)" strokeDasharray="4 4" />
-                      <Bar dataKey="ratio" fill="var(--bronze)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <ReferenceLine y={100} stroke="var(--line)" strokeDasharray="4 4" />
+                      <Bar dataKey="pct" fill="var(--bronze)" radius={[4, 4, 0, 0]} maxBarSize={28} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -351,7 +344,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                       </span>
                     </span>
                     <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">
-                      {drinksPerEntry(g.totalDrinks, g.totalEntries)} d/é
+                      {drinksPct(g.totalDrinks, g.totalEntries)}
                     </span>
                   </button>
                 ))}
@@ -381,7 +374,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                   </span>
                 </span>
                 <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">
-                  {drinksPerEntry(r.drinks, r.entries)} d/é
+                  {drinksPct(r.drinks, r.entries)}
                 </span>
               </div>
             ))}
@@ -394,7 +387,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                 {detail.totalDrinks.toLocaleString("en-US")}
               </span>
               <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">
-                {drinksPerEntry(detail.totalDrinks, detail.totalEntries)} d/é
+                {drinksPct(detail.totalDrinks, detail.totalEntries)}
               </span>
             </div>
           </div>

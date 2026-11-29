@@ -23,9 +23,9 @@ const MUTED = "#64748b";
 const HAIRLINE = "#e2e8f0";
 const ACCENT = "#b45309"; // bronze, matches the dashboard KPI tint
 
-function ratio(drinks: number, entries: number): string {
+function uptakePct(drinks: number, entries: number): string {
   if (!Number.isFinite(drinks) || !Number.isFinite(entries) || entries <= 0) return "—";
-  return (drinks / entries).toFixed(2);
+  return `${Math.round((drinks / entries) * 100)}%`;
 }
 
 export function EntriesDrinksExportCard({ title, rows, footer }: Props) {
@@ -77,7 +77,7 @@ export function EntriesDrinksExportCard({ title, rows, footer }: Props) {
             </th>
             <th style={cellHead}>Entrées</th>
             <th style={cellHead}>Drinks</th>
-            <th style={cellHead}>Drinks / entrée</th>
+            <th style={cellHead}>Prise de boisson</th>
           </tr>
         </thead>
         <tbody>
@@ -88,7 +88,7 @@ export function EntriesDrinksExportCard({ title, rows, footer }: Props) {
               </td>
               <td style={cell}>{r.entries.toLocaleString("en-US")}</td>
               <td style={{ ...cell, color: ACCENT }}>{r.drinks.toLocaleString("en-US")}</td>
-              <td style={{ ...cell, color: MUTED, fontWeight: 500 }}>{ratio(r.drinks, r.entries)}</td>
+              <td style={{ ...cell, color: MUTED, fontWeight: 500 }}>{uptakePct(r.drinks, r.entries)}</td>
             </tr>
           ))}
           <tr>
@@ -113,7 +113,7 @@ export function EntriesDrinksExportCard({ title, rows, footer }: Props) {
               {totalDrinks.toLocaleString("en-US")}
             </td>
             <td style={{ ...cell, borderBottom: "none", borderTop: `2px solid ${INK}`, color: MUTED, fontWeight: 700 }}>
-              {ratio(totalDrinks, totalEntries)}
+              {uptakePct(totalDrinks, totalEntries)}
             </td>
           </tr>
         </tbody>
