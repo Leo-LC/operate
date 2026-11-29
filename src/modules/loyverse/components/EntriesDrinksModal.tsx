@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { ImageDownIcon, FileTextIcon, ArrowLeftIcon, Loader2Icon, HistoryIcon } from "lucide-react";
+import { ImageDownIcon, FileTextIcon, ArrowLeftIcon, Loader2Icon, HistoryIcon, AlertTriangleIcon, ChevronDownIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   Bar,
@@ -18,20 +18,42 @@ import {
 import { EntriesDrinksExportCard, type EntriesDrinksRow } from "./EntriesDrinksExportCard";
 import { Drawer } from "@/components/ui/drawer";
 import { PillButton } from "@/components/ui/pill-button";
-import { AlertTriangleIcon } from "lucide-react";
-
-export interface AuditedReceipt {
-  receipt_number: string;
-  time: string;
-  type: "SALE" | "REFUND" | "CANCELLED";
-  entries: number;
-  drinks: number;
-  total: number;
-  suspicious: boolean;
-}
+import type { AuditedReceipt } from "@/modules/loyverse/lib/receipts-audit";
 
 function fmtTHBShort(n: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "THB", maximumFractionDigits: 0 }).format(n);
+}
+
+function bucketLabel(bucket: string): string {
+  switch (bucket) {
+    case "drinks":
+      return "Boisson";
+    case "ticket":
+      return "Entrée";
+    case "snack":
+      return "Animal Food";
+    case "goodies":
+      return "Merch";
+    case "surcharge":
+      return "Frais";
+    default:
+      return "Non classé";
+  }
+}
+
+function bucketColor(bucket: string): string {
+  switch (bucket) {
+    case "drinks":
+      return "var(--bronze)";
+    case "ticket":
+      return "var(--info)";
+    case "goodies":
+      return "var(--warn)";
+    case "snack":
+      return "var(--good)";
+    default:
+      return "var(--fg-4)";
+  }
 }
 
 /** "28 Nov 2026" or "1 – 7 Nov 2026" */
@@ -46,9 +68,9 @@ function drinksPct(drinks: number, entries: number): string {
   return `${Math.round((drinks / entries) * 100)}%`;
 }
 
-/** Numeric uptake rate for sorting; shops without entries rank first when drinks > 0. */
+/** Numeric uptake rate for sorting; shops without entries rank last. */
 function uptakeRate(drinks: number, entries: number): number {
-  if (entries <= 0) return drinks > 0 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  if (entries <= 0) return Number.POSITIVE_INFINITY;
   return drinks / entries;
 }
 
@@ -80,8 +102,9 @@ function generationTimeLabel(generatedAt: string): string {
 }
 
 function groupFrom(rows: EntriesDrinksRow[], periodStart: string, periodEnd: string, generatedAt: string): HistoryGroup {
-  // % décroissant : les shops suspects (drinks ≥ entrées) en premier.
-  const sorted = [...rows].sort((a, b) => uptakeRate(b.drinks, b.entries) - uptakeRate(a.drinks, a.entries));
+  // % croissant : les shops sous la règle "1 drink par personne" (prise
+  // faible) en premier ; ceux sans entrées en dernier.
+  const sorted = [...rows].sort((a, b) => uptakeRate(a.drinks, a.entries) - uptakeRate(b.drinks, b.entries));
   return {
     periodStart,
     periodEnd,
@@ -139,6 +162,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
   const [auditLoading, setAuditLoading] = React.useState(false);
   const [auditError, setAuditError] = React.useState<string | null>(null);
   const [onlySuspicious, setOnlySuspicious] = React.useState(false);
+  const [expandedReceipts, setExpandedReceipts] = React.useState<Set<string>>(new Set());
 
   React.useEffect(() => {
     if (!audit) return;
@@ -147,6 +171,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
     setAuditError(null);
     setOnlySuspicious(false);
     setAuditReceipts([]);
+    setExpandedReceipts(new Set());
     fetch(`/api/loyverse/receipts-audit?account_key=${encodeURIComponent(audit.accountKey)}&date=${audit.date}`, { cache: "no-store" })
       .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
       .then(({ ok, j }) => {
@@ -479,29 +504,69 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
           <p className="py-6 text-center text-sm text-[var(--fg-4)]">Aucun ticket ce jour-là.</p>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {(onlySuspicious ? auditReceipts.filter((r) => r.suspicious) : auditReceipts).map((r) => (
-              <div
-                key={r.receipt_number}
-                className={`flex items-center gap-3 rounded-[var(--r-sm)] border px-3 py-2 ${
-                  r.suspicious ? "border-[var(--bad-soft)] bg-[var(--bad-soft)]" : "border-[var(--line)]"
-                }`}
-              >
-                <span className="mono w-[44px] shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">{r.time}</span>
-                {r.suspicious && <AlertTriangleIcon className="size-3.5 shrink-0 text-[var(--bad)]" />}
-                <span className="mono min-w-0 flex-1 truncate text-[11px] text-[var(--fg-4)]">{r.receipt_number}</span>
-                {r.type !== "SALE" && (
-                  <span className="shrink-0 rounded-full bg-[var(--line-2)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">
-                    {r.type === "REFUND" ? "Remb." : "Annulé"}
-                  </span>
-                )}
-                <span className="mono shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">
-                  E {r.entries} · D {r.drinks}
-                </span>
-                <span className="mono w-[64px] shrink-0 text-right text-[11px] tabular-nums text-[var(--fg-4)]">
-                  {fmtTHBShort(r.total)}
-                </span>
-              </div>
-            ))}
+            {(onlySuspicious ? auditReceipts.filter((r) => r.suspicious) : auditReceipts).map((r) => {
+              const open = expandedReceipts.has(r.receipt_number);
+              return (
+                <div
+                  key={r.receipt_number}
+                  className={`overflow-hidden rounded-[var(--r-sm)] border ${
+                    r.suspicious ? "border-[var(--bad-soft)] bg-[var(--bad-soft)]" : "border-[var(--line)]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedReceipts((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(r.receipt_number)) next.delete(r.receipt_number);
+                        else next.add(r.receipt_number);
+                        return next;
+                      })
+                    }
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-[var(--row-hover)]"
+                  >
+                    <ChevronDownIcon
+                      className={`size-3.5 shrink-0 text-[var(--fg-4)] transition-transform ${open ? "rotate-180" : ""}`}
+                    />
+                    <span className="mono w-[44px] shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">{r.time}</span>
+                    {r.suspicious && <AlertTriangleIcon className="size-3.5 shrink-0 text-[var(--bad)]" />}
+                    <span className="mono min-w-0 flex-1 truncate text-[11px] text-[var(--fg-4)]">{r.receipt_number}</span>
+                    {r.type !== "SALE" && (
+                      <span className="shrink-0 rounded-full bg-[var(--line-2)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">
+                        {r.type === "REFUND" ? "Remb." : "Annulé"}
+                      </span>
+                    )}
+                    <span className="mono shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">
+                      E {r.entries} · D {r.drinks}
+                    </span>
+                    <span className="mono w-[64px] shrink-0 text-right text-[11px] tabular-nums text-[var(--fg-4)]">
+                      {fmtTHBShort(r.total)}
+                    </span>
+                  </button>
+                  {open && (
+                    <div className="flex flex-col gap-1 border-t border-[var(--line)] bg-[var(--surface)] px-3 py-2">
+                      {r.lines.map((l, i) => (
+                        <div key={`${r.receipt_number}-${i}`} className="flex items-center gap-2 text-[11px]">
+                          <span className="min-w-0 flex-1 truncate text-[var(--fg-2)]">{l.item_name}</span>
+                          <span
+                            className="shrink-0 text-[10px] font-medium uppercase tracking-wide"
+                            style={{ color: bucketColor(l.bucket) }}
+                          >
+                            {bucketLabel(l.bucket)}
+                          </span>
+                          <span className="mono w-[36px] shrink-0 text-right tabular-nums text-[var(--fg-3)]">
+                            ×{l.quantity}
+                          </span>
+                          <span className="mono w-[64px] shrink-0 text-right tabular-nums text-[var(--fg-2)]">
+                            {fmtTHBShort(l.total)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </Drawer>

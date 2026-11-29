@@ -29,32 +29,50 @@ const cats = new Map<string, string>([
 ]);
 
 describe("auditReceipts", () => {
-  it("flags SALE receipts with fewer entries than drinks", () => {
+  it("flags SALE receipts with fewer drinks than entries (1 drink per person)", () => {
     const receipts = [
       mkReceipt({
         receipt_number: "R-1",
         line_items: [
-          { item_id: "item-ticket", quantity: 1 },
-          { item_id: "item-drink", quantity: 3 },
+          { item_id: "item-ticket", quantity: 2 },
+          { item_id: "item-drink", quantity: 1 },
         ],
       }),
       mkReceipt({
         receipt_number: "R-2",
         receipt_date: "2026-11-29T06:12:00.000Z",
         line_items: [
-          { item_id: "item-ticket", quantity: 2 },
-          { item_id: "item-drink", quantity: 1 },
+          { item_id: "item-ticket", quantity: 1 },
+          { item_id: "item-drink", quantity: 3 },
         ],
       }),
     ];
     const [first, second] = auditReceipts(receipts, map, cats);
     expect(first.receipt_number).toBe("R-1");
-    expect(first.entries).toBe(1);
-    expect(first.drinks).toBe(3);
+    expect(first.entries).toBe(2);
+    expect(first.drinks).toBe(1);
     expect(first.suspicious).toBe(true);
     expect(first.time).toBe("11:07");
     expect(second.suspicious).toBe(false);
-    expect(second.entries).toBe(2);
+    expect(second.entries).toBe(1);
+  });
+
+  it("keeps the line items for the expandable detail", () => {
+    const receipts = [
+      mkReceipt({
+        receipt_number: "R-1",
+        line_items: [
+          { item_id: "item-ticket", item_name: "A ENTRY adult", quantity: 1, total_money: 400 },
+          { item_id: "item-drink", item_name: "Latte", quantity: 2, total_money: 260 },
+          { item_id: "item-x", item_name: "Football keychain", quantity: 1, total_money: 150 },
+        ],
+      }),
+    ];
+    const [audited] = auditReceipts(receipts, map, cats);
+    expect(audited.lines).toHaveLength(3);
+    expect(audited.lines[0]).toMatchObject({ item_name: "A ENTRY adult", bucket: "ticket", quantity: 1, total: 400 });
+    expect(audited.lines[1]).toMatchObject({ item_name: "Latte", bucket: "drinks", quantity: 2, total: 260 });
+    expect(audited.lines[2]!.bucket).toBe("goodies");
   });
 
   it("marks refunds and cancelled receipts, never suspicious", () => {

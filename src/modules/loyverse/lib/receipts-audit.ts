@@ -3,7 +3,7 @@
  *
  * Classifies each Loyverse receipt the same way the daily sync does (same
  * bucket resolvers), then flags suspicious ones: a ticket (SALE) with fewer
- * entries than drinks — the signature of a forgotten/mis-scanned entry line.
+ * drinks than entries — the "1 drink per person" rule (drinks >= entries).
  * Pure function, no I/O: the endpoint feeds it the receipts it fetched.
  */
 
@@ -12,6 +12,14 @@ import {
   resolveSalesBucket,
   resolveSalesBucketForSamui,
 } from "@/modules/loyverse-sandbox/mapping-config";
+
+export interface AuditedLine {
+  item_name: string;
+  /** drinks | ticket | snack | goodies | surcharge | other */
+  bucket: string;
+  quantity: number;
+  total: number;
+}
 
 export interface AuditedReceipt {
   receipt_number: string;
@@ -24,6 +32,8 @@ export interface AuditedReceipt {
   total: number;
   /** SALE receipt with entries < drinks. */
   suspicious: boolean;
+  /** Line items for the expandable detail in the audit drawer. */
+  lines: AuditedLine[];
 }
 
 function bangkokTime(iso: string | undefined): string {
@@ -43,19 +53,27 @@ export function auditReceipt(
     : receipt.receipt_type === "REFUND"
       ? "REFUND"
       : "SALE";
+  const mult = type === "SALE" ? 1 : receipt.receipt_type === "REFUND" ? -1 : 1;
   let entries = 0;
   let drinks = 0;
-  if (type === "SALE") {
-    for (const line of receipt.line_items ?? []) {
-      const categoryId = line.item_id ? itemCategoryMap.get(line.item_id) ?? null : null;
-      const categoryName = categoryId ? categoryNames.get(categoryId) ?? null : null;
-      const bucket = opts?.isSamui
-        ? resolveSalesBucketForSamui(categoryId, categoryName, line.item_name ?? null)
-        : resolveSalesBucket(categoryId, categoryName, line.item_name ?? null);
-      const qty = line.quantity ?? 0;
+  const lines: AuditedLine[] = [];
+  for (const line of receipt.line_items ?? []) {
+    const categoryId = line.item_id ? itemCategoryMap.get(line.item_id) ?? null : null;
+    const categoryName = categoryId ? categoryNames.get(categoryId) ?? null : null;
+    const bucket = opts?.isSamui
+      ? resolveSalesBucketForSamui(categoryId, categoryName, line.item_name ?? null)
+      : resolveSalesBucket(categoryId, categoryName, line.item_name ?? null);
+    const qty = line.quantity ?? 0;
+    if (type === "SALE") {
       if (bucket === "ticket") entries += qty;
       else if (bucket === "drinks") drinks += qty;
     }
+    lines.push({
+      item_name: line.item_name ?? "(sans nom)",
+      bucket,
+      quantity: qty,
+      total: (line.total_money ?? 0) * mult,
+    });
   }
   return {
     receipt_number: receipt.receipt_number,
@@ -64,7 +82,10 @@ export function auditReceipt(
     entries: Math.round(entries),
     drinks: Math.round(drinks),
     total: Math.abs(receipt.total_money ?? 0),
-    suspicious: type === "SALE" && entries < drinks,
+    // Règle "1 drink par personne" : un ticket avec des entrées doit avoir
+    // au moins autant de boissons. drinks < entries = entrée sans boisson.
+    suspicious: type === "SALE" && drinks < entries,
+    lines,
   };
 }
 
