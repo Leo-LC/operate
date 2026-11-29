@@ -10,6 +10,8 @@ export interface EntriesDrinksRow {
   name: string;
   entries: number;
   drinks: number;
+  /** Raw Loyverse account key — used by the ticket audit drawer. */
+  accountKey?: string;
 }
 
 interface Props {

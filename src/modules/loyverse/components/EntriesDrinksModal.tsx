@@ -16,6 +16,23 @@ import {
   ReferenceLine,
 } from "recharts";
 import { EntriesDrinksExportCard, type EntriesDrinksRow } from "./EntriesDrinksExportCard";
+import { Drawer } from "@/components/ui/drawer";
+import { PillButton } from "@/components/ui/pill-button";
+import { AlertTriangleIcon } from "lucide-react";
+
+export interface AuditedReceipt {
+  receipt_number: string;
+  time: string;
+  type: "SALE" | "REFUND" | "CANCELLED";
+  entries: number;
+  drinks: number;
+  total: number;
+  suspicious: boolean;
+}
+
+function fmtTHBShort(n: number): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "THB", maximumFractionDigits: 0 }).format(n);
+}
 
 /** "28 Nov 2026" or "1 – 7 Nov 2026" */
 export function formatPeriodLabel(start: string, end: string): string {
@@ -86,7 +103,7 @@ function groupApiRows(apiRows: ApiReportRow[]): HistoryGroup[] {
   }
   const groups = Array.from(byGeneration.entries()).map(([generatedAt, rows]) =>
     groupFrom(
-      rows.map((r) => ({ name: r.shop, entries: r.entries, drinks: r.drinks })),
+      rows.map((r) => ({ name: r.shop, accountKey: r.shop, entries: r.entries, drinks: r.drinks })),
       rows[0]!.period_start,
       rows[0]!.period_end,
       generatedAt,
@@ -116,6 +133,38 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
   const [generating, setGenerating] = React.useState(false);
   const exportRef = React.useRef<HTMLDivElement>(null);
 
+  // Ticket audit (owner feature): click a shop row in the detail view.
+  const [audit, setAudit] = React.useState<{ shopName: string; accountKey: string; date: string } | null>(null);
+  const [auditReceipts, setAuditReceipts] = React.useState<AuditedReceipt[]>([]);
+  const [auditLoading, setAuditLoading] = React.useState(false);
+  const [auditError, setAuditError] = React.useState<string | null>(null);
+  const [onlySuspicious, setOnlySuspicious] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!audit) return;
+    let cancelled = false;
+    setAuditLoading(true);
+    setAuditError(null);
+    setOnlySuspicious(false);
+    setAuditReceipts([]);
+    fetch(`/api/loyverse/receipts-audit?account_key=${encodeURIComponent(audit.accountKey)}&date=${audit.date}`, { cache: "no-store" })
+      .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => {
+        if (cancelled) return;
+        if (!ok) throw new Error((j as { error?: string }).error ?? "Audit failed");
+        setAuditReceipts(((j as { receipts?: AuditedReceipt[] }).receipts ?? []) as AuditedReceipt[]);
+      })
+      .catch((e) => {
+        if (!cancelled) setAuditError(e instanceof Error ? e.message : String(e));
+      })
+      .finally(() => {
+        if (!cancelled) setAuditLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [audit]);
+
   const loadHistory = React.useCallback(async () => {
     setLoading(true);
     try {
@@ -134,6 +183,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
     if (open) {
       setView("history");
       setDetail(null);
+      setAudit(null);
       void loadHistory();
     }
   }, [open, loadHistory]);
@@ -354,9 +404,11 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
         ) : detail ? (
           <div>
             {detail.rows.map((r) => (
-              <div
+              <button
                 key={r.name}
-                className="grid grid-cols-[1fr_76px_76px_72px] items-center gap-x-5 border-b border-[var(--line)] py-3"
+                type="button"
+                onClick={() => setAudit({ shopName: r.name, accountKey: r.accountKey ?? r.name.toLowerCase(), date: detail.periodEnd })}
+                className="grid w-full grid-cols-[1fr_76px_76px_72px] items-center gap-x-5 border-b border-[var(--line)] py-3 text-left transition-colors hover:bg-[var(--row-hover)]"
               >
                 <span className="truncate text-[13px] font-semibold text-[var(--fg)]" style={{ textTransform: "capitalize" }}>
                   {r.name}
@@ -376,7 +428,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                 <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">
                   {drinksPct(r.drinks, r.entries)}
                 </span>
-              </div>
+              </button>
             ))}
             <div className="grid grid-cols-[1fr_76px_76px_72px] items-center gap-x-5 py-3">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">Total</span>
@@ -393,6 +445,66 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
           </div>
         ) : null}
       </Modal>
+
+      {/* Ticket audit drawer — click a shop row in the detail view. */}
+      <Drawer
+        open={audit !== null}
+        onClose={() => setAudit(null)}
+        title={audit ? audit.shopName : undefined}
+        description={audit ? `Tickets du ${formatPeriodLabel(audit.date, audit.date)}` : undefined}
+        width={520}
+        footer={
+          auditLoading ? undefined : (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] tabular-nums text-[var(--fg-4)]">
+                {(() => {
+                  const suspiciousCount = auditReceipts.filter((r) => r.suspicious).length;
+                  return `${auditReceipts.length} ticket${auditReceipts.length > 1 ? "s" : ""}${suspiciousCount > 0 ? ` · ${suspiciousCount} erroné${suspiciousCount > 1 ? "s" : ""}` : ""}`;
+                })()}
+              </span>
+              <PillButton active={onlySuspicious} onClick={() => setOnlySuspicious((v) => !v)}>
+                Erronés uniquement
+              </PillButton>
+            </div>
+          )
+        }
+      >
+        {auditLoading ? (
+          <div className="flex justify-center py-10">
+            <Loader2Icon className="size-5 animate-spin text-[var(--fg-4)]" />
+          </div>
+        ) : auditError ? (
+          <p className="py-6 text-center text-sm text-[var(--bad)]">{auditError}</p>
+        ) : auditReceipts.length === 0 ? (
+          <p className="py-6 text-center text-sm text-[var(--fg-4)]">Aucun ticket ce jour-là.</p>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            {(onlySuspicious ? auditReceipts.filter((r) => r.suspicious) : auditReceipts).map((r) => (
+              <div
+                key={r.receipt_number}
+                className={`flex items-center gap-3 rounded-[var(--r-sm)] border px-3 py-2 ${
+                  r.suspicious ? "border-[var(--bad-soft)] bg-[var(--bad-soft)]" : "border-[var(--line)]"
+                }`}
+              >
+                <span className="mono w-[44px] shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">{r.time}</span>
+                {r.suspicious && <AlertTriangleIcon className="size-3.5 shrink-0 text-[var(--bad)]" />}
+                <span className="mono min-w-0 flex-1 truncate text-[11px] text-[var(--fg-4)]">{r.receipt_number}</span>
+                {r.type !== "SALE" && (
+                  <span className="shrink-0 rounded-full bg-[var(--line-2)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">
+                    {r.type === "REFUND" ? "Remb." : "Annulé"}
+                  </span>
+                )}
+                <span className="mono shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">
+                  E {r.entries} · D {r.drinks}
+                </span>
+                <span className="mono w-[64px] shrink-0 text-right text-[11px] tabular-nums text-[var(--fg-4)]">
+                  {fmtTHBShort(r.total)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Drawer>
 
       {/* Off-screen formatted layout for the JPEG raster (never visible). */}
       {detail && (

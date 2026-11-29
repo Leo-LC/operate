@@ -943,7 +943,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       <EntriesDrinksModal
         open={entriesDrinksOpen}
         onClose={() => setEntriesDrinksOpen(false)}
-        currentRows={perStore.map((s) => ({ name: capitalizeShop(s.account_key), entries: s.ticket_count, drinks: s.drinks_sold }))}
+        currentRows={perStore.map((s) => ({ name: capitalizeShop(s.account_key), accountKey: s.account_key, entries: s.ticket_count, drinks: s.drinks_sold }))}
         periodStart={dateRange.from}
         periodEnd={dateRange.to}
         onGenerate={handleGenerateEntriesDrinks}

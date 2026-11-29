@@ -18,7 +18,7 @@ let samuiLocationIdsCache: Set<string> | null = null;
 let samuiCacheAt = 0;
 const SAMUI_CACHE_TTL_MS = 60_000;
 
-async function getSamuiLocationIds(supabase: ReturnType<typeof getSupabaseServerClient>): Promise<Set<string>> {
+export async function getSamuiLocationIds(supabase: ReturnType<typeof getSupabaseServerClient>): Promise<Set<string>> {
   const now = Date.now();
   if (samuiLocationIdsCache && now - samuiCacheAt < SAMUI_CACHE_TTL_MS) return samuiLocationIdsCache;
   try {
@@ -32,7 +32,7 @@ async function getSamuiLocationIds(supabase: ReturnType<typeof getSupabaseServer
   }
 }
 
-function isSamuiStore(store: LoyverseStore, account: Account, locationId: string | null, samuiIds: Set<string>): boolean {
+export function isSamuiStore(store: LoyverseStore, account: Account, locationId: string | null, samuiIds: Set<string>): boolean {
   if (locationId && samuiIds.has(locationId)) return true;
   const hay = `${store.name ?? ""} ${account.key ?? ""} ${store.id ?? ""}`.toLowerCase();
   if (hay.includes("samui")) return true;

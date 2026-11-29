@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { auditReceipts } from "./receipts-audit";
+import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
+
+function mkReceipt(overrides: Partial<LoyverseReceipt> = {}): LoyverseReceipt {
+  return {
+    receipt_number: "R-001",
+    receipt_type: "SALE",
+    receipt_date: "2026-11-29T04:07:00.000Z", // 11:07 Bangkok
+    created_at: "2026-11-29T04:07:00.000Z",
+    store_id: "store-1",
+    total_money: 500,
+    total_tax: 0,
+    surcharge: 0,
+    cancelled_at: null,
+    line_items: [],
+    payments: [],
+    ...overrides,
+  };
+}
+
+const map = new Map<string, string | null>([
+  ["item-drink", "cat-drinks"],
+  ["item-ticket", "cat-ticket"],
+]);
+const cats = new Map<string, string>([
+  ["cat-drinks", "Drinks"],
+  ["cat-ticket", "Ticket"],
+]);
+
+describe("auditReceipts", () => {
+  it("flags SALE receipts with fewer entries than drinks", () => {
+    const receipts = [
+      mkReceipt({
+        receipt_number: "R-1",
+        line_items: [
+          { item_id: "item-ticket", quantity: 1 },
+          { item_id: "item-drink", quantity: 3 },
+        ],
+      }),
+      mkReceipt({
+        receipt_number: "R-2",
+        receipt_date: "2026-11-29T06:12:00.000Z",
+        line_items: [
+          { item_id: "item-ticket", quantity: 2 },
+          { item_id: "item-drink", quantity: 1 },
+        ],
+      }),
+    ];
+    const [first, second] = auditReceipts(receipts, map, cats);
+    expect(first.receipt_number).toBe("R-1");
+    expect(first.entries).toBe(1);
+    expect(first.drinks).toBe(3);
+    expect(first.suspicious).toBe(true);
+    expect(first.time).toBe("11:07");
+    expect(second.suspicious).toBe(false);
+    expect(second.entries).toBe(2);
+  });
+
+  it("marks refunds and cancelled receipts, never suspicious", () => {
+    const receipts = [
+      mkReceipt({ receipt_number: "R-REF", receipt_type: "REFUND", line_items: [{ item_id: "item-drink", quantity: 5 }] }),
+      mkReceipt({ receipt_number: "R-CANC", cancelled_at: "2026-11-29T05:00:00.000Z", line_items: [{ item_id: "item-drink", quantity: 5 }] }),
+    ];
+    const audited = auditReceipts(receipts, map, cats);
+    const refund = audited.find((r) => r.receipt_number === "R-REF")!;
+    const cancelled = audited.find((r) => r.receipt_number === "R-CANC")!;
+    expect(refund.type).toBe("REFUND");
+    expect(refund.suspicious).toBe(false);
+    expect(refund.drinks).toBe(0);
+    expect(cancelled.type).toBe("CANCELLED");
+    expect(cancelled.suspicious).toBe(false);
+  });
+
+  it("sorts by time ascending", () => {
+    const receipts = [
+      mkReceipt({ receipt_number: "LATE", receipt_date: "2026-11-29T09:00:00.000Z" }),
+      mkReceipt({ receipt_number: "EARLY", receipt_date: "2026-11-28T22:00:00.000Z" }),
+    ];
+    const audited = auditReceipts(receipts, map, cats);
+    expect(audited[0]!.receipt_number).toBe("EARLY");
+    expect(audited[1]!.receipt_number).toBe("LATE");
+  });
+});
