@@ -3,46 +3,151 @@
 import * as React from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { ImageDownIcon, FileTextIcon } from "lucide-react";
+import { ImageDownIcon, FileTextIcon, ArrowLeftIcon, Loader2Icon, HistoryIcon } from "lucide-react";
 import { toast } from "sonner";
+import {
+  Bar,
+  BarChart,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  ReferenceLine,
+} from "recharts";
 import { EntriesDrinksExportCard, type EntriesDrinksRow } from "./EntriesDrinksExportCard";
 
-interface Props {
-  open: boolean;
-  onClose: () => void;
-  rows: EntriesDrinksRow[];
-  /** e.g. "28 Nov 2026" or "1 – 7 Nov 2026" */
-  periodLabel: string;
-  fileSlug: string;
+/** "28 Nov 2026" or "1 – 7 Nov 2026" */
+export function formatPeriodLabel(start: string, end: string): string {
+  const fmt = (d: string) =>
+    new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return start === end ? fmt(end) : `${fmt(start)} – ${fmt(end)}`;
 }
 
-function ratio(drinks: number, entries: number): string {
+function drinksPerEntry(drinks: number, entries: number): string {
   if (!Number.isFinite(drinks) || !Number.isFinite(entries) || entries <= 0) return "—";
   return (drinks / entries).toFixed(2);
 }
 
-export function EntriesDrinksModal({ open, onClose, rows, periodLabel, fileSlug }: Props) {
-  const exportRef = React.useRef<HTMLDivElement>(null);
-  const totalEntries = rows.reduce((s, r) => s + r.entries, 0);
-  const totalDrinks = rows.reduce((s, r) => s + r.drinks, 0);
+type ApiReportRow = {
+  period_start: string;
+  period_end: string;
+  shop: string;
+  entries: number;
+  drinks: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
-  const exportProps = React.useMemo(
-    () => ({
-      title: periodLabel,
-      rows,
-      footer: `Généré le ${new Date().toLocaleDateString("en-GB")} · Source : Loyverse`,
-    }),
-    [periodLabel, rows],
+export interface HistoryGroup {
+  periodStart: string;
+  periodEnd: string;
+  label: string;
+  rows: EntriesDrinksRow[];
+  totalEntries: number;
+  totalDrinks: number;
+  updatedAt: string;
+}
+
+function groupFrom(rows: EntriesDrinksRow[], periodStart: string, periodEnd: string, updatedAt: string): HistoryGroup {
+  const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    periodStart,
+    periodEnd,
+    label: formatPeriodLabel(periodStart, periodEnd),
+    rows: sorted,
+    totalEntries: sorted.reduce((s, r) => s + r.entries, 0),
+    totalDrinks: sorted.reduce((s, r) => s + r.drinks, 0),
+    updatedAt,
+  };
+}
+
+function groupApiRows(apiRows: ApiReportRow[]): HistoryGroup[] {
+  const byPeriod = new Map<string, ApiReportRow[]>();
+  for (const r of apiRows) {
+    const key = `${r.period_start}|${r.period_end}`;
+    const arr = byPeriod.get(key);
+    if (arr) arr.push(r);
+    else byPeriod.set(key, [r]);
+  }
+  const groups = Array.from(byPeriod.entries()).map(([, rows]) =>
+    groupFrom(
+      rows.map((r) => ({ name: r.shop, entries: r.entries, drinks: r.drinks })),
+      rows[0]!.period_start,
+      rows[0]!.period_end,
+      rows.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), rows[0]!.updated_at),
+    ),
   );
+  // Newest period first; a same-end longer range wins (e.g. month over week).
+  return groups.sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || b.periodStart.localeCompare(a.periodStart));
+}
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  /** Rows for the dashboard's current selection & range. */
+  currentRows: EntriesDrinksRow[];
+  /** Dashboard-selected range bounds (ISO yyyy-mm-dd). */
+  periodStart: string;
+  periodEnd: string;
+  /** Sync + refetch + persist; resolves when fresh rows are saved. */
+  onGenerate: () => Promise<void>;
+}
+
+export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, periodEnd, onGenerate }: Props) {
+  const [view, setView] = React.useState<"history" | "detail">("history");
+  const [detail, setDetail] = React.useState<HistoryGroup | null>(null);
+  const [history, setHistory] = React.useState<HistoryGroup[]>([]);
+  const [loading, setLoading] = React.useState(false);
+  const [generating, setGenerating] = React.useState(false);
+  const exportRef = React.useRef<HTMLDivElement>(null);
+
+  const loadHistory = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/loyverse/drinks-reports", { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Fetch failed");
+      setHistory(groupApiRows(json.reports as ApiReportRow[]));
+    } catch {
+      toast.error("Historique indisponible");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (open) {
+      setView("history");
+      setDetail(null);
+      void loadHistory();
+    }
+  }, [open, loadHistory]);
+
+  const handleGenerate = async () => {
+    setGenerating(true);
+    try {
+      await onGenerate();
+      await loadHistory();
+      setDetail(groupFrom(currentRows, periodStart, periodEnd, new Date().toISOString()));
+      setView("detail");
+    } catch {
+      // Le dashboard affiche déjà l'erreur de sync inline.
+      toast.error("Génération échouée");
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   async function exportJpeg() {
     const node = exportRef.current;
-    if (!node) return;
+    if (!node || !detail) return;
     try {
       const { toJpeg } = await import("html-to-image");
       const dataUrl = await toJpeg(node, { quality: 0.92, pixelRatio: 2, backgroundColor: "#ffffff" });
       const a = document.createElement("a");
-      a.download = `${fileSlug}.jpg`;
+      a.download = `capybara-entrees-drinks-${detail.periodEnd}.jpg`;
       a.href = dataUrl;
       a.click();
       toast.success("Image téléchargée");
@@ -52,11 +157,18 @@ export function EntriesDrinksModal({ open, onClose, rows, periodLabel, fileSlug 
   }
 
   async function exportPdf() {
+    if (!detail) return;
     try {
       const { renderToStaticMarkup } = await import("react-dom/server");
-      const markup = renderToStaticMarkup(<EntriesDrinksExportCard {...exportProps} />);
+      const markup = renderToStaticMarkup(
+        <EntriesDrinksExportCard
+          title={detail.label}
+          rows={detail.rows}
+          footer={`Généré le ${new Date().toLocaleDateString("en-GB")} · Source : Loyverse`}
+        />,
+      );
       const doc =
-        `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${fileSlug}</title>` +
+        `<!DOCTYPE html><html><head><meta charset="utf-8"><title>capybara-entrees-drinks-${detail.periodEnd}</title>` +
         `<style>@page{size:A4 landscape;margin:12mm}html,body{margin:0;padding:0;background:#fff}</style>` +
         `</head><body>${markup}</body></html>`;
       const iframe = document.createElement("iframe");
@@ -86,32 +198,146 @@ export function EntriesDrinksModal({ open, onClose, rows, periodLabel, fileSlug 
     }
   }
 
+  const trendData = React.useMemo(
+    () =>
+      [...history]
+        .sort((a, b) => a.periodEnd.localeCompare(b.periodEnd) || a.periodStart.localeCompare(b.periodStart))
+        .map((g) => ({
+          label: new Date(`${g.periodEnd}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+          ratio: g.totalEntries > 0 ? Number((g.totalDrinks / g.totalEntries).toFixed(2)) : 0,
+        })),
+    [history],
+  );
+
+  const footer =
+    view === "detail" && detail ? (
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="ghost" onClick={() => { setView("history"); setDetail(null); }}>
+          <ArrowLeftIcon className="size-4" />
+          Historique
+        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => void exportJpeg()}>
+            <ImageDownIcon className="size-4" />
+            Image
+          </Button>
+          <Button onClick={() => void exportPdf()}>
+            <FileTextIcon className="size-4" />
+            PDF
+          </Button>
+        </div>
+      </div>
+    ) : undefined;
+
   return (
     <>
       <Modal
         open={open}
         onClose={onClose}
-        title="Entrées & Drinks"
-        description={periodLabel}
-        width={620}
-        footer={
-          <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" onClick={() => void exportJpeg()}>
-              <ImageDownIcon className="size-4" />
-              Image
-            </Button>
-            <Button onClick={() => void exportPdf()}>
-              <FileTextIcon className="size-4" />
-              PDF
-            </Button>
-          </div>
+        title={view === "detail" && detail ? detail.label : "Entrées & Drinks"}
+        description={
+          view === "detail" && detail
+            ? "Entrées vs drinks par shop"
+            : "Historique des périodes générées · ré-ouvrez et re-partagez un export"
         }
+        width={640}
+        footer={footer}
       >
-        {rows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-[var(--fg-4)]">Aucune donnée sur la période.</p>
-        ) : (
+        {view === "history" ? (
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <Button onClick={() => void handleGenerate()} disabled={generating}>
+                {generating ? <Loader2Icon className="size-4 animate-spin" /> : <HistoryIcon className="size-4" />}
+                {generating
+                  ? "Sync + enregistrement…"
+                  : `Générer pour la période affichée (${formatPeriodLabel(periodStart, periodEnd)})`}
+              </Button>
+              <p className="text-[11px] text-[var(--fg-4)]">
+                Sync Loyverse puis enregistrement de la période dans l&apos;historique (met à jour si elle existe déjà).
+              </p>
+            </div>
+
+            {trendData.length > 0 && (
+              <div>
+                <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">
+                  Progression — drinks / entrée
+                </p>
+                <div className="h-[140px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={trendData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--line-2)" vertical={false} />
+                      <XAxis dataKey="label" tick={{ fontSize: 10, fill: "var(--fg-4)" }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 10, fill: "var(--fg-4)" }} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        cursor={{ fill: "var(--line-2)" }}
+                        content={({ active, payload }) => {
+                          if (!active || !payload?.[0]) return null;
+                          const p = payload[0].payload as { label: string; ratio: number };
+                          return (
+                            <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-md">
+                              <div className="text-xs font-medium text-[var(--fg)]">{p.label}</div>
+                              <div className="font-mono text-xs tabular-nums text-[var(--bronze)]">
+                                {p.ratio.toFixed(2)} drinks / entrée
+                              </div>
+                            </div>
+                          );
+                        }}
+                      />
+                      <ReferenceLine y={1} stroke="var(--line)" strokeDasharray="4 4" />
+                      <Bar dataKey="ratio" fill="var(--bronze)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            {loading ? (
+              <div className="flex justify-center py-8">
+                <Loader2Icon className="size-5 animate-spin text-[var(--fg-4)]" />
+              </div>
+            ) : history.length === 0 ? (
+              <p className="py-6 text-center text-sm text-[var(--fg-4)]">Aucun historique — générez la première période.</p>
+            ) : (
+              <div>
+                {history.map((g) => (
+                  <button
+                    key={`${g.periodStart}|${g.periodEnd}`}
+                    type="button"
+                    onClick={() => {
+                      setDetail(g);
+                      setView("detail");
+                    }}
+                    className="grid w-full grid-cols-[1fr_76px_76px_72px] items-center gap-x-5 border-b border-[var(--line)] py-3 text-left transition-colors first:pt-0 hover:bg-[var(--row-hover)]"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] font-semibold text-[var(--fg)]">{g.label}</span>
+                      <span className="block text-[10px] text-[var(--fg-4)]">
+                        maj {new Date(g.updatedAt).toLocaleDateString("en-GB")} · {g.rows.length} shop{g.rows.length > 1 ? "s" : ""}
+                      </span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Entrées</span>
+                      <span className="mono block text-[15px] font-bold tabular-nums leading-tight text-[var(--fg)]">
+                        {g.totalEntries.toLocaleString("en-US")}
+                      </span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Drinks</span>
+                      <span className="mono block text-[15px] font-bold tabular-nums leading-tight text-[var(--bronze)]">
+                        {g.totalDrinks.toLocaleString("en-US")}
+                      </span>
+                    </span>
+                    <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">
+                      {drinksPerEntry(g.totalDrinks, g.totalEntries)} d/é
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : detail ? (
           <div>
-            {rows.map((r) => (
+            {detail.rows.map((r) => (
               <div
                 key={r.name}
                 className="grid grid-cols-[1fr_76px_76px_72px] items-center gap-x-5 border-b border-[var(--line)] py-3"
@@ -131,29 +357,39 @@ export function EntriesDrinksModal({ open, onClose, rows, periodLabel, fileSlug 
                     {r.drinks.toLocaleString("en-US")}
                   </span>
                 </span>
-                <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">{ratio(r.drinks, r.entries)} d/é</span>
+                <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">
+                  {drinksPerEntry(r.drinks, r.entries)} d/é
+                </span>
               </div>
             ))}
             <div className="grid grid-cols-[1fr_76px_76px_72px] items-center gap-x-5 py-3">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">Total</span>
               <span className="mono text-right text-[17px] font-bold tabular-nums text-[var(--fg)]">
-                {totalEntries.toLocaleString("en-US")}
+                {detail.totalEntries.toLocaleString("en-US")}
               </span>
               <span className="mono text-right text-[17px] font-bold tabular-nums text-[var(--bronze)]">
-                {totalDrinks.toLocaleString("en-US")}
+                {detail.totalDrinks.toLocaleString("en-US")}
               </span>
-              <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">{ratio(totalDrinks, totalEntries)} d/é</span>
+              <span className="text-right text-[11px] tabular-nums text-[var(--fg-4)]">
+                {drinksPerEntry(detail.totalDrinks, detail.totalEntries)} d/é
+              </span>
             </div>
           </div>
-        )}
+        ) : null}
       </Modal>
 
       {/* Off-screen formatted layout for the JPEG raster (never visible). */}
-      <div aria-hidden style={{ position: "fixed", left: -12000, top: 0 }}>
-        <div ref={exportRef}>
-          <EntriesDrinksExportCard {...exportProps} />
+      {detail && (
+        <div aria-hidden style={{ position: "fixed", left: -12000, top: 0 }}>
+          <div ref={exportRef}>
+            <EntriesDrinksExportCard
+              title={detail.label}
+              rows={detail.rows}
+              footer={`Généré le ${new Date().toLocaleDateString("en-GB")} · Source : Loyverse`}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

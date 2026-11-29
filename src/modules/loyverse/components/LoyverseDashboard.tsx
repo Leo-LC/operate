@@ -7,7 +7,7 @@ import { Pill } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { KpiStat } from "@/components/ui/kpi-stat";
 import { cn } from "@/lib/utils";
-import { RefreshCwIcon, ClockIcon } from "lucide-react";
+import { RefreshCwIcon, ClockIcon, HistoryIcon } from "lucide-react";
 import { DateRangePicker, ShopMultiSelect } from "@/components/ui/filters";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
@@ -228,7 +228,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
   const [rangeHourlyData, setRangeHourlyData] = React.useState<{ hour: number; revenue: number; count: number }[] | null>(null);
   const [rangeHourlyLoading, setRangeHourlyLoading] = React.useState(false);
 
-  const fetchDashboard = React.useCallback(async (endStr: string, days: number) => {
+  const fetchDashboard = React.useCallback(async (endStr: string, days: number): Promise<DashboardData | null> => {
     setLoading(true);
     setError(null);
     try {
@@ -236,8 +236,10 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Dashboard fetch failed");
       setData(json as DashboardData);
+      return json as DashboardData;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return null;
     } finally {
       setLoading(false);
     }
@@ -383,11 +385,13 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
     }
   };
 
-  // Owner-only: sync then open the "Entrées & Drinks" summary for the selected range.
+  // Owner-only: sync the selected range, refresh, then persist the per-shop
+  // entries/drinks snapshot into the history table. Throws on failure so the
+  // modal can react; the dashboard also shows the error inline.
   const [entriesDrinksOpen, setEntriesDrinksOpen] = React.useState(false);
   const [syncingEntriesDrinks, setSyncingEntriesDrinks] = React.useState(false);
 
-  const handleSyncEntriesDrinks = async () => {
+  const handleGenerateEntriesDrinks = async () => {
     setSyncingEntriesDrinks(true);
     setSyncError(null);
     try {
@@ -401,10 +405,34 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Sync failed");
-      await fetchDashboard(effectiveEnd, rangeDays);
-      setEntriesDrinksOpen(true);
+      const fresh = await fetchDashboard(effectiveEnd, rangeDays);
+      if (!fresh) throw new Error("Dashboard refresh failed");
+      const grouped = groupStoresByLocation(fresh.per_store ?? []).filter((g) => g.location_id);
+      const selected =
+        selectedStores.length === 0
+          ? grouped
+          : grouped.filter(
+              (s) =>
+                selectedStores.includes(s.groupKey) ||
+                selectedStores.includes(s.store_id) ||
+                selectedStores.includes(s.account_key),
+            );
+      const persist = await fetch("/api/loyverse/drinks-reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          period_start: dateRange.from,
+          period_end: dateRange.to,
+          rows: selected.map((s) => ({ shop: s.account_key, entries: s.ticket_count, drinks: s.drinks_sold })),
+        }),
+      });
+      if (!persist.ok) {
+        const persistJson = await persist.json().catch(() => ({}));
+        throw new Error((persistJson as { error?: string }).error ?? "History save failed");
+      }
     } catch (e) {
       setSyncError(e instanceof Error ? e.message : String(e));
+      throw e;
     } finally {
       setSyncingEntriesDrinks(false);
     }
@@ -584,13 +612,9 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
               </span>
             )}
             {isOwner && canSync && (
-              <Button
-                onClick={handleSyncEntriesDrinks}
-                disabled={syncing || syncingEntriesDrinks}
-                variant="outline"
-              >
-                <RefreshCwIcon className={cn("size-3.5", syncingEntriesDrinks && "animate-spin")} />
-                {syncingEntriesDrinks ? "Sync + vue…" : "Entrées & Drinks"}
+              <Button onClick={() => setEntriesDrinksOpen(true)} disabled={syncing || syncingEntriesDrinks} variant="outline">
+                <HistoryIcon className="size-3.5" />
+                Entrées & Drinks
               </Button>
             )}
             {canSync && (
@@ -919,12 +943,10 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       <EntriesDrinksModal
         open={entriesDrinksOpen}
         onClose={() => setEntriesDrinksOpen(false)}
-        rows={perStore.map((s) => ({ name: capitalizeShop(s.account_key), entries: s.ticket_count, drinks: s.drinks_sold }))}
-        periodLabel={(() => {
-          const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-          return dateRange.from === dateRange.to ? fmtDay(dateRange.to) : `${fmtDay(dateRange.from)} – ${fmtDay(dateRange.to)}`;
-        })()}
-        fileSlug={`capybara-entrees-drinks-${dateRange.to}`}
+        currentRows={perStore.map((s) => ({ name: capitalizeShop(s.account_key), entries: s.ticket_count, drinks: s.drinks_sold }))}
+        periodStart={dateRange.from}
+        periodEnd={dateRange.to}
+        onGenerate={handleGenerateEntriesDrinks}
       />
     </div>
   );
