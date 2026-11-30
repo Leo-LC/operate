@@ -1264,7 +1264,7 @@ export function ChallengesOverview({
     fetchData(month, { silent: true });
   }
 
-  // Manual "Refresh all data" — same sequential pipeline as the nightly cron
+  // Manual "Refresh all data" — same sequential pipeline as the daily cron
   // (reviews + sheets → loyverse → write-back → counters, then cards refresh). Owner only.
   async function handleSyncAll() {
     setSyncingAll(true);
@@ -1384,7 +1384,7 @@ export function ChallengesOverview({
                 variant="secondary"
                 onClick={handleSyncAll}
                 disabled={syncingAll || loading}
-                title="Refresh all data: sync reviews, pull latest Sheets data, refresh Loyverse visitors & animal food, then update cards (same pipeline as the nightly cron)"
+                title="Refresh all data: sync reviews, pull latest Sheets data, refresh Loyverse visitors & animal food, then update cards (same pipeline as the daily cron)"
               >
                 <RefreshCwIcon size={13} className={syncingAll ? "animate-spin" : ""} />
                 {syncingAll ? "Refreshing…" : "Refresh all data"}

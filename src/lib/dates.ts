@@ -1,4 +1,4 @@
-// Bangkok (UTC+7) calendar helpers, shared by the nightly pipeline and cron routes.
+// Bangkok (UTC+7) calendar helpers, shared by the daily pipeline and cron routes.
 //
 // The "+7h, then read the UTC calendar date" trick is intentional: Thailand has no
 // DST, so it is exact, allocation-light, and free of timezone database lookups.

@@ -145,7 +145,7 @@ export function AutomationsClient({ initialEnabled, lastRunAt, lastRunResult, re
             <div>
               <div style={{ fontSize: 14, fontWeight: 600, color: "var(--fg)" }}>Google Sheets import</div>
               <div style={{ fontSize: 12, color: "var(--fg-3)", marginTop: 2 }}>
-                Runs nightly at 23:30 Thailand time, as step 1 of the global pipeline (sheets &rarr; Loyverse &rarr; write-back &rarr; counters &rarr; reviews &rarr; finance mirror). This switch turns off the Sheets import only.
+                Runs daily at noon (12:00) Thailand time, as step 1 of the global pipeline (sheets &rarr; Loyverse &rarr; write-back &rarr; counters &rarr; reviews &rarr; finance mirror). This switch turns off the Sheets import only.
               </div>
             </div>
           </div>
@@ -263,7 +263,7 @@ export function AutomationsClient({ initialEnabled, lastRunAt, lastRunResult, re
           <div>
             <div style={{ fontSize: 14, fontWeight: 600, color: "var(--fg)" }}>Recent scheduled runs</div>
             <div style={{ fontSize: 12, color: "var(--fg-3)", marginTop: 2 }}>
-              Last runs of every background automation — the nightly global pipeline (sheets &rarr; Loyverse &rarr; write-back &rarr; counters &rarr; reviews &rarr; finance mirror).
+              Last runs of every background automation — the daily global pipeline (sheets &rarr; Loyverse &rarr; write-back &rarr; counters &rarr; reviews &rarr; finance mirror).
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>

@@ -5,15 +5,20 @@ import { hasAllLocationsAccess, hasModuleAccess } from "@/core/permissions/guard
 import { getUserPermissionsFromSession } from "@/core/permissions/server";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
 import { bangkokOffsetDate, bangkokYesterday } from "@/lib/dates";
-import { REAL_ENTRY_FIELDS, realEntryAmount, type FreshnessRow } from "@/modules/direction/lib/freshness";
+import { REAL_ENTRY_FIELDS, lastRealEntryByShop, type FreshnessRow } from "@/modules/direction/lib/freshness";
 
 /**
  * État du coffre par boutique à date — métriques du tab « Coffre » de Direction.
  *
- * Source : daily_entries, fenêtre de 90 jours ≤ veille (jamais la journée en
- * cours). Seules les VRAIES saisies comptent (au moins un champ comptable non
- * nul — voir lib/freshness) : une ligne write-back Loyverse porte cash_safe = 0
- * et masquerait le dernier montant réellement saisi.
+ * Source : la colonne cash_safe des accounting sheets, importée dans
+ * daily_entries (cron quotidien de midi ou import manuel via le bouton owner).
+ * Fenêtre de 90 jours ≤ veille (jamais la journée en cours). Seules les VRAIES
+ * saisies comptent (au moins un champ comptable non nul — voir lib/freshness) :
+ * une ligne write-back Loyverse porte cash_safe = 0 et masquerait le dernier
+ * montant réellement saisi.
+ *
+ * `lastUpdatedAt` = dernière modification de l'une des lignes affichées
+ * (max des updated_at) — alimente le libellé « Données mises à jour le … ».
  */
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -39,30 +44,31 @@ export async function GET() {
 
   const { data: rowsData, error } = await supabase
     .from("daily_entries")
-    .select(["location_id", "entry_date", ...REAL_ENTRY_FIELDS].join(", "))
+    .select(["location_id", "entry_date", "updated_at", ...REAL_ENTRY_FIELDS].join(", "))
     .eq("organization_id", DEFAULT_ORG_ID)
     .gte("entry_date", bangkokOffsetDate(-89))
     .lte("entry_date", yesterday)
     .order("entry_date");
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
-  // Vraies saisies seulement, groupées par boutique (déjà triées par date —
-  // la dernière de chaque liste est la plus récente).
-  const byLocation = new Map<string, FreshnessRow>();
-  for (const row of (rowsData ?? []) as unknown as FreshnessRow[]) {
-    if (realEntryAmount(row) <= 0) continue;
-    byLocation.set(row.location_id, row);
-  }
+  // Dernière vraie saisie par boutique — règle pure testée dans lib/freshness.
+  const byLocation = lastRealEntryByShop((rowsData ?? []) as unknown as FreshnessRow[], yesterday);
 
   const shops = allLocations.map((loc) => {
     const last = byLocation.get(loc.id);
     return {
       locationId: loc.id,
       locationName: loc.name,
-      cashSafe: last ? Number(last.cash_safe ?? 0) : null,
-      cashSafeDate: last?.entry_date ?? null,
+      cashSafe: last?.cashSafe ?? null,
+      cashSafeDate: last?.cashSafeDate ?? null,
+      updatedAt: last?.lastUpdatedAt ?? null,
     };
   });
 
-  return Response.json({ asOf: yesterday, shops });
+  const lastUpdatedAt = shops.reduce<string | null>(
+    (max, s) => (s.updatedAt && (!max || s.updatedAt > max) ? s.updatedAt : max),
+    null,
+  );
+
+  return Response.json({ asOf: yesterday, lastUpdatedAt, shops });
 }

@@ -97,7 +97,7 @@ export interface ReviewsSyncOptions {
 /**
  * Sync Google Business reviews → reviews_cache + location_gbp_ratings.
  * Shared by the manual route (POST /api/challenges/reviews/sync) and the
- * nightly sequential orchestrator (syncAllChallenges). Throws on fatal error
+ * daily sequential orchestrator (syncAllChallenges). Throws on fatal error
  * (no Google token); per-location failures are logged and skipped.
  *
  * Fetch strategy (see ReviewsSyncOptions): incremental by default — pages

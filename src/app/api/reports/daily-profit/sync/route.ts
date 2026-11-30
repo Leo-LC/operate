@@ -7,7 +7,7 @@ import { getUserPermissionsFromDb } from "@/core/permissions/server";
 import { syncDailyProfitMirror } from "@/modules/reports/daily-profit/sheet-mirror";
 
 // Auth + config gate only — the actual mirror lives in sheet-mirror.ts, shared
-// with the nightly pipeline (sync-all step `mirror`).
+// with the daily pipeline (sync-all step `mirror`).
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);

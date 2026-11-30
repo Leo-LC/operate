@@ -46,7 +46,7 @@ export type SyncAllResult = {
 };
 
 /**
- * Sequential nightly pipeline — the single orchestrator, fixed order.
+ * Sequential daily pipeline (cron at noon Bangkok) — the single orchestrator, fixed order.
  * It is the app's only scheduled job (see vercel.json).
  *
  * 1. sheets     — Google Sheets → daily_entries (costs/opex source; sales draft).

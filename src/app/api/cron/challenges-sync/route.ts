@@ -3,8 +3,8 @@ import { verifyCronAuth, recordCronRun } from "@/lib/cron";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 
 /**
- * THE app's nightly cron — the only one in vercel.json (23:30 Thailand time,
- * i.e. after shops close at ~21:00). Sequential pipeline for challenges and
+ * THE app's daily cron — the only one in vercel.json (noon Thailand time,
+ * after the previous day's sheets are filled in the morning). Sequential pipeline for challenges and
  * every other daily sync: sheets → Loyverse → write-back → counters → reviews
  * → finance mirror.
  *
@@ -24,7 +24,7 @@ async function handleCron(request: Request) {
   }
   try {
     const result = await syncAllChallenges({ triggeredBy: "cron", since });
-    // Best effort: Vercel never reads this JSON, so a failed nightly run would
+    // Best effort: Vercel never reads this JSON, so a failed daily run would
     // otherwise be silent. Never throws (see recordCronRun).
     await recordCronRun(getSupabaseServerClient(), { job: "challenges-sync", ok: result.ok, startedAt, result });
     return Response.json(result, { status: result.ok ? 200 : 500 });

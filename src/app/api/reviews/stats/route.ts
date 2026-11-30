@@ -17,7 +17,7 @@ const PRESETS = new Set<string>(PERIOD_PRESETS.map((p) => p.key));
 /**
  * GET /api/reviews/stats?preset=30d&shops=locations/A,locations/B
  *
- * Reads the Google review history synced nightly into reviews_cache
+ * Reads the Google review history synced daily into reviews_cache
  * (src/modules/challenges/lib/sync-reviews.ts) — never calls the GBP API
  * from here. Grouping happens in Postgres via the `reviews_cache_stats`
  * function (raw rows would exceed Supabase's 1000-row request cap); the

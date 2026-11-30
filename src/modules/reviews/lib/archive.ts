@@ -12,10 +12,10 @@ const STAR_RATING_MAP: Record<string, number> = {
 
 /**
  * Best-effort archive of fetched reviews into `reviews_cache` — the same
- * store the nightly full sync writes. Called after the inbox fetch
+ * store the daily full sync writes. Called after the inbox fetch
  * (`fetchUnrepliedAcrossLocations`), so unreplied reviews get their text,
  * media count and origin (location) persisted immediately instead of waiting
- * for the nightly cron. Idempotent upsert on the review resource name;
+ * for the daily cron. Idempotent upsert on the review resource name;
  * failures are logged and never break the sync.
  *
  * Rows mirror sync-reviews.ts (same filters: 1–5★ with create/update time).

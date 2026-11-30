@@ -4,7 +4,7 @@ import { syncAllChallenges } from "@/modules/challenges/lib/sync-all";
 
 /**
  * Manual "Sync all" for challenges (owner only) — runs the same sequential
- * pipeline as the nightly cron: sheets → loyverse → write-back → counters →
+ * pipeline as the daily cron: sheets → loyverse → write-back → counters →
  * reviews. Use after mid-day edits instead of the individual sync buttons.
  */
 export async function POST() {

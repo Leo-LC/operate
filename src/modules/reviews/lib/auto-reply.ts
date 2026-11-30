@@ -168,7 +168,7 @@ export async function fetchUnrepliedAcrossLocations(
   }
 
   // Best-effort archive: persist fetched reviews (text, media count, origin)
-  // into reviews_cache immediately instead of waiting for the nightly sync.
+  // into reviews_cache immediately instead of waiting for the daily sync.
   try {
     const archived = await archiveUnrepliedReviews(allUnreplied);
     if (archived > 0) console.log(`[reviews] archived ${archived} fetched review(s) to reviews_cache`);

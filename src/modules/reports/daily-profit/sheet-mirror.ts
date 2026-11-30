@@ -6,7 +6,7 @@ import { parseDailyEntriesTab } from "@/app/api/accounting/import-sheets/lib";
 
 // Daily P&L sheet mirror: the same DAILY_ENTRIES tab the accounting import reads,
 // copied into finance_sheet_entries (+ a revision row per change) so the report
-// keeps its own snapshot and history. Called by the nightly pipeline
+// keeps its own snapshot and history. Called by the daily pipeline
 // (sync-all step `mirror`), by POST /api/reports/daily-profit/sync (owner refresh)
 // and by GET (cron bearer, kept for on-demand triggers).
 //

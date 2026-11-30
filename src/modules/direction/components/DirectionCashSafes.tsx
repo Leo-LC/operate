@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCwIcon } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 
@@ -20,6 +21,11 @@ function dateLabel(value: string, withYear = true) {
     ...(withYear ? { year: "numeric" } : {}),
   });
 }
+function dateTimeLabel(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+}
 function shortShopName(name: string): string {
   return name.replace(/^Capybara Coffee\s*/i, "").trim() || name;
 }
@@ -30,9 +36,11 @@ interface ShopSafes {
   locationName: string;
   cashSafe: number | null;
   cashSafeDate: string | null;
+  updatedAt?: string | null;
 }
 interface CashSafesData {
   asOf: string;
+  lastUpdatedAt?: string | null;
   shops: ShopSafes[];
 }
 
@@ -47,9 +55,10 @@ function LoadingView() {
 }
 
 /** Tab Coffre — uniquement l'état du coffre de chaque boutique à date. */
-export function DirectionCashSafes() {
+export function DirectionCashSafes({ canSync = false }: { canSync?: boolean }) {
   const [data, setData] = useState<CashSafesData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -76,6 +85,41 @@ export function DirectionCashSafes() {
     return () => controller.abort();
   }, [load]);
 
+  /**
+   * Owner only — réimporte les accounting sheets dans daily_entries (le même
+   * chemin que le cron quotidien de midi), puis recharge les cartes. Pour les
+   * autres rôles, le bouton est masqué : le libellé « Données mises à jour
+   * le … » suffit en lecture.
+   */
+  async function syncSheets() {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/accounting/import-sheets/all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        total_inserted?: number;
+        failed_count?: number;
+      };
+      if (!res.ok) {
+        toast.error(json.error ?? "Impossible de mettre à jour les montants.");
+        return;
+      }
+      const inserted = json.total_inserted ?? 0;
+      if ((json.failed_count ?? 0) > 0) {
+        toast.error(`Mise à jour partielle : ${inserted} ligne(s) ajoutée(s), ${json.failed_count} boutique(s) en échec.`);
+      } else {
+        toast.success(inserted > 0 ? `Sheets importées — ${inserted} ligne(s) mise(s) à jour.` : "Sheets déjà à jour.");
+      }
+      await load();
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   if (loading && !data) return <LoadingView />;
   if (!data && error) {
     return (
@@ -90,11 +134,18 @@ export function DirectionCashSafes() {
 
   return (
     <div className="dir-stack">
-      <div className="flex justify-end">
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-          <RefreshCwIcon className={loading ? "animate-spin" : ""} />
-          Actualiser
-        </Button>
+      <div className="flex items-center justify-end gap-3">
+        {data.lastUpdatedAt && (
+          <span className="text-[11px] text-[var(--fg-4)]">
+            Données mises à jour le {dateTimeLabel(data.lastUpdatedAt)}
+          </span>
+        )}
+        {canSync && (
+          <Button variant="secondary" onClick={() => void syncSheets()} disabled={syncing || loading}>
+            <RefreshCwIcon className={syncing || loading ? "animate-spin" : ""} />
+            Mettre à jour les montants
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

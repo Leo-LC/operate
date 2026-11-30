@@ -23,8 +23,8 @@ const ALL_TABS: TabDef[] = [
   // La Vue d'ensemble a absorbé l'ancien onglet Dashboard (une seule lecture,
   // chiffres saisis des accounting sheets) — elle ouvre le module.
   { value: "overview", label: "Vue d'ensemble", icon: LayoutDashboardIcon },
-  // Coffre : uniquement les soldes et mouvements de coffre par boutique.
-  { value: "coffre", label: "Coffre", icon: VaultIcon },
+  // Cash & dépôts : soldes de coffre par boutique + dépôts aux boss & associés.
+  { value: "coffre", label: "Cash & dépôts", icon: VaultIcon },
   { value: "loyverse", label: "Loyverse", icon: PlugIcon },
   { value: "comparaison", label: "Comparaison", icon: BarChart3Icon },
   { value: "daily", label: "Résultat quotidien", icon: CalculatorIcon },
@@ -100,7 +100,7 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
           {active === "overview" && <DirectionOverview />}
           {active === "coffre" && (
             <>
-              <DirectionCashSafes />
+              <DirectionCashSafes canSync={userRole === "owner"} />
               <DirectionDeposits canManage={userRole === "owner"} />
             </>
           )}

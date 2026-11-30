@@ -45,7 +45,7 @@ export type CronRunInput = {
  * Persist a scheduled run to the `cron_runs` table (best effort).
  *
  * Vercel never reads the JSON a cron route returns, so without this a failed
- * nightly sync is completely silent. Never throws and never fails the run:
+ * daily sync is completely silent. Never throws and never fails the run:
  * observability must not be able to break the automation it observes
  * (e.g. when the migration creating the table has not been applied yet).
  */
