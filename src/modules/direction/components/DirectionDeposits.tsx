@@ -6,8 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Drawer } from "@/components/ui/drawer";
-import { DateRangePicker, ShopMultiSelect, bangkokToday, monthStartToday, reconcileShopMulti } from "@/components/ui/filters";
-import { useDirectionShops } from "@/modules/direction/lib/useDirectionPeriod";
+import { DateRangePicker, ShopSingleSelect, bangkokToday, monthStartToday } from "@/components/ui/filters";
 import { DEPOSIT_BANKS, DEPOSIT_CASH_BANK } from "@/modules/direction/config";
 import { formatThaiBankAccount } from "@/modules/admin/lib/thai-bank-account";
 
@@ -439,7 +438,10 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
   const today = useMemo(() => bangkokToday(), []);
   const defaultRange = useMemo(() => ({ from: monthStartToday(), to: today }), [today]);
   const [range, setRange] = useState(defaultRange);
-  const { selectedShops, setSelectedShops } = useDirectionShops();
+  // Filtre shop propre à la section Dépôts — mono-shop, décorrélié de l'état
+  // partagé (Vue d'ensemble / Détails gardent leur multi-sélection).
+  // "" = toutes les boutiques.
+  const [shopFilter, setShopFilter] = useState("");
   const [data, setData] = useState<DepositsData | null>(() =>
     depositsCache?.key === `${defaultRange.from}:${defaultRange.to}` ? depositsCache.data : null,
   );
@@ -492,21 +494,19 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
     return () => controller.abort();
   }, [range.from, range.to, load]);
 
+  // Le shop filtré doit exister dans la liste (reconcilie après un rechargement).
   useEffect(() => {
-    if (locations.length === 0) return;
-    if (selectedShops.length === 0) return;
-    const filtered = reconcileShopMulti(selectedShops, locations.map((l) => l.id));
-    if (filtered.length !== selectedShops.length) setSelectedShops(filtered);
+    if (!shopFilter) return;
+    if (locations.length > 0 && !locations.some((l) => l.id === shopFilter)) setShopFilter("");
   }, [locations.map((l) => l.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Filtre boutiques 100 % client sur les dépôts déjà chargés : changer de
+  // Filtre boutique 100 % client sur les dépôts déjà chargés : changer de
   // boutique ne refetch pas, seul le changement de période le fait.
   const visibleDeposits = useMemo(() => {
     if (!data) return [];
-    if (selectedShops.length === 0) return data.deposits;
-    const ids = new Set(selectedShops);
-    return data.deposits.filter((d) => ids.has(d.locationId));
-  }, [data, selectedShops]);
+    if (!shopFilter) return data.deposits;
+    return data.deposits.filter((d) => d.locationId === shopFilter);
+  }, [data, shopFilter]);
 
   // Cards par personne : bosses puis associés, triées par total décroissant.
   const personCards: PersonCard[] = useMemo(() => {
@@ -621,10 +621,11 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {locations.length > 0 && (
-            <ShopMultiSelect
+            <ShopSingleSelect
               options={locations}
-              selected={selectedShops}
-              onChange={setSelectedShops}
+              value={shopFilter}
+              onChange={setShopFilter}
+              allowAll
               allLabel="Toutes les boutiques"
               getLabel={(loc) => shortShopName(loc.name)}
             />
