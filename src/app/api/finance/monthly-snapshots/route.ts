@@ -48,30 +48,55 @@ async function computePreview(supabase: ReturnType<typeof getSupabaseServerClien
   const targetLocations = locationFilter && locationFilter !== "all" ? (locations ?? []).filter((l) => String(l.id) === locationFilter) : (locations ?? []);
   if (targetLocations.length === 0) return [];
 
-  // Recurring costs totals per location
-  let costRules: Array<{ location_id: string; estimated_amount: number | string } > | null = null;
+  // Tout le reste ne dépend que de (year, month) — une seule vague parallèle
+  // au lieu de 5 allers-retours séquentiels.
+  const monthStr = `${year}-${String(month).padStart(2, "0")}`;
+  const monthStart = `${monthStr}-01`;
+  const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+
+  let costRules: Array<{ location_id: string; estimated_amount: number | string }> = [];
+  let employees: Array<{ id: string; location_id: string | null; base_salary_monthly: number | null; employee_locations: Array<{ location_id: string; base_salary_monthly: number | null }> | null; deleted_at?: string | null; active?: boolean }> = [];
+  let shopSettings: Array<{ location_id: string; service_charge_rate_pct: number }> = [];
+  let daily: Array<Record<string, unknown>> = [];
+  let overviews: Awaited<ReturnType<typeof import("@/modules/challenges/overview-data").getChallengesOverview>> = [];
   try {
-    const res = await supabase.from("recurring_costs").select("location_id,estimated_amount,is_active,category").eq("organization_id", DEFAULT_ORG_ID).eq("is_active", true).neq("category", "legacy_fixed_expenses");
-    costRules = (res.data as unknown as typeof costRules) ?? [];
-  } catch { costRules = []; }
+    const [costRes, empRes, settingsRes, dailyRes, overviewResult] = await Promise.all([
+      supabase.from("recurring_costs").select("location_id,estimated_amount,is_active,category").eq("organization_id", DEFAULT_ORG_ID).eq("is_active", true).neq("category", "legacy_fixed_expenses"),
+      // Payroll totals (deleted_at may not exist on all envs → filter client-side)
+      supabase.from("employees").select("id, location_id, base_salary_monthly, employee_locations(location_id, base_salary_monthly)").eq("organization_id", DEFAULT_ORG_ID).eq("active", true),
+      supabase.from("finance_shop_settings").select("location_id,service_charge_rate_pct").eq("organization_id", DEFAULT_ORG_ID),
+      supabase
+        .from("daily_entries")
+        .select("location_id, entry_date, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, sales_card_surcharge")
+        .eq("organization_id", DEFAULT_ORG_ID)
+        .gte("entry_date", monthStart)
+        .lt("entry_date", nextMonth),
+      // Challenge bonus per location for that month
+      (async () => {
+        try {
+          const { getChallengesOverview } = await import("@/modules/challenges/overview-data");
+          return await getChallengesOverview(monthStr);
+        } catch { return []; }
+      })(),
+    ]);
+    costRules = (costRes.data as unknown as typeof costRules) ?? [];
+    employees = ((empRes.data as unknown as typeof employees) ?? []).filter((e) => !e.deleted_at);
+    shopSettings = (settingsRes.data as unknown as typeof shopSettings) ?? [];
+    daily = (dailyRes.data as unknown as typeof daily) ?? [];
+    overviews = (overviewResult as typeof overviews) ?? [];
+  } catch {
+    // Réseau indisponible : replis vides, mêmes que les try/catch individuels d'avant.
+  }
+
   const costByLoc = new Map<string, number>();
-  for (const r of costRules ?? []) {
+  for (const r of costRules) {
     const loc = String(r.location_id);
     costByLoc.set(loc, (costByLoc.get(loc) ?? 0) + Number(r.estimated_amount ?? 0));
   }
 
-  // Payroll totals (deleted_at may not exist on all envs → filter client-side)
-  let employees: Array<{ id: string; location_id: string | null; base_salary_monthly: number | null; employee_locations: Array<{ location_id: string; base_salary_monthly: number | null }> | null; deleted_at?: string | null; active?: boolean }> | null = null;
-  try {
-    const res = await supabase.from("employees").select("id, location_id, base_salary_monthly, employee_locations(location_id, base_salary_monthly)").eq("organization_id", DEFAULT_ORG_ID).eq("active", true);
-    employees = (res.data as unknown as typeof employees) ?? [];
-    // filter deleted_at client-side if column exists
-    employees = (employees ?? []).filter((e) => !(e as unknown as { deleted_at?: string | null }).deleted_at);
-  } catch {
-    employees = [];
-  }
+  // Payroll totals par location + comptes employés
   const payrollByLoc: Record<string, number> = {};
-  for (const emp of employees ?? []) {
+  for (const emp of employees) {
     const assignments = (emp.employee_locations as unknown as { location_id: string; base_salary_monthly: number | null }[] | null) ?? [];
     if (assignments.length > 0) {
       for (const a of assignments) {
@@ -86,7 +111,7 @@ async function computePreview(supabase: ReturnType<typeof getSupabaseServerClien
 
   // Employee counts
   const countByLoc: Record<string, number> = {};
-  for (const emp of employees ?? []) {
+  for (const emp of employees) {
     const assignments = (emp.employee_locations as unknown as { location_id: string }[] | null) ?? [];
     if (assignments.length > 0) {
       for (const a of assignments) countByLoc[String(a.location_id)] = (countByLoc[String(a.location_id)] ?? 0) + 1;
@@ -95,30 +120,11 @@ async function computePreview(supabase: ReturnType<typeof getSupabaseServerClien
     }
   }
 
-  // Service charge rate per location
-  let shopSettings: Array<{ location_id: string; service_charge_rate_pct: number }> | null = null;
-  try {
-    const res = await supabase.from("finance_shop_settings").select("location_id,service_charge_rate_pct").eq("organization_id", DEFAULT_ORG_ID);
-    shopSettings = (res.data as unknown as typeof shopSettings) ?? [];
-  } catch { shopSettings = []; }
-  const rateByLoc = new Map((shopSettings ?? []).map((s) => [String(s.location_id), Number(s.service_charge_rate_pct ?? 0)]));
+  const rateByLoc = new Map(shopSettings.map((s) => [String(s.location_id), Number(s.service_charge_rate_pct ?? 0)]));
 
   // Monthly revenue per location for service charge calculation
-  const monthStr = `${year}-${String(month).padStart(2, "0")}`;
-  const monthStart = `${monthStr}-01`;
-  const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
-  let daily: Array<Record<string, unknown>> | null = null;
-  try {
-    const res = await supabase
-      .from("daily_entries")
-      .select("location_id, entry_date, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, sales_card_surcharge")
-      .eq("organization_id", DEFAULT_ORG_ID)
-      .gte("entry_date", monthStart)
-      .lt("entry_date", nextMonth);
-    daily = (res.data as unknown as Array<Record<string, unknown>>) ?? [];
-  } catch { daily = []; }
   const revenueByLoc: Record<string, number> = {};
-  for (const row of daily ?? []) {
+  for (const row of daily) {
     const loc = String((row as Record<string, unknown>).location_id);
     const rev =
       Number((row as Record<string, unknown>).sales_drinks_net ?? 0) +
@@ -129,11 +135,9 @@ async function computePreview(supabase: ReturnType<typeof getSupabaseServerClien
     revenueByLoc[loc] = (revenueByLoc[loc] ?? 0) + rev;
   }
 
-  // Challenge bonus per location for that month
-  let bonusByLoc: Record<string, number> = {};
-  try {
-    const { getChallengesOverview } = await import("@/modules/challenges/overview-data");
-    const overviews = await getChallengesOverview(`${year}-${String(month).padStart(2, "0")}`);
+  // Challenge bonus per location for that month (overviews fetché en parallèle)
+  const bonusByLoc: Record<string, number> = {};
+  {
     // getChallengesOverview uses external_id mapping; need to map back to internal location ids.
     // For simplicity, match by title to internal name.
     const locNameToId = new Map(targetLocations.map((l) => [String((l as { name: string }).name).toLowerCase(), String((l as { id: string }).id)]));
@@ -143,7 +147,7 @@ async function computePreview(supabase: ReturnType<typeof getSupabaseServerClien
       if (locId) bonusByLoc[locId] = Number(o.totalBonus ?? 0);
     }
     // If title mapping fails, fallback: try to match via external_id would need extra query; we keep 0 for now.
-  } catch { bonusByLoc = {}; }
+  }
 
   return targetLocations.map((loc) => {
     const id = String((loc as { id: string }).id);

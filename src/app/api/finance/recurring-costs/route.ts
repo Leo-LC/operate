@@ -24,17 +24,20 @@ export async function GET(request: Request) {
   const supabase = getSupabaseServerClient();
   let query = supabase.from("recurring_costs").select("*").eq("organization_id", DEFAULT_ORG_ID).neq("category", "legacy_fixed_expenses").order("created_at", { ascending: false });
   if (locationId) query = query.eq("location_id", locationId);
-  let categoriesResult: { data: { slug: string; label: string }[] | null; error: unknown } = { data: null, error: null };
-  try {
-    const res = await supabase.from("recurring_cost_categories").select("slug,label").eq("organization_id", DEFAULT_ORG_ID).order("label");
-    categoriesResult = res as unknown as typeof categoriesResult;
-  } catch { categoriesResult = { data: null, error: null }; }
-  const [{ data: locations, error: locationsError }, { data, error }, { data: employees, error: employeesError }] = await Promise.all([
+  const [{ data: locations, error: locationsError }, { data, error }, { data: employees, error: employeesError }, categoriesRes] = await Promise.all([
     supabase.from("locations").select("id,name").eq("organization_id", DEFAULT_ORG_ID).eq("is_active", true).order("name"),
     query,
     supabase.from("employees").select("id, first_name, last_name, position, location_id, base_salary_monthly, employee_locations(location_id, base_salary_monthly)").eq("organization_id", DEFAULT_ORG_ID).eq("active", true).is("deleted_at", null),
+    // Best effort : l'échec des catégories ne doit pas faire échouer le GET.
+    (async () => {
+      try {
+        const res = await supabase.from("recurring_cost_categories").select("slug,label").eq("organization_id", DEFAULT_ORG_ID).order("label");
+        return res as unknown as { data: { slug: string; label: string }[] | null; error: unknown };
+      } catch { return { data: null, error: null } as { data: { slug: string; label: string }[] | null; error: unknown }; }
+    })(),
   ]);
   if (error ?? locationsError ?? employeesError) return Response.json({ error: (error ?? locationsError ?? employeesError)?.message }, { status: 500 });
+  const categoriesResult = categoriesRes;
   const salaries: Record<string, number> = {};
   const employeeList = locationId ? [] as Array<{ id: string; name: string; position: string | null; base_salary_monthly: number }> : null;
   for (const employee of employees ?? []) {

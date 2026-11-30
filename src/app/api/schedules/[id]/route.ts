@@ -12,21 +12,23 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   if (!hasModuleAccess(perms, "schedules")) return Response.json({ error: "Forbidden" }, { status: 403 });
 
   const supabase = getSupabaseServerClient();
-  const { data: schedule, error: sErr } = await supabase
-    .from("schedules")
-    .select("*, locations ( name )")
-    .eq("id", params.id)
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .is("deleted_at", null)
-    .single();
+  // Schedule et shifts sont indépendants (tous deux keyés sur params.id) :
+  // en parallèle. Un schedule absent répond 404 comme avant.
+  const [{ data: schedule, error: sErr }, { data: shifts, error: shErr }] = await Promise.all([
+    supabase
+      .from("schedules")
+      .select("*, locations ( name )")
+      .eq("id", params.id)
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .is("deleted_at", null)
+      .single(),
+    supabase
+      .from("schedule_shifts")
+      .select("id, schedule_id, employee_id, shift_date, start_time, end_time, break_minutes, notes, employees ( first_name, last_name )")
+      .eq("schedule_id", params.id),
+  ]);
 
   if (sErr) return Response.json({ error: sErr.message }, { status: 404 });
-
-  const { data: shifts, error: shErr } = await supabase
-    .from("schedule_shifts")
-    .select("id, schedule_id, employee_id, shift_date, start_time, end_time, break_minutes, notes, employees ( first_name, last_name )")
-    .eq("schedule_id", params.id);
-
   if (shErr) return Response.json({ error: shErr.message }, { status: 500 });
 
   type ShiftRow = { id: string; schedule_id: string; employee_id: string; shift_date: string; start_time: string | null; end_time: string | null; break_minutes: number; notes: string | null; employees: { first_name: string; last_name: string } | null };

@@ -51,12 +51,16 @@ export async function GET(request: Request) {
   }
 
   const supabase = getSupabaseServerClient();
-  const { uuidToCanonical } = await canonicalMaps(supabase);
-  const { data, error } = await supabase
-    .from("challenge_display_overrides")
-    .select("location_id, metric_key, display_value")
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .eq("month", month);
+  // Les deux requêtes sont indépendantes (canonicalisation appliquée en JS
+  // après coup) — en parallèle.
+  const [{ uuidToCanonical }, { data, error }] = await Promise.all([
+    canonicalMaps(supabase),
+    supabase
+      .from("challenge_display_overrides")
+      .select("location_id, metric_key, display_value")
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .eq("month", month),
+  ]);
 
   if (error) return Response.json({ error: error.message }, { status: 500 });
 

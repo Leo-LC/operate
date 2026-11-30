@@ -11,19 +11,21 @@ export default async function AdminAutomationsPage() {
   if (session.user.role !== "owner") redirect("/home");
 
   const supabase = getSupabaseServerClient();
-  const { data: config } = await supabase
-    .from("sheet_sync_config")
-    .select("enabled, last_run_at, last_run_result")
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .single();
-
-  // Best effort: `cron_runs` only exists once the observability migration has
-  // been applied — an empty list must never break the page.
-  const { data: runs } = await supabase
-    .from("cron_runs")
-    .select("id, job, triggered_by, started_at, finished_at, ok, result")
-    .order("started_at", { ascending: false })
-    .limit(12);
+  // Requêtes indépendantes en parallèle.
+  const [{ data: config }, { data: runs }] = await Promise.all([
+    supabase
+      .from("sheet_sync_config")
+      .select("enabled, last_run_at, last_run_result")
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .single(),
+    // Best effort: `cron_runs` only exists once the observability migration has
+    // been applied — an empty list must never break the page.
+    supabase
+      .from("cron_runs")
+      .select("id, job, triggered_by, started_at, finished_at, ok, result")
+      .order("started_at", { ascending: false })
+      .limit(12),
+  ]);
 
   return (
     <AutomationsClient

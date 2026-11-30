@@ -42,7 +42,7 @@ export async function GET(request: Request) {
   const mondayFrom = mondayOf(from);
   const mondayTo = mondayOf(to);
 
-  const [{ data: scheds, error: sErr }, { data: emps }] = await Promise.all([
+  const [{ data: scheds, error: sErr }, { data: emps }, { data: direct }] = await Promise.all([
     supabase
       .from("schedules")
       .select("id, location_id, name, week_start_date, status")
@@ -58,6 +58,14 @@ export async function GET(request: Request) {
       .eq("organization_id", DEFAULT_ORG_ID)
       .is("deleted_at", null)
       .order("first_name", { ascending: true }),
+    // Employés directement rattachés à la location — indépendant des deux
+    // requêtes ci-dessus (filtre par location_id seul).
+    supabase
+      .from("employees")
+      .select("id")
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .eq("location_id", locationId)
+      .is("deleted_at", null),
   ]);
   if (sErr) return Response.json({ error: sErr.message }, { status: 500 });
 
@@ -80,12 +88,6 @@ export async function GET(request: Request) {
     employment_start_date: string | null; employment_end_date: string | null;
     employee_locations: Array<{ location_id: string }> | null;
   }>;
-  const { data: direct } = await supabase
-    .from("employees")
-    .select("id")
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .eq("location_id", locationId)
-    .is("deleted_at", null);
   const directIds = new Set((direct ?? []).map((r) => r.id as string));
   const employees = empRows
     .filter((e) => directIds.has(e.id) || (e.employee_locations ?? []).some((l) => l.location_id === locationId))
