@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PillButton } from "@/components/ui/pill-button";
 import { ChevronDownIcon } from "lucide-react";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import type { ShopOption } from "./types";
 
 /**
@@ -79,8 +80,16 @@ export function ShopSingleSelect({
       )}
       {options.map((o) => {
         const active = o.id === value;
+        const colorKey = shopColorKeyForOption(o.name, o.id, o.color);
         return (
-          <PillButton key={o.id} active={active} onClick={() => { onChange(o.id); setOpen(false); }}>
+          <PillButton
+            key={o.id}
+            active={active}
+            className={colorKey ? "shop-pill gap-1.5" : undefined}
+            style={shopColorStyle(colorKey) ?? undefined}
+            onClick={() => { onChange(o.id); setOpen(false); }}
+          >
+            {colorKey && <span className="shop-dot" aria-hidden="true" />}
             {label(o)}
           </PillButton>
         );
@@ -96,9 +105,13 @@ export function ShopSingleSelect({
     );
   }
 
+  const currentOption = value === "" ? null : options.find((o) => o.id === value);
   const current = value === ""
     ? allLabel
-    : label(options.find((o) => o.id === value) ?? { id: value, name: value });
+    : label(currentOption ?? { id: value, name: value });
+  const currentColorKey = currentOption
+    ? shopColorKeyForOption(currentOption.name, currentOption.id, currentOption.color)
+    : null;
 
   return (
     <div ref={rootRef} className="shop-compact">
@@ -110,6 +123,7 @@ export function ShopSingleSelect({
         aria-controls="shop-compact-panel"
         onClick={() => setOpen((o) => !o)}
       >
+        {currentColorKey && <span className="shop-dot" style={shopColorStyle(currentColorKey) ?? undefined} aria-hidden="true" />}
         <span>{current}</span>
         <ChevronDownIcon size={13} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 140ms" }} />
       </button>

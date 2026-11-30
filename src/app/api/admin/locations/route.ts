@@ -3,6 +3,9 @@ import { authOptions } from "@/lib/auth";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { writeAuditLog } from "@/modules/admin/lib/audit";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
+import { normalizeShopColor } from "@/lib/shop-colors";
+
+const LOCATION_SELECT = "id, name, slug, external_id, is_active, created_at, updated_at, address_en, address_th, phone, vat_number, google_maps_url, google_sheet_id, notes, default_service_charge_pct, loyverse_store_id, loyverse_account_key, color";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -12,7 +15,7 @@ export async function GET() {
   const supabase = getSupabaseServerClient();
   const { data, error } = await supabase
     .from("locations")
-    .select("id, name, slug, external_id, is_active, created_at, updated_at, address_en, address_th, phone, vat_number, google_maps_url, google_sheet_id, notes, default_service_charge_pct, loyverse_store_id, loyverse_account_key")
+    .select(LOCATION_SELECT)
     .order("name");
 
   if (error) return Response.json({ error: error.message }, { status: 500 });
@@ -25,7 +28,7 @@ export async function POST(req: Request) {
   if (!["owner", "admin"].includes(session.user.role ?? "")) return Response.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await req.json();
-  const { name, slug, external_id, is_active = true, address_en, address_th, phone, vat_number, google_maps_url, google_sheet_id, notes, default_service_charge_pct, loyverse_store_id, loyverse_account_key } = body;
+  const { name, slug, external_id, is_active = true, address_en, address_th, phone, vat_number, google_maps_url, google_sheet_id, notes, default_service_charge_pct, loyverse_store_id, loyverse_account_key, color } = body;
 
   if (!name?.trim()) return Response.json({ error: "name is required" }, { status: 400 });
   if (!slug?.trim()) return Response.json({ error: "slug is required" }, { status: 400 });
@@ -49,8 +52,9 @@ export async function POST(req: Request) {
       default_service_charge_pct: default_service_charge_pct ?? 1,
       loyverse_store_id: loyverse_store_id?.trim() || null,
       loyverse_account_key: loyverse_account_key?.trim() || null,
+      color: normalizeShopColor(color),
     })
-    .select("id, name, slug, external_id, is_active, created_at, updated_at, address_en, address_th, phone, vat_number, google_maps_url, google_sheet_id, notes, default_service_charge_pct, loyverse_store_id, loyverse_account_key")
+    .select(LOCATION_SELECT)
     .single();
 
   if (error) return Response.json({ error: error.message }, { status: 500 });

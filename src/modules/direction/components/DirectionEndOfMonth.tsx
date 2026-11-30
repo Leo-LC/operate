@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ReceiptTextIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import { KpiStat } from "@/components/ui/kpi-stat";
 import {
   MONTH_LONG,
@@ -215,7 +216,10 @@ export function DirectionEndOfMonth() {
                 <div key={shop.locationId} style={{ borderBottom: i === data.shops.length - 1 ? "none" : "1px solid var(--line)", padding: "12px 0" }}>
                   {/* Coffre */}
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>{shortShopName(shop.name)}</span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600 }}>
+                      <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(shop.name, shop.locationId)) ?? undefined} aria-hidden="true" />
+                      {shortShopName(shop.name)}
+                    </span>
                     {shop.missing || shop.safe == null ? (
                       <MissingBadge label="Montant manquant" />
                     ) : (

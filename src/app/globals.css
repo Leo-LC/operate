@@ -798,6 +798,21 @@
     --ui-warn: #8a5a17;
     --ui-warn-soft: #fbf3e4;
 
+    /* Per-shop identity pigments (src/lib/shop-colors.ts) — muted "mineral"
+       hues calibrated for the warm paper background. The .dark block below
+       recalibrates the same keys for graphite. Identity only: never reuse
+       these for status. */
+    --shop-c-terracotta: #a8542c;
+    --shop-c-coral: #bf5f3f;
+    --shop-c-honey: #a3852f;
+    --shop-c-sage: #6e7f52;
+    --shop-c-pine: #47684f;
+    --shop-c-ocean: #3e6b8f;
+    --shop-c-teal: #2e7d74;
+    --shop-c-indigo: #5a5ea0;
+    --shop-c-plum: #8a5578;
+    --shop-c-rose: #ad5f72;
+
     --ui-line-width: 1px;
     --ui-radius: 10px;
     --ui-radius-md: 8px;
@@ -914,6 +929,19 @@
     --ui-negative-soft: #2a1513;
     --ui-warn: #e3b06a;
     --ui-warn-soft: #2a2114;
+
+    /* Shop pigments, graphite calibration — the same keys lifted toward
+       pastel so small dots and 1px edge lights stay visible on dark panels. */
+    --shop-c-terracotta: #d08a60;
+    --shop-c-coral: #dd8d70;
+    --shop-c-honey: #cfb05e;
+    --shop-c-sage: #a9b48c;
+    --shop-c-pine: #8ab39a;
+    --shop-c-ocean: #7fa8c9;
+    --shop-c-teal: #6cb5aa;
+    --shop-c-indigo: #9aa0d6;
+    --shop-c-plum: #c295b3;
+    --shop-c-rose: #d496a6;
 
     --ui-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     --ui-shadow-raised: 0 12px 28px -16px rgba(0, 0, 0, 0.8);
@@ -1051,4 +1079,46 @@
     background: var(--ui-panel);
     box-shadow: var(--ui-shadow-raised);
     max-width: min(340px, calc(100vw - 48px));
+  }
+
+  /* ── Shop identity cues (see src/lib/shop-colors.ts) ───────────────────────
+     Per-shop color stays a whisper: a 7px dot in filter pills and rows, a
+     tinted active pill, and a soft top-edge light on cards that represent
+     one shop. Everything keys off the inline --shop-color custom property,
+     so light/dark calibration is automatic. Unlayered on purpose: these
+     must win over the PillButton utility classes. */
+
+  .shop-dot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border-radius: 999px;
+    background: var(--shop-color, var(--ui-fg-4));
+  }
+
+  /* Selected shop pill: same quiet surface as the default active state, but
+     tinted with the shop pigment instead of the app accent. */
+  .shop-pill[aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--shop-color) 45%, var(--ui-line-strong));
+    background: color-mix(in srgb, var(--shop-color) 10%, var(--ui-panel));
+    color: var(--ui-fg-1);
+  }
+
+  /* Soft top-edge light on a card representing one shop: a tinted top
+     border plus a faint vertical wash fading out over 48px. */
+  .shop-card {
+    border-top-color: color-mix(in srgb, var(--shop-color) 55%, var(--ui-line));
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--shop-color) 6%, transparent) 0%,
+      transparent 48px
+    );
+  }
+
+  /* Graphite: the wash is barely visible on dark panels — swap it for the
+     raking-light inset glow along the top edge (composed with the standard
+     panel shadow). */
+  .dark .shop-card {
+    background-image: none;
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--shop-color) 30%, transparent), var(--ui-shadow);
   }

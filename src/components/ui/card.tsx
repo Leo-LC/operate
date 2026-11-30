@@ -1,12 +1,24 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { normalizeShopColor, shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors"
 
+/**
+ * `shopName` — resolves the shop pigment from a display name (or slug): any
+ * card that represents one shop takes its soft top-edge light for free.
+ * `shopColor` (a preset key from src/lib/shop-colors.ts) overrides it
+ * explicitly; both absent keeps the card neutral.
+ */
 function Card({
   className,
   flush = false,
+  shopColor,
+  shopName,
+  style,
   ...props
-}: React.ComponentProps<"div"> & { flush?: boolean }) {
+}: React.ComponentProps<"div"> & { flush?: boolean; shopColor?: string | null; shopName?: string | null }) {
+  const colorKey = normalizeShopColor(shopColor)
+    ?? (shopName ? shopColorKeyForOption(shopName) : null);
   return (
     <div
       data-slot="card"
@@ -16,8 +28,10 @@ function Card({
         "border border-[var(--line)]",
         "rounded-[var(--r-lg)]",
         !flush && "p-4",
+        colorKey && "shop-card",
         className
       )}
+      style={{ ...shopColorStyle(colorKey), ...style }}
       {...props}
     />
   )

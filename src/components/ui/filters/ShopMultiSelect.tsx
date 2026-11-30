@@ -2,6 +2,7 @@
 
 import { PillButton } from "@/components/ui/pill-button";
 import { cn } from "@/lib/utils";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import { toggleShopMulti } from "./dates";
 import type { ShopOption } from "./types";
 
@@ -31,16 +32,21 @@ export function ShopMultiSelect({
       <PillButton className={pillClassName} active={selected.length === 0} onClick={() => onChange([])}>
         {allLabel}
       </PillButton>
-      {options.map((o) => (
-        <PillButton
-          key={o.id}
-          className={pillClassName}
-          active={selected.includes(o.id)}
-          onClick={() => onChange(toggleShopMulti(selected, o.id))}
-        >
-          {label(o)}
-        </PillButton>
-      ))}
+      {options.map((o) => {
+        const colorKey = shopColorKeyForOption(o.name, o.id, o.color);
+        return (
+          <PillButton
+            key={o.id}
+            className={cn(pillClassName, colorKey && "shop-pill gap-1.5")}
+            style={shopColorStyle(colorKey) ?? undefined}
+            active={selected.includes(o.id)}
+            onClick={() => onChange(toggleShopMulti(selected, o.id))}
+          >
+            {colorKey && <span className="shop-dot" aria-hidden="true" />}
+            {label(o)}
+          </PillButton>
+        );
+      })}
     </div>
   );
 }

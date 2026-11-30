@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Drawer } from "@/components/ui/drawer";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 function fmtN(n: number) {
@@ -387,9 +388,16 @@ export function DirectionCashSafes({ canSync = false, canAdjust = false }: { can
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {data.shops.map((shop) => (
-          <div key={shop.locationId} className="dir-panel" style={{ gap: 6 }}>
+          <div
+            key={shop.locationId}
+            className="dir-panel shop-card"
+            style={{ gap: 6, ...shopColorStyle(shopColorKeyForOption(shop.locationName, shop.locationId)) ?? undefined }}
+          >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="truncate text-[13px] font-semibold text-[var(--fg)]">{shortShopName(shop.locationName)}</h3>
+              <h3 className="flex min-w-0 items-center gap-2 truncate text-[13px] font-semibold text-[var(--fg)]">
+                <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(shop.locationName, shop.locationId)) ?? undefined} aria-hidden="true" />
+                {shortShopName(shop.locationName)}
+              </h3>
               {canAdjust && (
                 <button
                   type="button"

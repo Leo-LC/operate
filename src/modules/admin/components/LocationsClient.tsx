@@ -20,6 +20,13 @@ import {
   LinkIcon,
 } from "lucide-react";
 import type { AdminLocation } from "@/modules/admin/types";
+import {
+  SHOP_COLOR_PRESETS,
+  shopColorKeyForOption,
+  shopColorStyle,
+  shopColorVar,
+  type ShopColorKey,
+} from "@/lib/shop-colors";
 
 interface StaffMember {
   id: string;
@@ -65,6 +72,7 @@ const EMPTY_FORM = {
   loyverse_account_key: "",
   notes: "",
   default_service_charge_pct: "1",
+  color: "",
 };
 
 type FormState = typeof EMPTY_FORM;
@@ -182,6 +190,7 @@ function FormField({
 
 function LocationListItem({ loc, active, onClick }: { loc: AdminLocation; active: boolean; onClick: () => void }) {
   const [hovered, setHovered] = useState(false);
+  const colorKey = shopColorKeyForOption(loc.name, loc.slug, loc.color);
   return (
     <li style={{ borderBottom: "1px solid var(--line)" }}>
       <button
@@ -201,12 +210,101 @@ function LocationListItem({ loc, active, onClick }: { loc: AdminLocation; active
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
-        {loc.name}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+          {colorKey && (
+            <span
+              className="shop-dot"
+              style={{ ...shopColorStyle(colorKey), boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.08)" }}
+              aria-hidden="true"
+            />
+          )}
+          {loc.name}
+        </span>
         {!loc.is_active && (
           <span style={{ marginLeft: 6, fontSize: 11, color: "var(--fg-4)" }}>(opening soon)</span>
         )}
       </button>
     </li>
+  );
+}
+
+/**
+ * Preset swatch row (src/lib/shop-colors.ts). "" = auto: the shop keeps its
+ * canonical pigment resolved from its name. Clicking the active swatch
+ * resets to auto — no free color picker, so the palette stays calibrated.
+ */
+function ShopColorPicker({
+  value,
+  autoKey,
+  onChange,
+}: {
+  value: string;
+  autoKey: ShopColorKey | null;
+  onChange: (val: string) => void;
+}) {
+  const autoLabel = SHOP_COLOR_PRESETS.find((p) => p.key === autoKey)?.label;
+  const swatchStyle = (selected: boolean): React.CSSProperties => ({
+    width: 22,
+    height: 22,
+    flexShrink: 0,
+    borderRadius: 999,
+    border: "1px solid var(--line-strong)",
+    cursor: "pointer",
+    padding: 0,
+    outline: selected ? "2px solid var(--fg-2)" : "none",
+    outlineOffset: 2,
+  });
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <label className="eyebrow" style={{ color: "var(--fg-3)" }}>Color</label>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <button
+          type="button"
+          title={autoLabel ? `Auto — ${autoLabel} (canonical color for this shop)` : "Auto — canonical color for this shop"}
+          aria-pressed={value === ""}
+          onClick={() => onChange("")}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            height: 22,
+            padding: "0 9px",
+            borderRadius: 999,
+            border: "1px solid var(--line-strong)",
+            background: "transparent",
+            color: "var(--fg-3)",
+            fontSize: 11,
+            fontWeight: 500,
+            cursor: "pointer",
+            outline: value === "" ? "2px solid var(--fg-2)" : "none",
+            outlineOffset: 2,
+          }}
+        >
+          {autoKey && (
+            <span className="shop-dot" style={shopColorStyle(autoKey) ?? undefined} aria-hidden="true" />
+          )}
+          Auto
+        </button>
+        {SHOP_COLOR_PRESETS.map((preset) => {
+          const selected = value === preset.key;
+          return (
+            <button
+              key={preset.key}
+              type="button"
+              title={preset.label}
+              aria-label={`Color: ${preset.label}`}
+              aria-pressed={selected}
+              onClick={() => onChange(selected ? "" : preset.key)}
+              style={{ ...swatchStyle(selected), background: shopColorVar(preset.key) }}
+            />
+          );
+        })}
+      </div>
+      <p style={{ fontSize: 11, color: "var(--fg-4)" }}>
+        Subtle cue shown next to the shop name (filters, tables).{" "}
+        {autoKey ? `Auto = ${autoLabel} for this shop.` : "Auto = canonical color derived from the shop name."}
+      </p>
+    </div>
   );
 }
 
@@ -269,6 +367,7 @@ export function LocationsClient({ initialLocations, employees }: LocationsClient
       loyverse_account_key: loc.loyverse_account_key ?? "",
       notes: loc.notes ?? "",
       default_service_charge_pct: loc.default_service_charge_pct != null ? String(loc.default_service_charge_pct) : "1",
+      color: loc.color ?? "",
     });
     setIsEditing(true);
     setIsAdding(false);
@@ -296,6 +395,7 @@ export function LocationsClient({ initialLocations, employees }: LocationsClient
           loyverse_account_key: form.loyverse_account_key.trim() || null,
           notes: form.notes.trim() || null,
           default_service_charge_pct: form.default_service_charge_pct ? parseFloat(form.default_service_charge_pct) : 1,
+          color: form.color || null,
         }),
       });
       if (!res.ok) {
@@ -338,6 +438,7 @@ export function LocationsClient({ initialLocations, employees }: LocationsClient
           loyverse_account_key: form.loyverse_account_key.trim() || null,
           notes: form.notes.trim() || null,
           default_service_charge_pct: form.default_service_charge_pct ? parseFloat(form.default_service_charge_pct) : 1,
+          color: form.color || null,
         }),
       });
       if (!res.ok) {
@@ -446,6 +547,11 @@ export function LocationsClient({ initialLocations, employees }: LocationsClient
           onChange={(v) => setField("name", v)}
           placeholder="Branch name"
           required
+        />
+        <ShopColorPicker
+          value={form.color}
+          autoKey={form.name.trim() ? shopColorKeyForOption(form.name.trim(), form.slug) : null}
+          onChange={(v) => setField("color", v)}
         />
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <FormField
@@ -561,6 +667,12 @@ export function LocationsClient({ initialLocations, employees }: LocationsClient
     <div style={{ display: "flex", flexDirection: "column", gap: 16, height: "100%" }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", paddingBottom: 12, borderBottom: "1px solid var(--line)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {(() => {
+            const colorKey = shopColorKeyForOption(selected.name, selected.slug, selected.color);
+            return colorKey ? (
+              <span className="shop-dot" style={{ ...shopColorStyle(colorKey), width: 9, height: 9 }} aria-hidden="true" />
+            ) : null;
+          })()}
           <h2 style={{ fontSize: 15, fontWeight: 600, color: "var(--fg)" }}>{selected.name}</h2>
           {!selected.is_active && (
             <span

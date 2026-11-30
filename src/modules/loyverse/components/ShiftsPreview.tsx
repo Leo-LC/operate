@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { ShopSingleSelect, SingleDatePicker } from "@/components/ui/filters";
@@ -815,7 +816,7 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
       ) : loading ? (
         <Card className="animate-pulse"><CardContent className="py-6"><div className="h-4 w-32 rounded bg-[var(--line-2)]" /><div className="mt-3 h-20 rounded bg-[var(--line)]" /></CardContent></Card>
       ) : !hasShift && !hasSales ? (
-        <Card>
+        <Card shopName={selectedShop?.name ?? selectedStore}>
           <CardContent className="py-10 text-center">
             <p className="text-sm font-medium text-[var(--fg-3)]">No archived data for {selectedShop ? selectedShop.name : selectedStore} on {date}</p>
             <p className="mt-1 text-xs text-[var(--fg-4)]">The day is saved on the first sync (shift + sales) and stays accessible even at D+60.</p>
@@ -823,9 +824,10 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
           </CardContent>
         </Card>
       ) : (
-        <Card>
+        <Card shopName={selectedShop?.name ?? selectedStore}>
           <CardHeader className="pb-3">
             <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(selectedShop?.name ?? selectedStore)) ?? undefined} aria-hidden="true" />
               <StoreIcon className="size-4 text-[var(--bronze)]" />
               <span className="capitalize">{selectedShop ? selectedShop.name : shiftForStore[0]?.account_key ?? salesForStore[0]?.account_key ?? "—"}</span>
               <span className="font-mono text-xs font-normal text-[var(--fg-4)]">· {date}</span>

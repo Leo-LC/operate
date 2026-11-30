@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { DateRangePicker, ShopMultiSelect, bangkokYesterday, reconcileShopMulti } from "@/components/ui/filters";
 import { useDirectionPeriod, useDirectionShops } from "@/modules/direction/lib/useDirectionPeriod";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 function fmtN(n: number) {
@@ -337,9 +338,17 @@ export function DirectionOverview() {
             <tbody>
               {shops.map((s) => {
                 const safe = statusByShop.get(s.locationId);
+                const colorKey = shopColorKeyForOption(s.locationName, s.locationId);
                 return (
                   <tr key={s.locationId} className="border-b border-[var(--line-2)] last:border-0">
-                    <td className="py-2.5 font-medium">{shortShopName(s.locationName)}</td>
+                    <td className="py-2.5 font-medium">
+                      <span className="inline-flex items-center gap-2">
+                        {colorKey && (
+                          <span className="shop-dot" style={shopColorStyle(colorKey) ?? undefined} aria-hidden="true" />
+                        )}
+                        {shortShopName(s.locationName)}
+                      </span>
+                    </td>
                     <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(s.revenue)}</td>
                     <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(s._depenses)}</td>
                     <td className="py-2.5 text-right font-mono tabular-nums">

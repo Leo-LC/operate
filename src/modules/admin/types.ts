@@ -49,6 +49,8 @@ export interface AdminLocation {
   default_service_charge_pct?: number;
   loyverse_store_id?: string | null;
   loyverse_account_key?: string | null;
+  /** Preset key from src/lib/shop-colors.ts. Null = canonical default. */
+  color?: string | null;
 }
 
 export interface EmployeeLocationRow {

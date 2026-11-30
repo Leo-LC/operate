@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import { Pill } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { KpiStat } from "@/components/ui/kpi-stat";
@@ -859,6 +860,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
               <Card
                 key={`${store.groupKey}-${store.date}`}
                 flush
+                shopName={store.account_key}
                 onClick={() => toggleShop(store)}
                 className={cn(
                   "group cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99]",
@@ -868,7 +870,10 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
               >
                 <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-semibold leading-none text-[var(--fg)]" style={{ textTransform: "capitalize" }}>{store.account_key}</p>
+                    <p className="flex items-center gap-2 truncate text-[13px] font-semibold leading-none text-[var(--fg)]" style={{ textTransform: "capitalize" }}>
+                      <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(store.account_key)) ?? undefined} aria-hidden="true" />
+                      {store.account_key}
+                    </p>
                     {store.store_ids.length > 1 && (
                       <p className="mt-1 text-[11px] text-[var(--fg-4)]">{store.store_ids.length} merged registers</p>
                     )}

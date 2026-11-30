@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import { Pill } from "@/components/ui/pill";
 
 function fmt(n: number | null) {
@@ -82,10 +83,13 @@ export function AccountingPreview({ date }: { date: string }) {
         Read-only — Proposed (Loyverse) vs manual entry (Google Sheets via <code>daily_entries</code>). Gap = proposed − existing.
       </p>
       {rows.map((row) => (
-        <Card key={`${row.account_key}-${row.store_id}`}>
+        <Card key={`${row.account_key}-${row.store_id}`} shopName={row.location_name ?? row.store_id}>
           <CardHeader>
             <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-[14px]">{row.location_name ?? row.store_id}</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-[14px]">
+                <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(row.location_name ?? row.store_id)) ?? undefined} aria-hidden="true" />
+                {row.location_name ?? row.store_id}
+              </CardTitle>
               <span className="text-xs text-[var(--fg-4)]">
                 {row.account_key} · {row.location_id ? row.location_id.slice(0, 8) : "unmapped"} · {row.meta.receipt_count} receipts
               </span>

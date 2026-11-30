@@ -2,6 +2,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { writeAuditLog } from "@/modules/admin/lib/audit";
+import { normalizeShopColor } from "@/lib/shop-colors";
+
+const LOCATION_SELECT = "id, name, slug, external_id, is_active, created_at, updated_at, address_en, address_th, phone, vat_number, google_maps_url, google_sheet_id, notes, default_service_charge_pct, loyverse_store_id, loyverse_account_key, color";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -10,11 +13,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const { id } = await params;
   const body = await req.json();
-  const allowed = ["name", "slug", "external_id", "is_active", "address_en", "address_th", "phone", "vat_number", "google_maps_url", "google_sheet_id", "notes", "default_service_charge_pct", "loyverse_store_id", "loyverse_account_key"] as const;
+  const allowed = ["name", "slug", "external_id", "is_active", "address_en", "address_th", "phone", "vat_number", "google_maps_url", "google_sheet_id", "notes", "default_service_charge_pct", "loyverse_store_id", "loyverse_account_key", "color"] as const;
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];
   }
+  // color only ever stores a validated preset key (null = auto default);
+  // invalid values reset to auto instead of erroring.
+  if ("color" in updates) updates.color = normalizeShopColor(updates.color as string | null);
 
   if (Object.keys(updates).length === 0) {
     return Response.json({ error: "No valid fields to update" }, { status: 400 });
@@ -25,7 +31,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     .from("locations")
     .update(updates)
     .eq("id", id)
-    .select("id, name, slug, external_id, is_active, created_at, updated_at, address_en, address_th, phone, vat_number, google_maps_url, google_sheet_id, notes, default_service_charge_pct, loyverse_store_id, loyverse_account_key")
+    .select(LOCATION_SELECT)
     .single();
 
   if (error) return Response.json({ error: error.message }, { status: 500 });

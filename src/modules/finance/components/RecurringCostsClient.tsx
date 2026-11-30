@@ -6,6 +6,7 @@ import { PlusIcon, UsersIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import { Modal } from "@/components/ui/modal";
 import { PillButton } from "@/components/ui/pill-button";
 import { MonthPicker, ShopSingleSelect, currentMonth } from "@/components/ui/filters";
@@ -424,12 +425,12 @@ export function RecurringCostsClient() {
     ) : (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 12 }}>
-          <div style={{ padding: "12px", border: "1px solid var(--line)", borderRadius: "var(--r-md)", background: "transparent", display: "flex", flexDirection: "column", gap: 6 }}>
+          <div className="shop-card" style={{ ...shopColorStyle(shopColorKeyForOption(locationName)) ?? undefined, padding: "12px", border: "1px solid var(--line)", borderRadius: "var(--r-md)", background: "transparent", display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 11, color: "var(--fg-4)", textTransform: "uppercase", letterSpacing: ".06em" }}>Recurring costs</span>
             <span className="mono" style={{ fontSize: 22, fontWeight: 700 }}>฿{monthTotals.recurring.toLocaleString()}</span>
             <span style={{ fontSize: 11, color: "var(--fg-4)" }}>{selectedMonth} • {locationName}</span>
           </div>
-          <Card onClick={openPayroll} style={{ gap: 12, background: "var(--surface)", cursor: "pointer", transition: "border-color 150ms, box-shadow 150ms", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }} className="hover:!border-[var(--line-strong)] hover:!shadow-sm">
+          <Card shopName={locationName} onClick={openPayroll} style={{ gap: 12, background: "var(--surface)", cursor: "pointer", transition: "border-color 150ms, box-shadow 150ms", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }} className="hover:!border-[var(--line-strong)] hover:!shadow-sm">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div>
                 <span style={{ fontSize: 11, color: "var(--fg-4)", textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 600 }}>Payroll</span>
@@ -454,7 +455,7 @@ export function RecurringCostsClient() {
               </div>
             </div>
           </Card>
-          <div style={{ padding: "12px", border: "1px solid var(--line-strong)", borderRadius: "var(--r-md)", background: "var(--bg)", display: "flex", flexDirection: "column", gap: 6 }}>
+          <div className="shop-card" style={{ ...shopColorStyle(shopColorKeyForOption(locationName)) ?? undefined, padding: "12px", border: "1px solid var(--line-strong)", borderRadius: "var(--r-md)", background: "var(--bg)", display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 11, color: "var(--fg-4)", textTransform: "uppercase", letterSpacing: ".06em" }}>Grand total</span>
             <span className="mono" style={{ fontSize: 22, fontWeight: 800 }}>฿{monthTotals.grand.toLocaleString()}</span>
             <span style={{ fontSize: 11, color: "var(--fg-4)" }}>Recurring + Payroll → P&L</span>
@@ -463,7 +464,7 @@ export function RecurringCostsClient() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
           {displayedCosts.map((cost) => <Card key={cost.id} onClick={() => startEdit(cost)} style={{ gap: 8, cursor: "pointer", transition: "border-color 150ms" }} className="hover:!border-[var(--line-strong)]"><span style={{ fontSize: 12, color: "var(--fg-4)" }}>{categoryLabels[cost.category] ?? cost.label}</span><strong style={{ fontSize: 16 }}>{cost.label}</strong><span className="mono" style={{ fontSize: 22 }}>฿{Number(cost.estimated_amount).toLocaleString()}</span><span style={{ fontSize: 12, color: "var(--fg-4)" }}>{cost.custom_allocations?.amount_mode === "variable" ? "Variable each month" : "Same each month"}</span></Card>)}
         </div>
-        {displayedCosts.length === 0 ? <Card style={{ alignItems: "center", padding: 36, color: "var(--fg-4)" }}>No monthly costs for this shop yet.</Card> : null}
+        {displayedCosts.length === 0 ? <Card shopName={locationName} style={{ alignItems: "center", padding: 36, color: "var(--fg-4)" }}>No monthly costs for this shop yet.</Card> : null}
       </div>
     )}
 
