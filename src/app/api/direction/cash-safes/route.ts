@@ -59,14 +59,44 @@ export async function GET() {
   // Dernière vraie saisie par boutique — règle pure testée dans lib/freshness.
   const byLocation = lastRealEntryByShop((rowsData ?? []) as unknown as FreshnessRow[], yesterday);
 
+  // Ajustements owner (mini-coffre « mis de côté » + corrections directes) :
+  // l'affiché les inclut pour tous les rôles ; le détail (réel / mini-coffre /
+  // correction) n'est renvoyé qu'au owner — la direction ne doit pas voir ce
+  // qui a été mis de côté.
+  const isOwner = perms.global_role === "owner";
+  const { data: adjData } = await supabase
+    .from("direction_cash_adjustments")
+    .select("location_id, delta_visible, delta_setaside");
+  const adjSums = new Map<string, { visibleDelta: number; setaside: number }>();
+  for (const row of adjData ?? []) {
+    const key = String(row.location_id);
+    const cur = adjSums.get(key) ?? { visibleDelta: 0, setaside: 0 };
+    cur.visibleDelta += Number(row.delta_visible);
+    cur.setaside += Number(row.delta_setaside);
+    adjSums.set(key, cur);
+  }
+
   const shops = allLocations.map((loc) => {
     const last = byLocation.get(loc.id);
+    const adj = adjSums.get(loc.id) ?? { visibleDelta: 0, setaside: 0 };
+    const realCashSafe = last?.cashSafe ?? null;
+    const hasAdjustment = adj.visibleDelta !== 0 || adj.setaside !== 0;
+    const displayed =
+      realCashSafe === null
+        ? hasAdjustment
+          ? adj.visibleDelta - adj.setaside
+          : null
+        : realCashSafe + adj.visibleDelta - adj.setaside;
     return {
       locationId: loc.id,
       locationName: loc.name,
-      cashSafe: last?.cashSafe ?? null,
+      cashSafe: displayed,
       cashSafeDate: last?.cashSafeDate ?? null,
       updatedAt: last?.lastUpdatedAt ?? null,
+      // Détail owner only — jamais sérialisé pour les autres rôles.
+      ...(isOwner
+        ? { realCashSafe, setaside: adj.setaside, visibleDelta: adj.visibleDelta }
+        : {}),
     };
   });
 

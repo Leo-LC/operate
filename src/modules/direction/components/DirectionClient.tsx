@@ -24,7 +24,7 @@ const ALL_TABS: TabDef[] = [
   // chiffres saisis des accounting sheets) — elle ouvre le module.
   { value: "overview", label: "Vue d'ensemble", icon: LayoutDashboardIcon },
   // Cash & dépôts : soldes de coffre par boutique + dépôts aux boss & associés.
-  { value: "coffre", label: "Cash & dépôts", icon: VaultIcon },
+  { value: "coffre", label: "Cash & Dépôts", icon: VaultIcon },
   { value: "loyverse", label: "Loyverse", icon: PlugIcon },
   { value: "comparaison", label: "Comparaison", icon: BarChart3Icon },
   { value: "daily", label: "Résultat quotidien", icon: CalculatorIcon },
@@ -112,7 +112,7 @@ export function DirectionClient({
           {active === "overview" && <DirectionOverview />}
           {active === "coffre" && (
             <>
-              <DirectionCashSafes canSync={userRole === "owner"} />
+              <DirectionCashSafes canSync={userRole === "owner"} canAdjust={userRole === "owner"} />
               <DirectionDeposits canManage={userRole === "owner"} />
             </>
           )}

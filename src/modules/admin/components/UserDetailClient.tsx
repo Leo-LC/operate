@@ -24,7 +24,7 @@ const ROLE_OPTIONS = [
  * Only shown for the roles they apply to.
  */
 const SUB_MODULES: Array<{ key: string; label: string; forRole: string }> = [
-  { key: "direction.coffre", label: "direction › Cash & dépôts", forRole: "direction" },
+  { key: "direction.coffre", label: "direction › Cash & Dépôts", forRole: "direction" },
 ];
 
 interface UserDetailClientProps {
