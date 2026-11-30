@@ -40,8 +40,7 @@ interface ShopSafes {
   updatedAt?: string | null;
   // Owner only — détail des ajustements (jamais sérialisé pour les autres rôles).
   realCashSafe?: number | null;
-  setaside?: number;
-  visibleDelta?: number;
+  totalDelta?: number;
 }
 interface CashSafesData {
   asOf: string;
@@ -52,8 +51,7 @@ interface CashSafesData {
 /** Ligne du registre immuable /api/direction/cash-adjustments (owner only). */
 interface AdjustmentRow {
   id: string;
-  deltaVisible: number;
-  deltaSetaside: number;
+  delta: number;
   comment: string | null;
   createdBy: string;
   createdAt: string;
@@ -82,9 +80,7 @@ function parseAmount(value: string): number | null {
 }
 
 function adjustmentLabel(a: AdjustmentRow): string {
-  if (a.deltaSetaside > 0) return `Mis de côté ${fmtMoney(a.deltaSetaside)}`;
-  if (a.deltaSetaside < 0) return `Réintégré ${fmtMoney(-a.deltaSetaside)}`;
-  return a.deltaVisible > 0 ? `Ajouté ${fmtMoney(a.deltaVisible)} à l'affiché` : `Retiré ${fmtMoney(-a.deltaVisible)} de l'affiché`;
+  return `Ajustement ${a.delta > 0 ? "+" : ""}${fmtMoney(a.delta)}`;
 }
 
 function authorLabel(email: string): string {
@@ -103,6 +99,16 @@ function authorLabel(email: string): string {
  *  - Ajustement direct (signé) : corrige l'affiché sans toucher aux sheets
  *    (cash attendu pas encore visible, bug de saisie…).
  */
+/**
+ * Modale d'ajustement du coffre affiché d'un shop (owner only).
+ *
+ * Un seul mécanisme : un ajustement signé (delta) sur le montant affiché,
+ * sans jamais altérer les Google Sheets. Retirer 200k de trésorerie de la
+ * fiche = −200000 (le cash reste dans le coffre réel) ; corriger un bug de
+ * sheet ou anticiper du cash attendu = ±X. Registre immuable : chaque
+ * opération est une ligne ajoutée à /api/direction/cash-adjustments ; une
+ * erreur se corrige par l'opération inverse.
+ */
 function CashAdjustModal({
   shop,
   open,
@@ -115,10 +121,9 @@ function CashAdjustModal({
   onChanged: () => void;
 }) {
   const [history, setHistory] = useState<AdjustmentRow[] | null>(null);
-  const [sideAmount, setSideAmount] = useState("");
-  const [directAmount, setDirectAmount] = useState("");
-  const [directComment, setDirectComment] = useState("");
-  const [savingKind, setSavingKind] = useState<string | null>(null);
+  const [amount, setAmount] = useState("");
+  const [comment, setComment] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadHistory = useCallback(async (signal?: AbortSignal) => {
@@ -134,9 +139,8 @@ function CashAdjustModal({
 
   useEffect(() => {
     if (!open) return;
-    setSideAmount("");
-    setDirectAmount("");
-    setDirectComment("");
+    setAmount("");
+    setComment("");
     setError(null);
     setHistory(null);
     const controller = new AbortController();
@@ -144,51 +148,46 @@ function CashAdjustModal({
     return () => controller.abort();
   }, [open, loadHistory]);
 
-  async function submit(kind: "setaside" | "reintegrate" | "direct", amountRaw: string, comment?: string) {
-    const amount = parseAmount(amountRaw);
-    if (amount === null || (kind === "direct" ? amount === 0 : amount <= 0)) {
-      setError("Montant invalide.");
+  async function submit() {
+    const delta = parseAmount(amount);
+    if (delta === null || delta === 0) {
+      setError("Montant invalide (non nul, ex. −200000 pour retirer de l'affiché).");
       return;
     }
-    if (kind === "reintegrate" && amount > (shop.setaside ?? 0) + 0.005) {
-      setError(`Impossible : seulement ${fmtMoney(shop.setaside ?? 0)} de côté sur ce shop.`);
-      return;
-    }
-    setSavingKind(kind);
+    setSaving(true);
     setError(null);
     try {
       const res = await fetch("/api/direction/cash-adjustments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locationId: shop.locationId, kind, amount, comment: comment ?? null }),
+        body: JSON.stringify({ locationId: shop.locationId, amount: delta, comment: comment || null }),
       });
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(payload?.error ?? "Ajustement impossible.");
       }
       toast.success("Ajustement enregistré");
-      setSideAmount("");
-      setDirectAmount("");
-      setDirectComment("");
+      setAmount("");
+      setComment("");
       await loadHistory();
       onChanged();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Ajustement impossible.");
     } finally {
-      setSavingKind(null);
+      setSaving(false);
     }
   }
 
   const real = shop.realCashSafe ?? 0;
-  const setaside = shop.setaside ?? 0;
-  const displayed = shop.cashSafe ?? real - setaside + (shop.visibleDelta ?? 0);
+  const totalDelta = shop.totalDelta ?? 0;
+  const displayed = shop.cashSafe ?? real + totalDelta;
 
   return (
     <Drawer
       open={open}
       onClose={onClose}
       title={`Ajuster le coffre — ${shortShopName(shop.locationName)}`}
-      description="L'argent mis de côté reste dans le coffre réel mais disparaît de la fiche. L'ajustement direct corrige le montant affiché sans toucher aux sheets."
+      description="Mouvement virtuel : ajuste le montant affiché sans jamais altérer les Google Sheets. Une erreur se corrige par l'opération inverse."
       width={520}
       footer={
         <div className="ml-auto">
@@ -203,9 +202,11 @@ function CashAdjustModal({
           {shop.cashSafeDate && <p className="text-[10px] text-[var(--fg-4)]">au {dateLabel(shop.cashSafeDate, false)}</p>}
         </div>
         <div className="rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Mis de côté</p>
-          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">{fmtMoney(setaside)}</p>
-          <p className="text-[10px] text-[var(--fg-4)]">mini-coffre</p>
+          <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Ajustement</p>
+          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">
+            {totalDelta === 0 ? "—" : `${totalDelta > 0 ? "+" : ""}${fmtMoney(totalDelta)}`}
+          </p>
+          <p className="text-[10px] text-[var(--fg-4)]">virtuel</p>
         </div>
         <div className="rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
           <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Affiché</p>
@@ -214,56 +215,31 @@ function CashAdjustModal({
         </div>
       </div>
 
-      {/* Mini-coffre : mettre de côté / réintégrer */}
+      {/* Ajustement signé unique : le mouvement est virtuel, les sheets intactes */}
       <div className="mt-4">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Mettre de côté · réintégrer</p>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Ajuster le montant affiché</p>
         <div className="mt-1.5 flex gap-2">
           <input
             type="text"
             inputMode="numeric"
-            placeholder="100000"
-            className={ADJ_INPUT}
-            value={sideAmount}
-            onChange={(e) => {
-              setSideAmount(e.target.value);
-              setError(null);
-            }}
-            disabled={savingKind !== null}
-          />
-          <Button size="sm" onClick={() => void submit("setaside", sideAmount)} disabled={savingKind !== null || parseAmount(sideAmount) === null}>
-            Mettre de côté
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => void submit("reintegrate", sideAmount)} disabled={savingKind !== null || setaside <= 0 || parseAmount(sideAmount) === null}>
-            Réintégrer
-          </Button>
-        </div>
-      </div>
-
-      {/* Ajustement direct signé du montant affiché */}
-      <div className="mt-4">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Ajustement direct de l&apos;affiché</p>
-        <div className="mt-1.5 flex gap-2">
-          <input
-            type="text"
-            inputMode="numeric"
-            placeholder="+100000 ou −50000"
+            placeholder="−200000 ou +100000"
             className={`${ADJ_INPUT} font-mono tabular-nums`}
-            value={directAmount}
+            value={amount}
             onChange={(e) => {
-              setDirectAmount(e.target.value);
+              setAmount(e.target.value);
               setError(null);
             }}
-            disabled={savingKind !== null}
+            disabled={saving}
           />
           <input
             type="text"
-            placeholder="Commentaire (optionnel)"
+            placeholder="Raison (optionnel)"
             className={ADJ_INPUT}
-            value={directComment}
-            onChange={(e) => setDirectComment(e.target.value)}
-            disabled={savingKind !== null}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            disabled={saving}
           />
-          <Button size="sm" onClick={() => void submit("direct", directAmount, directComment)} disabled={savingKind !== null || (parseAmount(directAmount) ?? 0) === 0}>
+          <Button size="sm" onClick={() => void submit()} disabled={saving || (parseAmount(amount) ?? 0) === 0}>
             Appliquer
           </Button>
         </div>
@@ -424,9 +400,9 @@ export function DirectionCashSafes({ canSync = false, canAdjust = false }: { can
             </span>
             <p className="text-[11px] text-[var(--fg-4)]">
               {shop.cashSafeDate ? `Coffre au ${dateLabel(shop.cashSafeDate, false)}` : "Aucune saisie de coffre"}
-              {/* Mention owner only : la direction ne doit pas savoir ce qui a été mis de côté. */}
-              {canAdjust && (shop.setaside ?? 0) > 0 && (
-                <span className="block text-[var(--fg-3)]">dont {fmtMoney(shop.setaside ?? 0)} de côté</span>
+              {/* Mention owner only : la direction ne doit pas voir les retraits virtuels. */}
+              {canAdjust && (shop.totalDelta ?? 0) !== 0 && (
+                <span className="block text-[var(--fg-3)]">ajusté de {fmtMoney(shop.totalDelta ?? 0)}</span>
               )}
             </p>
           </div>
