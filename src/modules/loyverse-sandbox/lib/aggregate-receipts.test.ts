@@ -6,7 +6,7 @@ import {
   computeCoverage,
   dateRangeForDay,
 } from "./aggregate-receipts";
-import { isSamuiSnackItem, resolveSalesBucket, resolveSalesBucketForSamui, isAdultEntryItem } from "../mapping-config";
+import { isSamuiSnackItem, lineBucketOverride, resolveSalesBucket, resolveSalesBucketForSamui, isAdultEntryItem } from "../mapping-config";
 import type { LoyverseReceipt } from "../types";
 
 function mkReceipt(overrides: Partial<LoyverseReceipt> = {}): LoyverseReceipt {
@@ -315,6 +315,95 @@ describe("snacks → Animal food rename (Sept 2026)", () => {
     expect(isAdultEntryItem("Tshirt Adult", "cat-m", "Merch")).toBe(false);
     expect(isAdultEntryItem("Birthday party", "cat-t", "TICKETS")).toBe(false);
     expect(isAdultEntryItem("Latte", "cat-d", "Drink")).toBe(false);
+  });
+});
+
+describe("lineBucketOverride — Karon fresh coconut (2026-11-30)", () => {
+  // Karon — "Capybara Karon"
+  const KARON_STORE = "eadac5fb-8772-4644-83cb-53fe0afbc000";
+  const DAY = "2026-11-30";
+  const TARGETS = ["1-4022", "1-4034", "1-4041", "1-4042", "1-4045", "1-4054"];
+  // Free-price merch touches the team used for fresh coconuts @ 80 THB.
+  const merchNames = ["Other Merch", "Tumbler & Mug"];
+
+  function karonReceipt(overrides: Partial<LoyverseReceipt> = {}): LoyverseReceipt {
+    return mkReceipt({
+      store_id: KARON_STORE,
+      receipt_date: "2026-11-30T03:22:23.000Z",
+      created_at: "2026-11-30T03:22:23.000Z",
+      line_items: [{ item_name: "Other Merch", total_money: 80, quantity: 1 }],
+      ...overrides,
+    });
+  }
+
+  it("reclassifies the free-price merch lines of the six targeted receipts as drinks", () => {
+    const receipts: LoyverseReceipt[] = TARGETS.map((receipt_number, i) =>
+      karonReceipt({
+        receipt_number,
+        line_items: [{ item_name: merchNames[i % 2], total_money: 80, quantity: 1 }],
+      }),
+    );
+    const { proposed, challenges } = aggregateReceipts(receipts, DAY, KARON_STORE, new Map(), new Map());
+    expect(proposed.sales_drinks_net).toBe(6 * 80);
+    expect(proposed.sales_goodies_net).toBe(0);
+    expect(challenges.drinks_sold).toBe(6);
+  });
+
+  it("does not touch the same merch touches on other receipts the same day", () => {
+    const receipts: LoyverseReceipt[] = [
+      karonReceipt({ receipt_number: "1-4001", line_items: [{ item_name: "Other Merch", total_money: 80, quantity: 1 }] }),
+      karonReceipt({ receipt_number: "1-4022" }), // targeted
+    ];
+    const { proposed, challenges } = aggregateReceipts(receipts, DAY, KARON_STORE, new Map(), new Map());
+    expect(proposed.sales_goodies_net).toBe(80);
+    expect(proposed.sales_drinks_net).toBe(80);
+    expect(challenges.drinks_sold).toBe(1);
+  });
+
+  it("does not touch the targeted receipts on another day or another store", () => {
+    const otherDay = karonReceipt({ receipt_date: "2026-12-01T03:22:23.000Z", created_at: "2026-12-01T03:22:23.000Z" });
+    const otherStore = karonReceipt({ store_id: "store-2" });
+    expect(lineBucketOverride(otherDay, otherDay.line_items![0], KARON_STORE, "2026-12-01")).toBeNull();
+    expect(lineBucketOverride(otherStore, otherStore.line_items![0], "store-2", DAY)).toBeNull();
+    expect(lineBucketOverride(karonReceipt({ receipt_number: "1-4045" }), karonReceipt().line_items![0], KARON_STORE, DAY)).toBe("drinks");
+  });
+
+  it("requires both the receipt number and the item name guard", () => {
+    // Right receipt, different (real merch) item → untouched.
+    expect(lineBucketOverride({ receipt_number: "1-4022" }, { item_name: "Plush" }, KARON_STORE, DAY)).toBeNull();
+    // Right item, wrong receipt number → untouched.
+    expect(lineBucketOverride({ receipt_number: "1-4001" }, { item_name: "Tumbler & Mug" }, KARON_STORE, DAY)).toBeNull();
+    // Name is matched case/space-insensitively.
+    expect(lineBucketOverride({ receipt_number: "1-4045" }, { item_name: "  tumbler  & MUG " }, KARON_STORE, DAY)).toBe("drinks");
+  });
+
+  it("aggregates a real-shaped Karon receipt: entries unchanged, drinks + qty", () => {
+    // 1-4054 as observed live: 2 adults, 2 snacks, 2 coconuts (Other Merch @ 160).
+    const receipts: LoyverseReceipt[] = [
+      karonReceipt({
+        receipt_number: "1-4054",
+        line_items: [
+          { item_id: "item-adult", item_name: "Adult", total_money: 800, quantity: 2 },
+          { item_id: "item-snack", item_name: "Snack 100", total_money: 200, quantity: 2 },
+          { item_name: "Other Merch", total_money: 160, quantity: 2 },
+        ],
+      }),
+    ];
+    const map = new Map<string, string | null>([
+      ["item-adult", "cat-ticket"],
+      ["item-snack", "cat-snack"],
+    ]);
+    const cats = new Map<string, string>([
+      ["cat-ticket", "Ticket"],
+      ["cat-snack", "Snacks"],
+    ]);
+    const { proposed, challenges } = aggregateReceipts(receipts, DAY, KARON_STORE, map, cats);
+    expect(proposed.sales_ticket_net).toBe(800);
+    expect(proposed.sales_snack_net).toBe(200);
+    expect(proposed.sales_drinks_net).toBe(160);
+    expect(proposed.sales_goodies_net).toBe(0);
+    expect(challenges.tickets_sold).toBe(2);
+    expect(challenges.drinks_sold).toBe(2);
   });
 });
 

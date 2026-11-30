@@ -7,7 +7,7 @@ import type {
   ProposedChallengeEntry,
   ProposedDailyEntry,
 } from "../types";
-import { resolvePaymentBucket, resolveSalesBucket, resolveSalesBucketForSamui } from "../mapping-config";
+import { lineBucketOverride, resolvePaymentBucket, resolveSalesBucket, resolveSalesBucketForSamui } from "../mapping-config";
 
 const AUTO_FILLABLE_FIELDS = [
   "sales_drinks_net",
@@ -138,9 +138,11 @@ export function aggregateReceipts(
     for (const line of receipt.line_items ?? []) {
       const categoryId = line.item_id ? itemCategoryMap.get(line.item_id) ?? null : null;
       const categoryName = categoryId ? categoryNames.get(categoryId) ?? null : null;
-      const bucket = opts?.isSamui
-        ? resolveSalesBucketForSamui(categoryId, categoryName, line.item_name ?? null)
-        : resolveSalesBucket(categoryId, categoryName, line.item_name ?? null);
+      const bucket =
+        lineBucketOverride(receipt, line, storeId, date) ??
+        (opts?.isSamui
+          ? resolveSalesBucketForSamui(categoryId, categoryName, line.item_name ?? null)
+          : resolveSalesBucket(categoryId, categoryName, line.item_name ?? null));
       const amount = (line.total_money ?? 0) * mult;
 
       switch (bucket) {

@@ -59,6 +59,65 @@ export const CATEGORY_ID_TO_BUCKET: Record<string, SalesBucket> = {
 };
 
 /**
+ * Line-level bucket overrides, applied AFTER resolveSalesBucket — a virtual
+ * re-entry of specific receipt lines the POS could not express.
+ *
+ * Karon 2026-11-30: the team sold fresh coconuts (80 THB, a drink) but had no
+ * POS touch for them, so they used the free-price touch in Merch ("Other
+ * Merch" / "Tumbler & Mug" @ 80). Without the dedicated touch these lines
+ * landed in the goodies bucket, understating drinks_sold and inflating merch
+ * revenue. This reclassifies exactly those six receipts as drinks.
+ *
+ * Scope is deliberately strict: store + date + receipt number + item name.
+ * Remove the entry once the Fresh Coconut touch exists on the Karon POS —
+ * the override is inert for any other day, store or receipt.
+ */
+export interface LineBucketOverrideRule {
+  store_id: string;
+  /** Bangkok local date of the receipts (YYYY-MM-DD). */
+  date: string;
+  receipt_numbers: string[];
+  /** Guard: normalized item names (normalizeItemName) allowed on those receipts. */
+  item_names: string[];
+  bucket: SalesBucket;
+}
+
+export const LINE_BUCKET_OVERRIDES: LineBucketOverrideRule[] = [
+  {
+    // Karon — "Capybara Karon"
+    store_id: "eadac5fb-8772-4644-83cb-53fe0afbc000",
+    date: "2026-11-30",
+    receipt_numbers: ["1-4022", "1-4034", "1-4041", "1-4042", "1-4045", "1-4054"],
+    item_names: ["other merch", "tumbler & mug"],
+    bucket: "drinks",
+  },
+];
+
+/**
+ * Returns the override bucket for a receipt line, or null when no rule
+ * matches. Checked before the category resolvers so an overridden line is
+ * never double-classified.
+ */
+export function lineBucketOverride(
+  receipt: { receipt_number?: string },
+  line: { item_name?: string },
+  storeId: string,
+  date: string,
+): SalesBucket | null {
+  const receiptNumber = receipt.receipt_number ?? "";
+  if (!receiptNumber) return null;
+  const itemName = normalizeItemName(line.item_name);
+  if (!itemName) return null;
+  for (const rule of LINE_BUCKET_OVERRIDES) {
+    if (rule.store_id !== storeId || rule.date !== date) continue;
+    if (!rule.receipt_numbers.includes(receiptNumber)) continue;
+    if (!rule.item_names.includes(itemName)) continue;
+    return rule.bucket;
+  }
+  return null;
+}
+
+/**
  * Map Loyverse payment type names/types to accounting payment buckets.
  */
 export const PAYMENT_TYPE_KEYWORDS: Record<PaymentBucket, string[]> = {

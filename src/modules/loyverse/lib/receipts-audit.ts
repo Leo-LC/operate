@@ -10,6 +10,7 @@
 
 import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
 import {
+  lineBucketOverride,
   resolveSalesBucket,
   resolveSalesBucketForSamui,
   isFreeKidEntry,
@@ -66,9 +67,14 @@ export function auditReceipt(
   for (const line of receipt.line_items ?? []) {
     const categoryId = line.item_id ? itemCategoryMap.get(line.item_id) ?? null : null;
     const categoryName = categoryId ? categoryNames.get(categoryId) ?? null : null;
-    const bucket = opts?.isSamui
-      ? resolveSalesBucketForSamui(categoryId, categoryName, line.item_name ?? null)
-      : resolveSalesBucket(categoryId, categoryName, line.item_name ?? null);
+    // Line-level overrides first (virtual re-entry of mis-typed POS lines),
+    // then the standard resolvers.
+    const localDate = (receipt.receipt_date ?? receipt.created_at ?? "").slice(0, 10);
+    const bucket =
+      lineBucketOverride(receipt, line, receipt.store_id ?? "", localDate) ??
+      (opts?.isSamui
+        ? resolveSalesBucketForSamui(categoryId, categoryName, line.item_name ?? null)
+        : resolveSalesBucket(categoryId, categoryName, line.item_name ?? null));
     const qty = line.quantity ?? 0;
     if (type === "SALE") {
       if (bucket === "ticket") {
