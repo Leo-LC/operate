@@ -446,9 +446,11 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
     async (from: string, to: string, signal?: AbortSignal) => {
       setLoading(true);
       setError(null);
-      const locParam = selectedShops.length > 0 ? selectedShops.join(",") : "all";
+      // Toujours toutes les boutiques : le filtre shop est appliqué côté
+      // client (visibleDeposits), la sélection d'une boutique est donc
+      // instantanée au lieu de refetcher (~2,5 s par clic).
       try {
-        const res = await fetch(`/api/direction/deposits?from=${from}&to=${to}&locations=${locParam}`, { cache: "no-store", signal });
+        const res = await fetch(`/api/direction/deposits?from=${from}&to=${to}&locations=all`, { cache: "no-store", signal });
         if (!res.ok) {
           throw new Error(res.status === 403 ? "Vous n’avez pas accès à ces chiffres." : "Impossible de charger les dépôts.");
         }
@@ -461,7 +463,7 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [selectedShops],
+    [],
   );
 
   useEffect(() => {
@@ -477,11 +479,20 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
     if (filtered.length !== selectedShops.length) setSelectedShops(filtered);
   }, [locations.map((l) => l.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Filtre boutiques 100 % client sur les dépôts déjà chargés : changer de
+  // boutique ne refetch pas, seul le changement de période le fait.
+  const visibleDeposits = useMemo(() => {
+    if (!data) return [];
+    if (selectedShops.length === 0) return data.deposits;
+    const ids = new Set(selectedShops);
+    return data.deposits.filter((d) => ids.has(d.locationId));
+  }, [data, selectedShops]);
+
   // Cards par personne : bosses puis associés, triées par total décroissant.
   const personCards: PersonCard[] = useMemo(() => {
     if (!data) return [];
     const byPerson = new Map<string, Deposit[]>();
-    for (const d of data.deposits) {
+    for (const d of visibleDeposits) {
       const key = d.personId ?? d.person;
       const list = byPerson.get(key) ?? [];
       list.push(d);
@@ -504,7 +515,7 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
       if (ra !== rb) return ra - rb;
       return b.total - a.total;
     });
-  }, [data]);
+  }, [data, visibleDeposits]);
 
   function toggleDetail(name: string) {
     setExpanded((prev) => {
@@ -562,45 +573,50 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
   }
   if (!data) return null;
 
-  const periodTotal = data.deposits.reduce((s, d) => s + d.amount, 0);
+  const periodTotal = visibleDeposits.reduce((s, d) => s + d.amount, 0);
 
   return (
     <div className="dir-stack">
       <div className="dir-section">
         <h2 className="dir-section-title">Dépôts</h2>
       </div>
-      {/* Barre de filtres sans carte : les sélecteurs pilotent directement le
-          chargement (période + boutiques), le total suit la sélection. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <DateRangePicker
-          value={range}
-          onChange={(next) => setRange({ from: next.from, to: next.to })}
-          today={today}
-          language="fr"
-          allTime
-        />
-        {locations.length > 0 && (
-          <ShopMultiSelect
-            options={locations}
-            selected={selectedShops}
-            onChange={setSelectedShops}
-            allLabel="Toutes les boutiques"
-            getLabel={(loc) => shortShopName(loc.name)}
+      {/* Filtres sans carte : la période (et le bouton owner) sur la première
+          ligne, les boutiques en dessous, le total à droite de la sélection.
+          Le filtre boutiques est client-side : changer de shop est instantané. */}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <DateRangePicker
+            value={range}
+            onChange={(next) => setRange({ from: next.from, to: next.to })}
+            today={today}
+            language="fr"
+            allTime
           />
-        )}
-        {canManage && (
-          <Button variant="success" onClick={openAdd}>
-            <PlusIcon />
-            Ajouter des dépôts
-          </Button>
-        )}
-        {data.deposits.length > 0 && (
-          <span className="ml-auto text-[12px] text-[var(--fg-3)]">
-            Total période&nbsp;:{" "}
-            <span className="font-mono font-semibold tabular-nums text-[var(--fg)]">{fmtMoney(periodTotal)}</span>
-            {" "}· {data.deposits.length} dépôt{data.deposits.length > 1 ? "s" : ""}
-          </span>
-        )}
+          {canManage && (
+            <Button className="ml-auto" onClick={openAdd}>
+              <PlusIcon />
+              Ajouter des dépôts
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {locations.length > 0 && (
+            <ShopMultiSelect
+              options={locations}
+              selected={selectedShops}
+              onChange={setSelectedShops}
+              allLabel="Toutes les boutiques"
+              getLabel={(loc) => shortShopName(loc.name)}
+            />
+          )}
+          {visibleDeposits.length > 0 && (
+            <span className="ml-auto text-[12px] text-[var(--fg-3)]">
+              Total période&nbsp;:{" "}
+              <span className="font-mono font-semibold tabular-nums text-[var(--fg)]">{fmtMoney(periodTotal)}</span>
+              {" "}· {visibleDeposits.length} dépôt{visibleDeposits.length > 1 ? "s" : ""}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Cards pleine largeur : une par personne, lues de haut en bas,

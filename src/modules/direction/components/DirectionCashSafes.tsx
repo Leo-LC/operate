@@ -144,7 +144,7 @@ export function DirectionCashSafes({ canSync = false }: { canSync?: boolean }) {
           </span>
         )}
         {canSync && (
-          <Button variant="success" onClick={() => void syncSheets()} disabled={syncing || loading}>
+          <Button onClick={() => void syncSheets()} disabled={syncing || loading}>
             <RefreshCwIcon className={syncing || loading ? "animate-spin" : ""} />
             Mettre à jour les montants
           </Button>
