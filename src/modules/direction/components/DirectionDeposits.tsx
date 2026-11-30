@@ -1,15 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDownIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Drawer } from "@/components/ui/drawer";
 import { DateRangePicker, ShopMultiSelect, bangkokToday, monthStartToday, reconcileShopMulti } from "@/components/ui/filters";
-import { Pill } from "@/components/ui/pill";
 import { useDirectionShops } from "@/modules/direction/lib/useDirectionPeriod";
-import { DEPOSIT_BANKS } from "@/modules/direction/config";
+import { DEPOSIT_BANKS, DEPOSIT_CASH_BANK } from "@/modules/direction/config";
 import { formatThaiBankAccount } from "@/modules/admin/lib/thai-bank-account";
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -70,8 +69,8 @@ interface PersonCard {
 
 function LoadingView() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Chargement des dépôts">
-      {Array.from({ length: 5 }).map((_, i) => (
+    <div className="dir-stack" aria-label="Chargement des dépôts">
+      {Array.from({ length: 3 }).map((_, i) => (
         <div key={i} className="h-36 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
       ))}
     </div>
@@ -101,11 +100,14 @@ function DepositGridDrawer({
   onClose,
   data,
   onSaved,
+  editing = null,
 }: {
   open: boolean;
   onClose: () => void;
   data: DepositsData | null;
   onSaved: () => void;
+  /** Dépôt en modification : le drawer se pré-remplit et enregistre via PATCH. */
+  editing?: Deposit | null;
 }) {
   const [rows, setRows] = useState<GridRow[]>([]);
   const [saving, setSaving] = useState(false);
@@ -113,13 +115,25 @@ function DepositGridDrawer({
   const nextKey = useRef(1);
 
   // Une ligne neuve au début d'une session de saisie, pré-remplie à la date du jour.
+  // En modification : une seule ligne, pré-remplie avec le dépôt existant.
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (editing) {
+      setRows([{
+        key: nextKey.current++,
+        date: editing.entryDate,
+        locationId: editing.locationId,
+        personId: editing.personId ?? "",
+        amount: String(editing.amount),
+        bank: editing.bank,
+        comment: editing.comment ?? "",
+      }]);
+    } else {
       const today = bangkokToday();
       setRows([{ key: nextKey.current++, date: today, locationId: "", personId: "", amount: "", bank: "", comment: "" }]);
-      setGridError(null);
     }
-  }, [open]);
+    setGridError(null);
+  }, [open, editing]);
 
   const people = data?.people ?? [];
   const locations = data?.locations ?? [];
@@ -133,7 +147,8 @@ function DepositGridDrawer({
     return people.filter((p) => p.shops.length === 0);
   }
 
-  /** Banques proposées : les comptes de la personne, sinon la liste de repli. */
+  /** Banques proposées : les comptes de la personne, sinon la liste de repli.
+   *  « Cash » est toujours disponible (versements en espèces, sans compte). */
   function banksForPerson(personId: string): Array<{ value: string; text: string }> {
     const person = personById.get(personId);
     const accounts = person?.bankAccounts ?? [];
@@ -147,7 +162,8 @@ function DepositGridDrawer({
       if (account.accountNumber) bits.push(formatThaiBankAccount(account.accountNumber));
       out.push({ value: account.bank, text: bits.join(" · ") });
     }
-    if (out.length === 0) return DEPOSIT_BANKS.map((b) => ({ value: b, text: b }));
+    if (out.length === 0) out.push(...DEPOSIT_BANKS.map((b) => ({ value: b, text: b })));
+    out.push({ value: DEPOSIT_CASH_BANK, text: DEPOSIT_CASH_BANK });
     return out;
   }
 
@@ -172,7 +188,8 @@ function DepositGridDrawer({
 
   function selectPerson(key: number, personId: string) {
     const accounts = personById.get(personId)?.bankAccounts ?? [];
-    const firstBank = accounts.length > 0 ? accounts[0].bank : "";
+    // Sans compte en banque : on pré-remplit « Cash » plutôt qu'un champ vide.
+    const firstBank = accounts.length > 0 ? accounts[0].bank : DEPOSIT_CASH_BANK;
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, personId, bank: firstBank } : r)));
   }
 
@@ -203,26 +220,42 @@ function DepositGridDrawer({
     setSaving(true);
     setGridError(null);
     try {
+      // Modification : PATCH sur le dépôt ouvert ; saisie : POST en série.
       const res = await fetch("/api/direction/deposits", {
-        method: "POST",
+        method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          deposits: rows.map((r) => ({
-            entryDate: r.date,
-            locationId: r.locationId,
-            personId: r.personId,
-            amount: Number(r.amount),
-            bank: r.bank,
-            comment: r.comment,
-          })),
-        }),
+        body: JSON.stringify(
+          editing
+            ? {
+                id: editing.id,
+                entryDate: rows[0].date,
+                locationId: rows[0].locationId,
+                personId: rows[0].personId,
+                amount: Number(rows[0].amount),
+                bank: rows[0].bank,
+                comment: rows[0].comment,
+              }
+            : {
+                deposits: rows.map((r) => ({
+                  entryDate: r.date,
+                  locationId: r.locationId,
+                  personId: r.personId,
+                  amount: Number(r.amount),
+                  bank: r.bank,
+                  comment: r.comment,
+                })),
+              },
+        ),
       });
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(payload?.error ?? "Enregistrement impossible.");
       }
-      const created = rows.length;
-      toast.success(`${created} dépôt${created > 1 ? "s" : ""} enregistré${created > 1 ? "s" : ""}`);
+      if (editing) toast.success("Dépôt modifié");
+      else {
+        const created = rows.length;
+        toast.success(`${created} dépôt${created > 1 ? "s" : ""} enregistré${created > 1 ? "s" : ""}`);
+      }
       onSaved();
       onClose();
     } catch (saveError) {
@@ -238,8 +271,12 @@ function DepositGridDrawer({
     <Drawer
       open={open}
       onClose={onClose}
-      title="Ajouter des dépôts"
-      description="Une ligne par virement — Tab pour passer d'une cellule à l'autre, les lignes se remplissent en chaîne."
+      title={editing ? "Modifier le dépôt" : "Ajouter des dépôts"}
+      description={
+        editing
+          ? "Ajuste les champs puis enregistre — le dépôt garde son historique de création."
+          : "Une ligne par virement — Tab pour passer d'une cellule à l'autre, les lignes se remplissent en chaîne."
+      }
       width={860}
       footer={
         <>
@@ -249,7 +286,7 @@ function DepositGridDrawer({
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" onClick={onClose} disabled={saving}>Annuler</Button>
             <Button onClick={() => void saveAll()} disabled={saving}>
-              Enregistrer tout
+              {editing ? "Enregistrer les modifications" : "Enregistrer tout"}
             </Button>
           </div>
         </>
@@ -356,15 +393,17 @@ function DepositGridDrawer({
                     />
                   </td>
                   <td className="px-1 py-1 text-right">
-                    <button
-                      type="button"
-                      onClick={() => removeRow(row.key)}
-                      disabled={saving}
-                      className="text-[var(--fg-4)] transition-colors hover:text-[var(--bad)]"
-                      aria-label="Supprimer cette ligne"
-                    >
-                      <Trash2Icon className="size-3.5" />
-                    </button>
+                    {!editing && (
+                      <button
+                        type="button"
+                        onClick={() => removeRow(row.key)}
+                        disabled={saving}
+                        className="text-[var(--fg-4)] transition-colors hover:text-[var(--bad)]"
+                        aria-label="Supprimer cette ligne"
+                      >
+                        <Trash2Icon className="size-3.5" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               );
@@ -372,12 +411,14 @@ function DepositGridDrawer({
           </tbody>
         </table>
       </div>
-      <div className="mt-3">
-        <Button variant="outline" size="sm" onClick={addRow} disabled={saving}>
-          <PlusIcon />
-          Ajouter une ligne
-        </Button>
-      </div>
+      {!editing && (
+        <div className="mt-3">
+          <Button variant="outline" size="sm" onClick={addRow} disabled={saving}>
+            <PlusIcon />
+            Ajouter une ligne
+          </Button>
+        </div>
+      )}
       {gridError && <p className="mt-2 text-[12px] text-[var(--bad)]">{gridError}</p>}
     </Drawer>
   );
@@ -395,6 +436,8 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState<Deposit | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const locations = data?.locations ?? [];
@@ -472,6 +515,34 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
     });
   }
 
+  function openAdd() {
+    setEditing(null);
+    setDrawerOpen(true);
+  }
+
+  function openEdit(deposit: Deposit) {
+    setEditing(deposit);
+    setDrawerOpen(true);
+  }
+
+  async function deleteDeposit(deposit: Deposit) {
+    if (!window.confirm(`Supprimer le dépôt de ${fmtMoney(deposit.amount)} du ${dateLabel(deposit.entryDate, false)} (${deposit.person}) ?`)) return;
+    setDeletingId(deposit.id);
+    try {
+      const res = await fetch(`/api/direction/deposits?id=${encodeURIComponent(deposit.id)}`, { method: "DELETE" });
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Suppression impossible.");
+      }
+      toast.success("Dépôt supprimé");
+      void load(range.from, range.to);
+    } catch (deleteError) {
+      toast.error(deleteError instanceof Error ? deleteError.message : "Suppression impossible.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   if (loading && !data) {
     return (
       <div className="dir-stack">
@@ -491,17 +562,19 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
   }
   if (!data) return null;
 
+  const periodTotal = data.deposits.reduce((s, d) => s + d.amount, 0);
+
   return (
     <div className="dir-stack">
       <div className="dir-panel">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="dir-panel-title">Dépôts aux boss &amp; associés</h3>
-            <p className="mt-0.5 text-[11px] text-[var(--fg-4)]">Montants versés sur leurs comptes en banque</p>
+            <p className="mt-0.5 text-[11px] text-[var(--fg-4)]">Virements et versements en espèces</p>
           </div>
           <div className="flex items-center gap-2">
             {canManage && (
-              <Button variant="secondary" onClick={() => setDrawerOpen(true)}>
+              <Button variant="secondary" onClick={openAdd}>
                 <PlusIcon />
                 Ajouter des dépôts
               </Button>
@@ -517,6 +590,7 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
             onChange={(next) => setRange({ from: next.from, to: next.to })}
             today={today}
             language="fr"
+            allTime
           />
           {locations.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -530,23 +604,36 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
             </div>
           )}
         </div>
+        {data.deposits.length > 0 && (
+          <p className="text-[12px] text-[var(--fg-3)]">
+            Total période&nbsp;:{" "}
+            <span className="font-mono font-semibold tabular-nums text-[var(--fg)]">{fmtMoney(periodTotal)}</span>
+            {" "}· {data.deposits.length} dépôt{data.deposits.length > 1 ? "s" : ""}
+          </p>
+        )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {personCards.map((card) => (
-          <div key={card.name} className="dir-panel" style={{ gap: 6 }}>
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="truncate text-[13px] font-semibold text-[var(--fg)]">{card.name}</h3>
-              <Pill tone={card.role === "boss" ? "bronze" : "neutral"} size="sm">
-                {card.role === "boss" ? "Boss" : "Associé"}
-              </Pill>
+      {/* Cards pleine largeur : une par personne, lues de haut en bas,
+          le détail en tableau reste lisible sans rétrécir les colonnes. */}
+      {personCards.length === 0 ? (
+        <div className="dir-empty">Aucun dépôt sur la période sélectionnée</div>
+      ) : (
+        personCards.map((card) => (
+          <div key={card.name} className="dir-panel">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div className="min-w-0">
+                <h3 className="text-[14px] font-semibold text-[var(--fg)]">{card.name}</h3>
+                <p className="mt-0.5 text-[11px] text-[var(--fg-4)]">
+                  {card.deposits.length === 0
+                    ? "Aucun dépôt sur la période"
+                    : `${card.deposits.length} dépôt${card.deposits.length > 1 ? "s" : ""} · dernier le ${dateLabel(card.deposits[0].entryDate, false)}`}
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="dir-equation-value" style={{ fontSize: "clamp(1.5rem, 2.4vw, 2.1rem)" }}>{fmtMoney(card.total)}</span>
+                <p className="dir-equation-sub">Total période</p>
+              </div>
             </div>
-            <span className="dir-equation-value" style={{ fontSize: "clamp(1.5rem, 2.4vw, 2.1rem)" }}>{fmtMoney(card.total)}</span>
-            <p className="text-[11px] text-[var(--fg-4)]">
-              {card.deposits.length === 0
-                ? "Aucun dépôt sur la période"
-                : `${card.deposits.length} dépôt${card.deposits.length > 1 ? "s" : ""} · dernier le ${dateLabel(card.deposits[0].entryDate, false)}`}
-            </p>
             {card.deposits.length > 0 && (
               <>
                 <button
@@ -555,36 +642,81 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
                   onClick={() => toggleDetail(card.name)}
                   aria-expanded={expanded.has(card.name)}
                 >
-                  {expanded.has(card.name) ? "Masquer le détail" : "Voir le détail"}
+                  {expanded.has(card.name) ? "Masquer le détail" : `Voir le détail (${card.deposits.length})`}
                   <ChevronDownIcon className={`size-3.5 transition-transform ${expanded.has(card.name) ? "rotate-180" : ""}`} />
                 </button>
                 {expanded.has(card.name) && (
-                  <div className="divide-y divide-[var(--line)] rounded-[var(--r-sm)] bg-[var(--surface-2)] px-3 py-1">
-                    {card.deposits.map((d) => (
-                      <div key={d.id} className="flex items-start justify-between gap-3 py-2">
-                        <div className="min-w-0">
-                          <p className="text-[12px] text-[var(--fg-2)]">
-                            {dayLabel(d.entryDate)} · {shortShopName(d.locationName)} · {d.bank}
-                          </p>
-                          {d.comment && <p className="truncate text-[11px] italic text-[var(--fg-4)]">« {d.comment} »</p>}
-                        </div>
-                        <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums">{fmtMoney(d.amount)}</span>
-                      </div>
-                    ))}
+                  <div className="overflow-hidden rounded-[var(--r-sm)] border border-[var(--line)]">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-[var(--line)] bg-[var(--surface-2)] text-left text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">
+                          <th className="px-3 py-2 font-medium" style={{ width: 96 }}>Date</th>
+                          <th className="px-3 py-2 font-medium">Shop</th>
+                          <th className="px-3 py-2 font-medium">Banque</th>
+                          <th className="px-3 py-2 text-right font-medium" style={{ width: 110 }}>Montant</th>
+                          {canManage && (
+                            <th className="px-2 py-2 text-right font-medium" style={{ width: 64 }}>
+                              <span className="sr-only">Actions</span>
+                            </th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {card.deposits.map((d) => (
+                          <tr key={d.id} className="border-b border-[var(--line-2)] last:border-0">
+                            <td className="px-3 py-2 text-[12px] whitespace-nowrap tabular-nums text-[var(--fg-2)]">{dayLabel(d.entryDate)}</td>
+                            <td className="px-3 py-2 text-[12px] text-[var(--fg-2)]">
+                              {shortShopName(d.locationName)}
+                              {d.comment && <span className="mt-0.5 block text-[11px] italic text-[var(--fg-4)]">« {d.comment} »</span>}
+                            </td>
+                            <td className="px-3 py-2 text-[12px] text-[var(--fg-2)]">{d.bank}</td>
+                            <td className="px-3 py-2 text-right font-mono text-[12px] font-semibold tabular-nums">{fmtMoney(d.amount)}</td>
+                            {canManage && (
+                              <td className="px-2 py-2 text-right">
+                                <div className="flex justify-end gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEdit(d)}
+                                    disabled={deletingId === d.id}
+                                    className="text-[var(--fg-4)] transition-colors hover:text-[var(--fg)]"
+                                    aria-label={`Modifier le dépôt du ${dayLabel(d.entryDate)}`}
+                                  >
+                                    <PencilIcon className="size-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void deleteDeposit(d)}
+                                    disabled={deletingId === d.id}
+                                    className="text-[var(--fg-4)] transition-colors hover:text-[var(--bad)]"
+                                    aria-label={`Supprimer le dépôt du ${dayLabel(d.entryDate)}`}
+                                  >
+                                    <Trash2Icon className="size-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </>
             )}
           </div>
-        ))}
-      </div>
+        ))
+      )}
 
       {canManage && (
         <DepositGridDrawer
           open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
+          onClose={() => {
+            setDrawerOpen(false);
+            setEditing(null);
+          }}
           data={data}
           onSaved={() => void load(range.from, range.to)}
+          editing={editing}
         />
       )}
     </div>

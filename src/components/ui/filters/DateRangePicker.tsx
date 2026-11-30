@@ -39,17 +39,31 @@ interface Preset {
   range: (base: Date) => DateRangeValue;
 }
 
-function presets(language: "en" | "fr"): Preset[] {
+/**
+ * Borne « all time » : assez loin en arrière pour couvrir toutes les données
+ * réelles, et au format `YYYY-MM-DD` pour passer la validation des API
+ * (`/^\d{4}-\d{2}-\d{2}$/`). Opt-in via la prop `allTime` — les modules qui
+ * supposent une plage courte ne la proposent pas.
+ */
+export const ALL_TIME_FROM = "2000-01-01";
+
+export function isAllTimeRange(value: DateRangeValue): boolean {
+  return value.from === ALL_TIME_FROM;
+}
+
+function presets(language: "en" | "fr", allTime: boolean): Preset[] {
   const labels = language === "fr"
-    ? { today: "Aujourd’hui", yesterday: "Hier", mtd: "Mois en cours", sevenDays: "7 derniers jours", lastMonth: "Mois dernier" }
-    : { today: "Today", yesterday: "Yesterday", mtd: "MTD", sevenDays: "Last 7 days", lastMonth: "Last month" };
-  return [
+    ? { all: "All time", today: "Aujourd’hui", yesterday: "Hier", mtd: "Mois en cours", sevenDays: "7 derniers jours", lastMonth: "Mois dernier" }
+    : { all: "All time", today: "Today", yesterday: "Yesterday", mtd: "MTD", sevenDays: "Last 7 days", lastMonth: "Last month" };
+  const out: Preset[] = [
     { key: "today", label: labels.today, range: (b) => ({ from: toDay(b), to: toDay(b) }) },
     { key: "yesterday", label: labels.yesterday, range: (b) => { const d = addDays(b, -1); return { from: toDay(d), to: toDay(d) }; } },
     { key: "7d", label: labels.sevenDays, range: (b) => ({ from: toDay(addDays(b, -6)), to: toDay(b) }) },
     { key: "mtd", label: labels.mtd, range: (b) => ({ from: toDay(startOfMonth(b)), to: toDay(b) }) },
     { key: "last-month", label: labels.lastMonth, range: (b) => { const m = subMonths(b, 1); return { from: toDay(startOfMonth(m)), to: toDay(endOfMonth(m)) }; } },
   ];
+  if (allTime) out.unshift({ key: "all", label: labels.all, range: (b) => ({ from: ALL_TIME_FROM, to: toDay(b) }) });
+  return out;
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────────
@@ -79,12 +93,15 @@ export function DateRangePicker({
   today,
   align = "start",
   language = "en",
+  allTime = false,
 }: {
   value: DateRangeValue;
   onChange: (range: DateRangeValue) => void;
   today?: string;
   align?: "start" | "end";
   language?: "en" | "fr";
+  /** Ajoute un preset « All time » (borne `ALL_TIME_FROM`). */
+  allTime?: boolean;
 }) {
   const base = today ? (parseDay(today) ?? new Date()) : new Date();
 
@@ -116,8 +133,13 @@ export function DateRangePicker({
 
   const committedFrom = parseDay(value.from);
   const committedTo = parseDay(value.to);
-  const availablePresets = presets(language);
-  const label = committedFrom && committedTo ? rangeLabel(committedFrom, committedTo, language) : language === "fr" ? "Choisir les dates" : "Select dates";
+  const availablePresets = presets(language, allTime);
+  const allTimeLabel = language === "fr" ? "All time" : "All time";
+  const label = isAllTimeRange(value)
+    ? allTimeLabel
+    : committedFrom && committedTo
+      ? rangeLabel(committedFrom, committedTo, language)
+      : language === "fr" ? "Choisir les dates" : "Select dates";
 
   const activePresetKey = committedFrom && committedTo
     ? (availablePresets.find((p) => {
@@ -131,7 +153,9 @@ export function DateRangePicker({
       <FilterTrigger
         label={label}
         onClick={() => {
-          setViewMonth(startOfMonth(rangeFromValue(value)?.from ?? base));
+          // All time : partir du mois courant, pas de l'année 2000.
+          const viewFrom = isAllTimeRange(value) ? base : (rangeFromValue(value)?.from ?? base);
+          setViewMonth(startOfMonth(viewFrom));
           setOpen((v) => !v);
         }}
       />

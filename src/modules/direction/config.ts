@@ -18,3 +18,10 @@ export const DEPOSIT_BANKS = [
 ] as const;
 
 export type DepositBank = (typeof DEPOSIT_BANKS)[number];
+
+/**
+ * Versements en espèces : pour les personnes sans compte en banque.
+ * Stocké tel quel dans `boss_deposits.bank` (texte libre) — même valeur
+ * à l'affichage dans les cards de détail.
+ */
+export const DEPOSIT_CASH_BANK = "Cash";

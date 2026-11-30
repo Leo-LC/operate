@@ -1,4 +1,5 @@
 import { getServerSession } from "next-auth";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { authOptions } from "@/lib/auth";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { hasAllLocationsAccess, hasModuleAccess } from "@/core/permissions/guards";
@@ -8,17 +9,20 @@ import { DEFAULT_ORG_ID } from "@/lib/constants";
 /**
  * Dépôts versés sur les comptes des boss et associés.
  *
- * GET  : lecture pour les rôles du module direction (boss inclus) — dépôts
- *        d'une période filtrables par boutiques + les top-level people (nom,
- *        rôle, shops liés, comptes en banque) pour pré-remplir la saisie.
- * POST : saisie OWNER uniquement (Pierre + owner de l'app). Accepte un dépôt
- *        unique ou une série ({ deposits: [...] }) pour l'entrée en tableau.
+ * GET    : lecture pour les rôles du module direction (boss inclus) — dépôts
+ *          d'une période filtrables par boutiques + les top-level people (nom,
+ *          rôle, shops liés, comptes en banque) pour pré-remplir la saisie.
+ * POST   : saisie OWNER uniquement (Pierre + owner de l'app). Accepte un dépôt
+ *          unique ou une série ({ deposits: [...] }) pour l'entrée en tableau.
+ * PATCH  : modification d'un dépôt existant (owner uniquement).
+ * DELETE : suppression d'un dépôt (owner uniquement, ?id=).
  *
  * Le POST ne vérifie volontairement pas la borne « veille » : un dépôt est
  * daté du jour où le virement part, y compris aujourd'hui.
  */
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface DepositInput {
   entryDate: string;
@@ -44,6 +48,57 @@ function parseDepositRow(raw: Record<string, unknown>): DepositInput | string {
   if (!Number.isFinite(amount) || amount <= 0) return "Montant invalide";
   if (comment.length > 500) return "Commentaire trop long";
   return { entryDate, locationId, personId, amount, bank, comment };
+}
+
+/** Map une ligne `boss_deposits` vers la shape JSON renvoyée au client. */
+function toDepositJson(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    entryDate: String(row.entry_date),
+    locationId: String(row.location_id),
+    personId: row.person_id === null || row.person_id === undefined ? null : String(row.person_id),
+    person: String(row.person ?? ""),
+    bank: String(row.bank),
+    amount: Number(row.amount),
+    comment: row.comment === null || row.comment === undefined ? null : String(row.comment),
+  };
+}
+
+type RefCheck = { names: Map<string, string> } | { error: string; status: number };
+
+/**
+ * Vérifie que les personnes et les shops d'un lot existent dans
+ * l'organisation ; renvoie le nom (snapshot) par personne.
+ */
+async function validateRefs(supabase: SupabaseClient, parsed: DepositInput[]): Promise<RefCheck> {
+  // Personnes : nom (snapshot) + existence.
+  const personIds = Array.from(new Set(parsed.map((d) => d.personId)));
+  const { data: peopleRows, error: peopleError } = await supabase
+    .from("top_level_people")
+    .select("id, name")
+    .eq("organization_id", DEFAULT_ORG_ID)
+    .in("id", personIds);
+  if (peopleError) return { error: peopleError.message, status: 500 };
+  const names = new Map(((peopleRows ?? []) as Array<Record<string, unknown>>).map((row) => [String(row.id), String(row.name)]));
+  for (const d of parsed) {
+    if (!names.has(d.personId)) return { error: "Personne inconnue", status: 400 };
+  }
+
+  // Shops : existence dans l'organisation.
+  const locationIds = Array.from(new Set(parsed.map((d) => d.locationId)));
+  const { data: locationRows, error: locationError } = await supabase
+    .from("locations")
+    .select("id")
+    .eq("organization_id", DEFAULT_ORG_ID)
+    .eq("is_active", true)
+    .in("id", locationIds);
+  if (locationError) return { error: locationError.message, status: 500 };
+  const knownLocations = new Set(((locationRows ?? []) as Array<Record<string, unknown>>).map((row) => String(row.id)));
+  for (const d of parsed) {
+    if (!knownLocations.has(d.locationId)) return { error: "Shop inconnu", status: 400 };
+  }
+
+  return { names };
 }
 
 export async function GET(request: Request) {
@@ -171,32 +226,8 @@ export async function POST(request: Request) {
 
   const supabase = getSupabaseServerClient();
 
-  // Personnes : nom (snapshot) + existence.
-  const personIds = Array.from(new Set(parsed.map((d) => d.personId)));
-  const { data: peopleRows, error: peopleError } = await supabase
-    .from("top_level_people")
-    .select("id, name")
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .in("id", personIds);
-  if (peopleError) return Response.json({ error: peopleError.message }, { status: 500 });
-  const personNameById = new Map(((peopleRows ?? []) as Array<Record<string, unknown>>).map((row) => [String(row.id), String(row.name)]));
-  for (const d of parsed) {
-    if (!personNameById.has(d.personId)) return Response.json({ error: "Personne inconnue" }, { status: 400 });
-  }
-
-  // Shops : existence dans l'organisation.
-  const locationIds = Array.from(new Set(parsed.map((d) => d.locationId)));
-  const { data: locationRows, error: locationError } = await supabase
-    .from("locations")
-    .select("id")
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .eq("is_active", true)
-    .in("id", locationIds);
-  if (locationError) return Response.json({ error: locationError.message }, { status: 500 });
-  const knownLocations = new Set(((locationRows ?? []) as Array<Record<string, unknown>>).map((row) => String(row.id)));
-  for (const d of parsed) {
-    if (!knownLocations.has(d.locationId)) return Response.json({ error: "Shop inconnu" }, { status: 400 });
-  }
+  const refs = await validateRefs(supabase, parsed);
+  if ("error" in refs) return Response.json({ error: refs.error }, { status: refs.status });
 
   const { data: createdRows, error: insertError } = await supabase
     .from("boss_deposits")
@@ -206,7 +237,7 @@ export async function POST(request: Request) {
         location_id: d.locationId,
         entry_date: d.entryDate,
         person_id: d.personId,
-        person: personNameById.get(d.personId) ?? "",
+        person: refs.names.get(d.personId) ?? "",
         bank: d.bank,
         amount: d.amount,
         comment: d.comment || null,
@@ -216,16 +247,80 @@ export async function POST(request: Request) {
     .select("id, location_id, entry_date, person_id, person, bank, amount, comment");
   if (insertError) return Response.json({ error: insertError.message }, { status: 500 });
 
-  const deposits = ((createdRows ?? []) as Array<Record<string, unknown>>).map((row) => ({
-    id: String(row.id),
-    entryDate: String(row.entry_date),
-    locationId: String(row.location_id),
-    personId: String(row.person_id),
-    person: String(row.person ?? ""),
-    bank: String(row.bank),
-    amount: Number(row.amount),
-    comment: row.comment === null || row.comment === undefined ? null : String(row.comment),
-  }));
+  const deposits = ((createdRows ?? []) as Array<Record<string, unknown>>).map(toDepositJson);
 
   return Response.json({ deposits }, { status: 201 });
+}
+
+/**
+ * PATCH : modification d'un dépôt existant (owner uniquement).
+ * Mêmes validations que le POST, sur une ligne identifiée par son id.
+ */
+export async function PATCH(request: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const perms = await getUserPermissionsFromSession(session);
+  if (perms.global_role !== "owner") return Response.json({ error: "Forbidden" }, { status: 403 });
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const id = typeof body.id === "string" ? body.id : "";
+  if (!UUID_RE.test(id)) return Response.json({ error: "Identifiant invalide" }, { status: 400 });
+
+  const parsed = parseDepositRow(body);
+  if (typeof parsed === "string") return Response.json({ error: parsed }, { status: 400 });
+
+  const supabase = getSupabaseServerClient();
+  const refs = await validateRefs(supabase, [parsed]);
+  if ("error" in refs) return Response.json({ error: refs.error }, { status: refs.status });
+
+  const { data, error } = await supabase
+    .from("boss_deposits")
+    .update({
+      location_id: parsed.locationId,
+      entry_date: parsed.entryDate,
+      person_id: parsed.personId,
+      person: refs.names.get(parsed.personId) ?? "",
+      bank: parsed.bank,
+      amount: parsed.amount,
+      comment: parsed.comment || null,
+    })
+    .eq("id", id)
+    .eq("organization_id", DEFAULT_ORG_ID)
+    .select("id, location_id, entry_date, person_id, person, bank, amount, comment");
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  if (rows.length === 0) return Response.json({ error: "Dépôt introuvable" }, { status: 404 });
+
+  return Response.json({ deposit: toDepositJson(rows[0]) });
+}
+
+/** DELETE : suppression d'un dépôt (owner uniquement), id en query param. */
+export async function DELETE(request: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const perms = await getUserPermissionsFromSession(session);
+  if (perms.global_role !== "owner") return Response.json({ error: "Forbidden" }, { status: 403 });
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id") ?? "";
+  if (!UUID_RE.test(id)) return Response.json({ error: "Identifiant invalide" }, { status: 400 });
+
+  const supabase = getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("boss_deposits")
+    .delete()
+    .eq("id", id)
+    .eq("organization_id", DEFAULT_ORG_ID)
+    .select("id");
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  if (rows.length === 0) return Response.json({ error: "Dépôt introuvable" }, { status: 404 });
+
+  return Response.json({ ok: true });
 }
