@@ -1,21 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { CopyIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
-import { ShopSingleSelect } from "@/components/ui/filters";
 import type { AdminLocation } from "@/modules/admin/types";
 import { THAI_BANKS } from "@/modules/admin/components/EmployeeForm";
-import { formatThaiBankAccount } from "@/modules/admin/lib/thai-bank-account";
+import {
+  formatThaiBankAccount,
+  getBankAccountPlaceholder,
+  normalizeThaiBankAccountDigits,
+} from "@/modules/admin/lib/thai-bank-account";
 import { EmployeeDocumentsSection } from "@/modules/admin/components/EmployeeDocumentsSection";
 
 /**
- * Onglet « Associés » du module Employees : les boss et les associés.
+ * Onglet « Associés » du module Team : les boss et les associés.
  * Comme les employés, ils sont liés à des shops ; sans la partie Compensation,
- * avec plusieurs comptes en banque et une section documents (passeport…).
+ * avec plusieurs comptes en banque (numéro formaté selon la banque, titulaire)
+ * et une section documents (passeport…).
  * Source de vérité de la saisie des dépôts (Direction › Coffre).
  */
 
@@ -63,7 +67,6 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [shopFilter, setShopFilter] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftPerson>(emptyDraft());
@@ -143,6 +146,13 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
     });
   }
 
+  /** Vider les liens = « Tous les shops » (une personne sans lien est proposée partout). */
+  function setAllShops() {
+    setDraft((d) => ({ ...d, shopIds: new Set() }));
+  }
+
+  const allShops = draft.shopIds.size === 0;
+
   function addBank() {
     setDraft((d) => ({ ...d, banks: [...d.banks, { bank: "", label: null, accountNumber: null, holderName: null }] }));
   }
@@ -151,6 +161,25 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
     setDraft((d) => {
       const banks = [...d.banks];
       banks[index] = { ...banks[index], ...patch };
+      return { ...d, banks };
+    });
+  }
+
+  /** Numéro reformatté selon la banque choisie (mêmes tirets que chez les employés). */
+  function setAccountNumber(index: number, value: string, bankName: string) {
+    updateBank(index, { accountNumber: formatThaiBankAccount(value, bankName) });
+  }
+
+  /** Changement de banque : le numéro existant est reformatté pour la nouvelle banque. */
+  function setBankName(index: number, bankName: string) {
+    setDraft((d) => {
+      const banks = [...d.banks];
+      const current = banks[index];
+      banks[index] = {
+        ...current,
+        bank: bankName,
+        accountNumber: current.accountNumber ? formatThaiBankAccount(current.accountNumber, bankName) : current.accountNumber,
+      };
       return { ...d, banks };
     });
   }
@@ -196,15 +225,9 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
     }
   }
 
-  const visiblePeople = useMemo(() => {
-    const list = people ?? [];
-    return shopFilter ? list.filter((p) => p.shops.some((s) => s.locationId === shopFilter)) : list;
-  }, [people, shopFilter]);
-
   return (
     <div className="dir-stack">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ShopSingleSelect options={locations} value={shopFilter ?? ""} onChange={(id) => setShopFilter(id === "" ? null : id)} allowAll compactMobile allLabel="Tous les shops" />
+      <div className="flex items-center justify-end">
         <Button onClick={openCreate}>
           <PlusIcon />
           Ajouter une personne
@@ -212,9 +235,9 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
       </div>
 
       {loading && !people ? (
-        <div className="flex flex-col gap-3" aria-label="Chargement">
+        <div className="flex flex-col gap-4" aria-label="Chargement">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-20 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+            <div key={i} className="h-28 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
           ))}
         </div>
       ) : error ? (
@@ -224,41 +247,70 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
           <Button variant="secondary" className="w-fit" onClick={() => void load()}>Réessayer</Button>
         </Card>
       ) : (
-        <div className="flex flex-col gap-3">
-          {visiblePeople.map((person) => (
-            <button
+        <div className="flex flex-col gap-4">
+          {(people ?? []).map((person) => (
+            <div
               key={person.id}
-              type="button"
+              role="button"
+              tabIndex={0}
               className="dir-panel cursor-pointer text-left outline-none transition-colors hover:border-[var(--line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               onClick={() => openEdit(person)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openEdit(person);
+                }
+              }}
             >
-              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
                 <div className="min-w-0">
-                  <h3 className="text-[14px] font-semibold text-[var(--fg)]">{person.name}</h3>
-                  <p className="mt-0.5 text-[12px] text-[var(--fg-3)]">
-                    {person.shops.length === 0 ? "—" : person.shops.map((s) => shortName(s.locationName)).join(" · ")}
+                  <h3 className="text-[15px] font-semibold text-[var(--fg)]">{person.name}</h3>
+                  <p className="mt-1 text-[13px] text-[var(--fg-3)]">
+                    {person.shops.length === 0 ? "Tous les shops" : person.shops.map((s) => shortName(s.locationName)).join(" · ")}
                   </p>
                 </div>
-                <div className="min-w-0 text-right">
-                  {person.bankAccounts.length === 0 ? (
-                    <p className="text-[12px] text-[var(--fg-4)]">Aucun compte</p>
-                  ) : (
-                    person.bankAccounts.map((b, i) => (
-                      <p key={b.id ?? i} className="text-[12px] tabular-nums text-[var(--fg-2)]">
-                        <span className="font-mono">{b.bank}{b.accountNumber ? ` ${formatThaiBankAccount(b.accountNumber)}` : ""}</span>
-                      </p>
-                    ))
-                  )}
-                  <p className="mt-0.5 text-[11px] text-[var(--fg-4)]">
-                    {person.documentsCount > 0 ? `${person.documentsCount} document${person.documentsCount > 1 ? "s" : ""}` : "Aucun document"}
-                  </p>
-                </div>
+                <span className="shrink-0 text-[11px] text-[var(--fg-4)]">
+                  {person.documentsCount > 0 ? `${person.documentsCount} document${person.documentsCount > 1 ? "s" : ""}` : "Aucun document"}
+                </span>
               </div>
-            </button>
+
+              {person.bankAccounts.length > 0 && (
+                <div className="flex flex-col gap-2 border-t border-[var(--line-2)] pt-3">
+                  {person.bankAccounts.map((account, index) => {
+                    const formatted = account.accountNumber ? formatThaiBankAccount(account.accountNumber, account.bank) : "";
+                    return (
+                      <div key={account.id ?? index} className="flex items-center justify-between gap-4 rounded-[var(--r-sm)] bg-[var(--surface-2)] px-3.5 py-2.5">
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-medium text-[var(--fg)]">{account.bank}</p>
+                          <p className="mt-0.5 font-mono text-[12px] tabular-nums text-[var(--fg-3)]">
+                            {[formatted, account.holderName].filter(Boolean).join(" · ") || "—"}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="shrink-0 cursor-pointer rounded-[var(--r-sm)] p-1.5 text-[var(--fg-4)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+                          aria-label={`Copier les détails bancaires de ${account.bank}`}
+                          title="Copier les détails bancaires"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void navigator.clipboard.writeText(
+                              [account.bank, normalizeThaiBankAccountDigits(account.accountNumber, account.bank), account.holderName]
+                                .filter(Boolean)
+                                .join("\n"),
+                            );
+                            toast.success("Détails bancaires copiés");
+                          }}
+                        >
+                          <CopyIcon className="size-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ))}
-          {visiblePeople.length === 0 && (
-            <div className="dir-empty">Aucune personne{shopFilter ? " sur ce shop" : ""}.</div>
-          )}
+          {(people ?? []).length === 0 && <div className="dir-empty">Aucune personne pour le moment.</div>}
         </div>
       )}
 
@@ -277,7 +329,7 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
           </>
         }
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-5">
           <label className="flex flex-col gap-1.5">
             <FieldLabel>Nom</FieldLabel>
             <input className={INPUT_CLASS} type="text" value={draft.name} onChange={(e) => setDraftPatch({ name: e.target.value })} disabled={saving} />
@@ -286,6 +338,18 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
           <div className="flex flex-col gap-1.5">
             <FieldLabel>Shops</FieldLabel>
             <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={setAllShops}
+                aria-pressed={allShops}
+                className={`inline-flex h-7 cursor-pointer items-center rounded-[var(--r-pill)] border px-3 text-[12px] transition-colors ${
+                  allShops
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]"
+                    : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--fg-3)] hover:text-[var(--fg)]"
+                }`}
+              >
+                Tous les shops
+              </button>
               {locations.map((loc) => {
                 const active = draft.shopIds.has(loc.id);
                 return (
@@ -294,7 +358,7 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                     type="button"
                     onClick={() => toggleShop(loc.id)}
                     aria-pressed={active}
-                    className={`inline-flex h-7 cursor-pointer items-center rounded-[var(--r-pill)] border px-2.5 text-[12px] transition-colors ${
+                    className={`inline-flex h-7 cursor-pointer items-center rounded-[var(--r-pill)] border px-3 text-[12px] transition-colors ${
                       active
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]"
                         : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--fg-3)] hover:text-[var(--fg)]"
@@ -307,7 +371,7 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
               <FieldLabel>Comptes en banque</FieldLabel>
               <Button variant="ghost" size="sm" onClick={addBank}>
@@ -315,16 +379,16 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                 Ajouter un compte
               </Button>
             </div>
-            {draft.banks.length === 0 && <p className="text-[11px] text-[var(--fg-4)]">Aucun compte.</p>}
+            {draft.banks.length === 0 && <p className="text-[12px] text-[var(--fg-4)]">Aucun compte.</p>}
             {draft.banks.map((bank, index) => (
-              <div key={index} className="flex flex-col gap-1.5 rounded-[var(--r-sm)] bg-[var(--surface-2)] p-2.5">
+              <div key={index} className="flex flex-col gap-2 rounded-[var(--r-sm)] bg-[var(--surface-2)] p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-[var(--fg-3)]">Compte {index + 1}</span>
                   <button type="button" onClick={() => removeBank(index)} className="text-[var(--fg-4)] hover:text-[var(--bad)]" aria-label="Supprimer ce compte">
                     <Trash2Icon className="size-3.5" />
                   </button>
                 </div>
-                <select className={INPUT_CLASS} value={bank.bank} onChange={(e) => updateBank(index, { bank: e.target.value })} disabled={saving}>
+                <select className={INPUT_CLASS} value={bank.bank} onChange={(e) => setBankName(index, e.target.value)} disabled={saving}>
                   <option value="">Banque…</option>
                   {THAI_BANKS.filter(Boolean).map((b) => (
                     <option key={b} value={b}>{b}</option>
@@ -333,17 +397,18 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                 <input
                   className={INPUT_CLASS}
                   type="text"
-                  placeholder="Titulaire du compte"
-                  value={bank.holderName ?? ""}
-                  onChange={(e) => updateBank(index, { holderName: e.target.value })}
+                  inputMode="numeric"
+                  placeholder={getBankAccountPlaceholder(bank.bank)}
+                  value={bank.accountNumber ?? ""}
+                  onChange={(e) => setAccountNumber(index, e.target.value, bank.bank)}
                   disabled={saving}
                 />
                 <input
                   className={INPUT_CLASS}
                   type="text"
-                  placeholder="Numéro de compte (optionnel)"
-                  value={bank.accountNumber ?? ""}
-                  onChange={(e) => updateBank(index, { accountNumber: e.target.value })}
+                  placeholder="Titulaire du compte"
+                  value={bank.holderName ?? ""}
+                  onChange={(e) => updateBank(index, { holderName: e.target.value })}
                   disabled={saving}
                 />
                 <input
@@ -361,7 +426,7 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
           {formError && <p className="text-[12px] text-[var(--bad)]">{formError}</p>}
 
           {editingId && docsBase && (
-            <div className="border-t border-[var(--line)] pt-3">
+            <div className="border-t border-[var(--line)] pt-4">
               <EmployeeDocumentsSection
                 employeeId={editingId}
                 apiBase={docsBase}
