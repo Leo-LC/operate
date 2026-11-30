@@ -84,6 +84,12 @@ function ComparisonText({ comparison }: { comparison: Comparison | null }) {
   );
 }
 
+// Cache module (clé preset:shops) : l'onglet Stats est démonté/reremonté à
+// chaque navigation (route-based) — re-entrer affiche immédiatement les stats
+// déjà chargées pour ce filtre, revalidation en arrière-plan. Les stats
+// dérivent de reviews_cache (sync quotidienne) : un léger staleness est sûr.
+let statsCache: { key: string; data: ReviewsStatsResult } | null = null;
+
 export function ReviewsStatsClient() {
   const [preset, setPreset] = useState<PeriodPreset>(DEFAULT_PRESET);
   const [selected, setSelected] = useState<string[]>([]); // [] = all branches
@@ -108,8 +114,39 @@ export function ReviewsStatsClient() {
     const shopList = shopsKey ? shopsKey.split(",").filter(Boolean) : [];
     const params = new URLSearchParams({ preset });
     if (shopList.length > 0) params.set("shops", shopsKey);
+    const cacheKey = `${preset}:${shopsKey}`;
 
-    setLoading(true);
+    const applyData = (json: ReviewsStatsResult) => {
+      setData(json);
+      setLoadedAt(new Date());
+      setDataScopeLabel(
+        shopList.length === 0
+          ? "All branches"
+          : shopList.length === 1
+            ? json.shops.find((shop) => shop.key === shopList[0])?.title ?? "1 branch"
+            : `${shopList.length} branches`,
+      );
+      setShopOptions((prev) => {
+        const next = json.shops.map((shop) => ({ id: shop.key, name: shop.title }));
+        // Keep filter options stable when a request fails or a shop
+        // temporarily has no rows: never shrink an already-populated list.
+        if (prev.length === 0) return next;
+        const seen = new Set(next.map((shop) => shop.id));
+        const kept = prev.filter((shop) => !seen.has(shop.id));
+        return kept.length === 0 ? next : [...next, ...kept];
+      });
+    };
+
+    // Cache module (clé preset:shops) : re-entrer dans l'onglet Stats affiche
+    // immédiatement les stats déjà chargées pour ce filtre, revalidation en
+    // arrière-plan. syncNow/retryLoad repassent par cet effect → cache à jour.
+    const cached = statsCache?.key === cacheKey ? statsCache.data : null;
+    if (cached) {
+      applyData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
 
     void (async () => {
@@ -127,24 +164,8 @@ export function ReviewsStatsClient() {
         }
         if (controller.signal.aborted) return;
 
-        setData(json);
-        setLoadedAt(new Date());
-        setDataScopeLabel(
-          shopList.length === 0
-            ? "All branches"
-            : shopList.length === 1
-              ? json.shops.find((shop) => shop.key === shopList[0])?.title ?? "1 branch"
-              : `${shopList.length} branches`,
-        );
-        setShopOptions((prev) => {
-          const next = json.shops.map((shop) => ({ id: shop.key, name: shop.title }));
-          // Keep filter options stable when a request fails or a shop
-          // temporarily has no rows: never shrink an already-populated list.
-          if (prev.length === 0) return next;
-          const seen = new Set(next.map((shop) => shop.id));
-          const kept = prev.filter((shop) => !seen.has(shop.id));
-          return kept.length === 0 ? next : [...next, ...kept];
-        });
+        statsCache = { key: cacheKey, data: json };
+        applyData(json);
       } catch (e) {
         if (controller.signal.aborted || isAbortError(e)) return;
         setError(e instanceof Error ? e.message : "Could not load review stats");

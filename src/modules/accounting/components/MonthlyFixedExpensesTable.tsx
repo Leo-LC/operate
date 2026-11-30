@@ -38,25 +38,43 @@ function fmt(n: number) {
   return n === 0 ? "" : n.toLocaleString("en", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
 
+// Cache module (clé locationId:year) : le composant est démonté à chaque
+// changement de vue (Daily Entry ↔ Fixed Costs) — re-entrer affiche
+// immédiatement les données déjà chargées, revalidation en arrière-plan.
+// Les mutations (commitEdit) repassent par fetchCosts(), qui rafraîchit le cache.
+let fixedCostsCache: { key: string; data: { costs: RecurringCost[]; actuals: ActualsMap; canManage: boolean } } | null = null;
+
 export function MonthlyFixedExpensesTable({ locationId, locations, year: yearProp }: Props) {
   const year = yearProp ?? new Date().getFullYear();
-  const [costs, setCosts] = useState<RecurringCost[]>([]);
-  const [actuals, setActuals] = useState<ActualsMap>({});
-  const [canManage, setCanManage] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const initialCache = fixedCostsCache?.key === `${locationId}:${year}` ? fixedCostsCache.data : null;
+  const [costs, setCosts] = useState<RecurringCost[]>(initialCache?.costs ?? []);
+  const [actuals, setActuals] = useState<ActualsMap>(initialCache?.actuals ?? {});
+  const [canManage, setCanManage] = useState(initialCache?.canManage ?? false);
+  const [loading, setLoading] = useState(initialCache === null);
   const [editing, setEditing] = useState<{ id: string; month: number; value: string } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
 
   const fetchCosts = useCallback(async () => {
     if (!locationId) return;
-    setLoading(true);
+    const key = `${locationId}:${year}`;
+    const cached = fixedCostsCache?.key === key ? fixedCostsCache.data : null;
+    if (cached) {
+      setCosts(cached.costs);
+      setActuals(cached.actuals);
+      setCanManage(cached.canManage);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const res = await fetch(`/api/accounting/fixed-expenses?location_id=${locationId}&year=${year}`);
       if (!res.ok) return;
       const json = await res.json() as { costs: RecurringCost[]; actuals?: ActualsMap; canManage: boolean };
-      setCosts(json.costs);
-      setActuals(json.actuals ?? {});
-      setCanManage(json.canManage);
+      const data = { costs: json.costs, actuals: json.actuals ?? {}, canManage: json.canManage };
+      fixedCostsCache = { key, data };
+      setCosts(data.costs);
+      setActuals(data.actuals);
+      setCanManage(data.canManage);
     } finally {
       setLoading(false);
     }
