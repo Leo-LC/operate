@@ -140,11 +140,12 @@ function DepositGridDrawer({
 
   const personById = useMemo(() => new Map((data?.people ?? []).map((p) => [p.id, p])), [data]);
 
-  /** Personnes proposées pour un shop : celles qui y sont liées, plus celles sans aucun lien. */
+  /** Personnes proposées pour un shop : celles qui y sont liées, plus celles
+   *  sans aucun lien (« tous les shops ») — union, pas un repli exclusif : un
+   *  associé « tous les shops » doit rester proposable même si le shop a
+   *  d'autres associés liés explicitement. */
   function peopleForLocation(locationId: string): PersonOption[] {
-    const linked = people.filter((p) => p.shops.includes(locationId));
-    if (linked.length > 0) return linked;
-    return people.filter((p) => p.shops.length === 0);
+    return people.filter((p) => p.shops.includes(locationId) || p.shops.length === 0);
   }
 
   /** Banques proposées : les comptes de la personne, sinon la liste de repli.
@@ -176,10 +177,12 @@ function DepositGridDrawer({
     setRows((rs) =>
       rs.map((r) => {
         if (r.key !== key) return r;
-        // Un shop ne concerne que certaines personnes : on vide si la personne
-        // actuelle n'est plus proposée (évite les coquilles).
-        const linked = people.filter((p) => p.shops.includes(locationId));
-        const allowed = linked.length > 0 ? linked.map((p) => p.id) : people.filter((p) => p.shops.length === 0).map((p) => p.id);
+        // Un shop ne concerne que certaines personnes : liées explicitement,
+        // ou « tous les shops » (aucun lien). On vide si la personne actuelle
+        // n'est plus proposée (évite les coquilles).
+        const allowed = people
+          .filter((p) => p.shops.includes(locationId) || p.shops.length === 0)
+          .map((p) => p.id);
         const stillAllowed = allowed.includes(r.personId);
         return { ...r, locationId, personId: stillAllowed ? r.personId : "", bank: stillAllowed ? r.bank : "" };
       }),
