@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2Icon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -230,37 +230,28 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
               key={person.id}
               type="button"
               className="dir-panel cursor-pointer text-left outline-none transition-colors hover:border-[var(--line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-              style={{ gap: 10 }}
               onClick={() => openEdit(person)}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  <h3 className="truncate text-[15px] font-semibold text-[var(--fg)]">{person.name}</h3>
-                  <PencilIcon className="size-3.5 shrink-0 text-[var(--fg-4)]" />
-                </div>
-                <span className="text-[11px] text-[var(--fg-4)]">
-                  {person.documentsCount > 0 ? `${person.documentsCount} document${person.documentsCount > 1 ? "s" : ""}` : "Aucun document"}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                 <div className="min-w-0">
-                  <FieldLabel>Shops</FieldLabel>
-                  <p className="text-[12px] text-[var(--fg-2)]">
+                  <h3 className="text-[14px] font-semibold text-[var(--fg)]">{person.name}</h3>
+                  <p className="mt-0.5 text-[12px] text-[var(--fg-3)]">
                     {person.shops.length === 0 ? "—" : person.shops.map((s) => shortName(s.locationName)).join(" · ")}
                   </p>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <FieldLabel>Comptes en banque</FieldLabel>
+                <div className="min-w-0 text-right">
                   {person.bankAccounts.length === 0 ? (
-                    <p className="text-[12px] text-[var(--fg-2)]">—</p>
+                    <p className="text-[12px] text-[var(--fg-4)]">Aucun compte</p>
                   ) : (
                     person.bankAccounts.map((b, i) => (
                       <p key={b.id ?? i} className="text-[12px] tabular-nums text-[var(--fg-2)]">
-                        <span className="font-mono">{b.bank}{b.accountNumber ? ` · ${formatThaiBankAccount(b.accountNumber)}` : ""}</span>
-                        {b.holderName ? <span className="text-[var(--fg-4)]"> — {b.holderName}</span> : null}
+                        <span className="font-mono">{b.bank}{b.accountNumber ? ` ${formatThaiBankAccount(b.accountNumber)}` : ""}</span>
                       </p>
                     ))
                   )}
+                  <p className="mt-0.5 text-[11px] text-[var(--fg-4)]">
+                    {person.documentsCount > 0 ? `${person.documentsCount} document${person.documentsCount > 1 ? "s" : ""}` : "Aucun document"}
+                  </p>
                 </div>
               </div>
             </button>

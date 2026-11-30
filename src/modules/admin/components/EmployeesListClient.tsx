@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -783,7 +784,7 @@ export function EmployeesListClient({ locations }: Props) {
     toast.success(`Exported ${list.length} employee${list.length > 1 ? "s" : ""}`);
   }
 
-  // Vue Top level : les boss et les associés (hors employés) — header + client dédié,
+  // Vue Associés : les boss et les associés (hors employés) — header + client dédié,
   // sans la toolbar ni la table des employés.
   if (view === "top_level") {
     return (
@@ -792,28 +793,24 @@ export function EmployeesListClient({ locations }: Props) {
           <nav aria-label="Breadcrumb">
             <ol className="ui-breadcrumb">
               <li>
-                <span aria-current="page">Employees</span>
+                <Link href="/employees">Team</Link>
                 <span className="ui-breadcrumb-sep" aria-hidden> / </span>
               </li>
               <li>
-                <span aria-current="page">Top level</span>
+                <span aria-current="page">Associés</span>
               </li>
             </ol>
           </nav>
-          <div className="ui-module-header-row">
-            <h1 className="ui-module-title">Employees</h1>
-            <ControlledTabs
-              value={view}
-              onChange={(next) => setView(next as typeof view)}
-              tabs={[
-                { value: "list", label: "List" },
-                { value: "matrix", label: "Documents" },
-                { value: "top_level", label: "Associés" },
-              ]}
-              ariaLabel="Employees view"
-              variant="segmented"
-            />
-          </div>
+          <ControlledTabs
+            value={view}
+            onChange={(next) => setView(next as typeof view)}
+            tabs={[
+              { value: "list", label: "Employees" },
+              { value: "top_level", label: "Associés" },
+              { value: "matrix", label: "Documents" },
+            ]}
+            ariaLabel="Employees view"
+          />
         </header>
         <TopLevelPeopleClient locations={locations} />
       </div>
@@ -826,28 +823,24 @@ export function EmployeesListClient({ locations }: Props) {
         <nav aria-label="Breadcrumb">
           <ol className="ui-breadcrumb">
             <li>
-              <span aria-current="page">Employees</span>
+              <Link href="/employees">Team</Link>
               <span className="ui-breadcrumb-sep" aria-hidden> / </span>
             </li>
             <li>
-              <span aria-current="page">{view === "list" ? "List" : "Documents"}</span>
+              <span aria-current="page">{view === "list" ? "Employees" : "Documents"}</span>
             </li>
           </ol>
         </nav>
-        <div className="ui-module-header-row">
-          <h1 className="ui-module-title">Employees</h1>
-          <ControlledTabs
-            value={view}
-            onChange={(next) => setView(next as typeof view)}
-            tabs={[
-              { value: "list", label: "List" },
-              { value: "matrix", label: "Documents" },
-              { value: "top_level", label: "Top level" },
-            ]}
-            ariaLabel="Employees view"
-            variant="segmented"
-          />
-        </div>
+        <ControlledTabs
+          value={view}
+          onChange={(next) => setView(next as typeof view)}
+          tabs={[
+            { value: "list", label: "Employees" },
+            { value: "top_level", label: "Associés" },
+            { value: "matrix", label: "Documents" },
+          ]}
+          ariaLabel="Employees view"
+        />
       </header>
       <div className="ui-toolbar">
         <div className="ui-filter-rows">

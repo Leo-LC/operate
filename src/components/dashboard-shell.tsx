@@ -69,7 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "People",
     items: [
-      { id: "employees",  label: "Employees",  href: "/employees",  icon: UsersIcon,        module: "admin" },
+      { id: "employees",  label: "Team",      href: "/employees",  icon: UsersIcon,        module: "admin" },
       { id: "attendance", label: "Attendance", href: "/attendance", icon: ClockIcon,        module: "attendance" },
       { id: "scheduling", label: "Scheduling", href: "/scheduling/annual", icon: CalendarDaysIcon, module: "schedules" },
       { id: "payments",   label: "Payments",   href: "/payments",   icon: BanknoteIcon,     module: "payments" },
