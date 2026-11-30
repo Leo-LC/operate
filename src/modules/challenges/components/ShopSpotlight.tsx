@@ -505,6 +505,10 @@ function SpotlightHero({
   );
 }
 
+// Cache module (clé mois) : l'onglet est démonté à chaque navigation —
+// re-entrée instantanée, revalidation en arrière-plan.
+let shopSpotlightCache: { key: string; data: SpotlightResponse } | null = null;
+
 export function ShopSpotlight() {
   const [month, setMonth] = useState(currentMonth);
   const [data, setData] = useState<SpotlightResponse | null>(null);
@@ -512,7 +516,13 @@ export function ShopSpotlight() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async (m: string) => {
-    setLoading(true);
+    const cached = shopSpotlightCache?.key === m ? shopSpotlightCache.data : null;
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const res = await fetch(`/api/challenges/spotlight?month=${m}`);
@@ -521,6 +531,7 @@ export function ShopSpotlight() {
         throw new Error(body.error ?? "Failed to load spotlight");
       }
       const json = (await res.json()) as SpotlightResponse;
+      shopSpotlightCache = { key: m, data: json };
       setData(json);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load spotlight");

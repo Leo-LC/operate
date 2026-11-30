@@ -108,6 +108,11 @@ function todayLabel(): string {
   });
 }
 
+// Cache module (clé year:month) : la vue est démontée à chaque changement
+// d'onglet — re-entrée instantanée, revalidation en arrière-plan. La sauvegarde
+// inline repasse par load(), qui rafraîchit le cache.
+let revenueComparisonCache: { key: string; data: RevenueComparisonData } | null = null;
+
 export function RevenueComparisonView() {
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [focusMonth, setFocusMonth] = useState(() => new Date().getMonth() + 1);
@@ -119,13 +124,22 @@ export function RevenueComparisonView() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(async (y: number, m: number) => {
-    setLoading(true);
+    const key = `${y}:${m}`;
+    const cached = revenueComparisonCache?.key === key ? revenueComparisonCache.data : null;
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const response = await fetch(`/api/reports/revenue-comparison?year=${y}&month=${m}`);
       const json = await response.json();
       if (!response.ok) throw new Error(json.error ?? "Unable to load comparison");
-      setData(json as RevenueComparisonData);
+      const payload = json as RevenueComparisonData;
+      revenueComparisonCache = { key, data: payload };
+      setData(payload);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load comparison");
     } finally {

@@ -25,6 +25,12 @@ function formatDay(value: string): string {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+// Cache module (clé from:to:shop) : le composant est démonté à chaque
+// navigation — re-entrée instantanée, revalidation en arrière-plan (le bouton
+// Refresh repasse par fetchData, qui rafraîchit le cache). Complète le cache
+// serveur des réponses du form (fetch-sheet.ts, TTL 60 s).
+let insightsCache: { key: string; data: CustomerInsightsSummary } | null = null;
+
 export function CustomerInsightsClient() {
   const [datePreset, setDatePreset] = useState<DatePreset>("all_time");
   const [from, setFrom] = useState("");
@@ -55,16 +61,23 @@ export function CustomerInsightsClient() {
 
   const fetchData = useCallback(async () => {
     const id = ++requestId.current;
-    setLoading(true);
+    const params = new URLSearchParams();
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    if (shop !== "all") params.set("shop", shop);
+    const key = params.toString();
+    const cached = insightsCache?.key === key ? insightsCache.data : null;
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
-      const params = new URLSearchParams();
-      if (from) params.set("from", from);
-      if (to) params.set("to", to);
-      if (shop !== "all") params.set("shop", shop);
-
-      const res = await fetch(`/api/customer-insights/summary?${params.toString()}`);
+      const res = await fetch(`/api/customer-insights/summary?${key}`);
       const json = (await res.json()) as CustomerInsightsSummary;
       if (id !== requestId.current) return;
+      insightsCache = { key, data: json };
       setData(json);
     } catch {
       if (id !== requestId.current) return;

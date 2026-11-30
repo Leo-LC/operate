@@ -329,19 +329,28 @@ function AddBankAccountForm({ onAdd }: { onAdd: (a: { account_name: string; decl
 
 // ── Main component ────────────────────────────────────────────────────────────
 
+// Cache module : la page est démontée à chaque navigation — re-entrée
+// instantanée, revalidation en arrière-plan. Toutes les mutations repassent
+// par load(), qui rafraîchit le cache.
+let treasuryCache: TreasuryData | null = null;
+
 export function TreasuryClient() {
-  const [data, setData] = useState<TreasuryData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<TreasuryData | null>(treasuryCache);
+  const [loading, setLoading] = useState(treasuryCache === null);
   // Inline delete confirmations (replaces window.confirm): the id of the row
   // whose delete button was pressed; a second click confirms.
   const [confirmBankId, setConfirmBankId] = useState<string | null>(null);
   const [confirmReserveId, setConfirmReserveId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!treasuryCache) setLoading(true);
     try {
       const res = await fetch("/api/treasury");
-      if (res.ok) setData(await res.json() as TreasuryData);
+      if (res.ok) {
+        const json = await res.json() as TreasuryData;
+        treasuryCache = json;
+        setData(json);
+      }
     } finally {
       setLoading(false);
     }

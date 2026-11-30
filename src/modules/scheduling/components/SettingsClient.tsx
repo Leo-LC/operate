@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EDITABLE_KINDS, PALETTE_DEFAULTS } from "@/modules/scheduling/lib/colors";
+import { invalidateSchedulingSettings } from "@/modules/scheduling/lib/settings-cache";
 
 interface Props {
   initialGlobal: {
@@ -62,6 +63,9 @@ export function SettingsClient({ initialGlobal }: Props) {
       if (!g.ok) throw new Error((await g.json()).error ?? "Failed to save settings");
       setColors(palette);
       setOpenKey(null);
+      // Les vues Weekly/Annual servent les settings depuis le cache : on
+      // l'invalide pour qu'elles reflètent la nouvelle palette/pause.
+      invalidateSchedulingSettings();
       toast.success("Settings saved");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Save failed");

@@ -20,6 +20,7 @@ import {
   type TimeOff,
 } from "@/modules/scheduling/types";
 import { addDaysStr, computeShiftHours, formatTotalHours, mondayOf } from "@/modules/scheduling/lib/math";
+import { fetchSchedulingSettings } from "@/modules/scheduling/lib/settings-cache";
 import { autoColon, isValidTimeLoose, normTime } from "@/modules/scheduling/lib/time-input";
 import { validateCell, validateStaffing } from "@/modules/scheduling/lib/validation";
 import { classifyShift, paletteToStyles, type ShiftPalette } from "@/modules/scheduling/lib/colors";
@@ -146,7 +147,7 @@ export function AnnualGridClient({ locations, initialLocationId, initialMonth, c
           if (!r.ok) throw new Error("Failed to load schedule");
           return r.json() as Promise<RangeResponse>;
         }),
-        fetch("/api/scheduling/settings").then((r) => (r.ok ? r.json() : null)),
+        fetchSchedulingSettings(),
         fetch(`/api/scheduling/time-off?from=${from}&to=${to}`).then((r) => (r.ok ? r.json() : [])),
       ]);
       const withShifts = new Set(range.shifts.map((sh) => sh.employee_id));

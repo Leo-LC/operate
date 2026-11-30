@@ -115,6 +115,11 @@ function LocationCardTile({
   );
 }
 
+// Cache module (clé mois) : l'onglet est démonté à chaque navigation —
+// re-entrée instantanée, revalidation en arrière-plan. handleSync repasse par
+// fetchAnalytics, qui rafraîchit le cache.
+let reviewsAnalyticsCache: { key: string; data: AnalyticsData } | null = null;
+
 export function ReviewsAnalytics() {
   const [month, setMonth] = useState(currentMonth);
   const [data, setData] = useState<AnalyticsData | null>(null);
@@ -123,11 +128,18 @@ export function ReviewsAnalytics() {
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const fetchAnalytics = useCallback(async (m: string) => {
-    setLoading(true);
+    const cached = reviewsAnalyticsCache?.key === m ? reviewsAnalyticsCache.data : null;
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const res = await fetch(`/api/challenges/reviews/analytics?month=${m}`);
       if (!res.ok) throw new Error(await res.text());
       const json = (await res.json()) as AnalyticsData;
+      reviewsAnalyticsCache = { key: m, data: json };
       setData(json);
     } catch (e) {
       console.error("[ReviewsAnalytics] fetch error:", e);

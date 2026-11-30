@@ -153,6 +153,12 @@ function Metric({ label, value, hint, tone = "neutral" }: { label: string; value
   );
 }
 
+// Cache module (clé période:scope) : la vue est démontée à chaque changement
+// d'onglet — re-entrée instantanée sur les données déjà chargées, revalidation
+// en arrière-plan. Les mutations (refreshMirror, drawer de config) repassent
+// par load(), qui rafraîchit le cache.
+let dailyProfitCache: { key: string; data: DailyProfitResponse } | null = null;
+
 export function DailyProfitView({ from, to, onFromChange, onToChange, locale = "en" }: Props) {
   const L = DP_LABELS[locale];
   const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
@@ -181,15 +187,24 @@ export function DailyProfitView({ from, to, onFromChange, onToChange, locale = "
   }, [selectedLocationIds]);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
     const params = new URLSearchParams({ from, to, scope_type: selectedLocationIds.length === 0 ? "group" : "location" });
     if (selectedLocationIds.length > 0) params.set("scope_id", selectedLocationIds.join(","));
+    const key = `${params.toString()}`;
+    const cached = dailyProfitCache?.key === key ? dailyProfitCache.data : null;
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setError(null);
     try {
       const response = await fetch(`/api/reports/daily-profit?${params}`);
       const json = await response.json();
       if (!response.ok) throw new Error(json.error ?? "Unable to load Daily P&L");
-      setData(json as DailyProfitResponse);
+      const payload = json as DailyProfitResponse;
+      dailyProfitCache = { key, data: payload };
+      setData(payload);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load Daily P&L");
     } finally { setLoading(false); }

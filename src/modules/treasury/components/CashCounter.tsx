@@ -16,6 +16,11 @@ interface Location {
   name: string;
 }
 
+// Cache module (clé locationId) : le composant est remonté à chaque
+// navigation — re-entrée instantanée sur l'historique déjà chargé,
+// revalidation en arrière-plan. Le save repasse par loadHistory.
+const cashCountsCache = new Map<string, CashCount[]>();
+
 interface CashCount {
   id: string;
   location_id: string;
@@ -84,12 +89,23 @@ export function CashCounter({
 
   const loadHistory = useCallback(async (locId: string) => {
     if (!locId) { setHistory([]); return; }
-    setLoadingHistory(true);
+    // Cache module (clé locationId) : le composant est remonté à chaque
+    // navigation — re-entrée instantanée, revalidation en arrière-plan. Le
+    // save repasse par loadHistory, qui rafraîchit le cache.
+    const cached = cashCountsCache.get(locId);
+    if (cached) {
+      setHistory(cached);
+      setLoadingHistory(false);
+    } else {
+      setLoadingHistory(true);
+    }
     try {
       const res = await fetch(`/api/treasury/cash-counts?location_id=${locId}`);
       if (res.ok) {
         const json = await res.json() as { cashCounts: CashCount[] };
-        setHistory(json.cashCounts ?? []);
+        const counts = json.cashCounts ?? [];
+        cashCountsCache.set(locId, counts);
+        setHistory(counts);
       }
     } finally {
       setLoadingHistory(false);

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ShopSingleSelect } from "@/components/ui/filters/ShopSingleSelect";
 import { TableScrollAffordance } from "@/components/ui/table-scroll-affordance";
 import { WeekPicker } from "@/modules/scheduling/components/WeekPicker";
+import { fetchSchedulingSettings } from "@/modules/scheduling/lib/settings-cache";
 import {
   WeekExportCard,
   formatWeekTitle,
@@ -78,7 +79,7 @@ export function WeeklyViewClient({ locations, initialLocationId, initialWeek, ca
           if (!r.ok) throw new Error("Failed to load week");
           return r.json() as Promise<RangeResponse>;
         }),
-        fetch("/api/scheduling/settings").then((r) => (r.ok ? r.json() : null)),
+        fetchSchedulingSettings(),
       ]);
       const withShifts = new Set(range.shifts.map((sh) => sh.employee_id));
       setEmployees(

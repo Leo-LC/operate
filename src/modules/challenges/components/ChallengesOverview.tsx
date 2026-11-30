@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { MonthPicker, ShopSingleSelect } from "@/components/ui/filters";
+import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import { SalesTargetSettings } from "./SalesTargetSettings";
 import type { LocationOverview } from "@/modules/challenges/overview-data";
 import { buildOverviewPrintHtml } from "@/modules/challenges/exportOverviewHtml";
@@ -985,10 +986,11 @@ function LocationCard({
       : "—";
 
   return (
-    <Card className="overflow-visible p-5">
+    <Card shopName={loc.locationTitle} className="overflow-visible p-5">
       {/* Header: shop identity + total bonus */}
       <div className="flex items-baseline justify-between gap-3">
         <p className="flex min-w-0 items-center gap-1.5 truncate text-[17px] font-semibold tracking-tight text-[var(--fg)]">
+          <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(loc.locationTitle)) ?? undefined} aria-hidden="true" />
           <span className="min-w-0 truncate">{shortName(loc.locationTitle)}</span>
           {hasOverride && !loading && (
             <span
@@ -1194,6 +1196,12 @@ function LocationCard({
   );
 }
 
+// Cache module (clé mois) : l'onglet est démonté à chaque navigation
+// (route-based) — re-entrée instantanée, revalidation en arrière-plan. Les
+// mutations (saisie, refresh all, overrides) repassent par fetchData /
+// fetchOverridesSilent, qui rafraîchissent le cache.
+let challengesOverviewCache: { key: string; data: OverviewData; overrides: OverridesData["overrides"] } | null = null;
+
 export function ChallengesOverview({
   isOwner,
   canManage,
@@ -1223,17 +1231,29 @@ export function ChallengesOverview({
   // `silent` skips the loading flag so a background refresh (after saving a cell)
   // doesn't swap the whole grid into skeleton placeholders mid-edit.
   const fetchData = useCallback(async (m: string, opts?: { silent?: boolean }) => {
-    if (!opts?.silent) setLoading(true);
+    const cached = challengesOverviewCache?.key === m ? challengesOverviewCache : null;
+    if (!opts?.silent) {
+      if (cached) {
+        setData(cached.data);
+        setOverrideRows(cached.overrides);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+    }
     try {
       const [overviewRes, overridesRes] = await Promise.all([
         fetch(`/api/challenges/overview?month=${m}`),
         fetch(`/api/challenges/overrides?month=${m}`),
       ]);
       if (!overviewRes.ok) throw new Error(await overviewRes.text());
-      setData((await overviewRes.json()) as OverviewData);
-      if (overridesRes.ok) {
-        setOverrideRows(((await overridesRes.json()) as OverridesData).overrides ?? []);
-      }
+      const overview = (await overviewRes.json()) as OverviewData;
+      const overrides = overridesRes.ok
+        ? (((await overridesRes.json()) as OverridesData).overrides ?? [])
+        : (cached?.overrides ?? []);
+      setData(overview);
+      setOverrideRows(overrides);
+      challengesOverviewCache = { key: m, data: overview, overrides };
     } catch (e) {
       console.error("[ChallengesOverview] fetch error:", e);
     } finally {
@@ -1244,7 +1264,11 @@ export function ChallengesOverview({
   const fetchOverridesSilent = useCallback(async (m: string) => {
     try {
       const res = await fetch(`/api/challenges/overrides?month=${m}`);
-      if (res.ok) setOverrideRows(((await res.json()) as OverridesData).overrides ?? []);
+      if (res.ok) {
+        const overrides = ((await res.json()) as OverridesData).overrides ?? [];
+        setOverrideRows(overrides);
+        if (challengesOverviewCache?.key === m) challengesOverviewCache.overrides = overrides;
+      }
     } catch (e) {
       console.error("[ChallengesOverview] overrides fetch error:", e);
     }

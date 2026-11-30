@@ -46,6 +46,14 @@ type Preview = {
 const NEW_CATEGORY = "__new__";
 const FIELD: React.CSSProperties = { height: 32, border: "1px solid var(--line)", borderRadius: "var(--r-sm)", background: "var(--surface)", color: "var(--fg)", padding: "0 10px", fontSize: 13, width: "100%" };
 
+// Caches module (clés locationId et month) : la page est démontée à chaque
+// navigation — re-entrée instantanée sur les données déjà chargées,
+// revalidation en arrière-plan. Toutes les mutations repassent par
+// load() / loadSnapshots(), qui rafraîchissent les caches.
+type CostsPayload = { locations: Location[]; costs: Cost[]; salaries: Record<string, number>; employees: Employee[]; categories: CategoryOption[]; canManage: boolean };
+let recurringCostsCache: { key: string; data: CostsPayload } | null = null;
+let monthSnapshotsCache: { key: string; data: { snapshots: Snapshot[]; preview: Preview[] } } | null = null;
+
 export function RecurringCostsClient() {
   const [locationId, setLocationId] = useState("");
   const [locations, setLocations] = useState<Location[]>([]);
@@ -75,15 +83,34 @@ export function RecurringCostsClient() {
   const load = useCallback(async () => {
     const isAll = locationId === "";
     const query = !locationId || isAll ? "" : `?location_id=${locationId}`;
+    const key = query || "";
+    const cached = recurringCostsCache?.key === key ? recurringCostsCache.data : null;
+    if (cached) {
+      setLocations(cached.locations);
+      setCosts(cached.costs);
+      setSalaries(cached.salaries);
+      setEmployees(cached.employees);
+      setCategories(cached.categories);
+      setCanManage(cached.canManage);
+    }
     const response = await fetch(`/api/finance/recurring-costs${query}`, { cache: "no-store" });
     const json = await response.json();
     if (!response.ok) { toast.error(json.error ?? "Unable to load recurring costs"); return; }
-    setLocations(json.locations);
-    setCosts(json.costs ?? []);
-    setSalaries(json.salaries ?? {});
-    setEmployees(json.employees ?? []);
-    setCategories(json.categories ?? []);
-    setCanManage(json.canManage);
+    const data: CostsPayload = {
+      locations: json.locations,
+      costs: json.costs ?? [],
+      salaries: json.salaries ?? {},
+      employees: json.employees ?? [],
+      categories: json.categories ?? [],
+      canManage: json.canManage,
+    };
+    recurringCostsCache = { key, data };
+    setLocations(data.locations);
+    setCosts(data.costs);
+    setSalaries(data.salaries);
+    setEmployees(data.employees);
+    setCategories(data.categories);
+    setCanManage(data.canManage);
     if (!locationId && json.locations?.length) {
       const requested = new URLSearchParams(window.location.search).get("shop");
       if (requested && json.locations.some((l: Location) => l.id === requested)) setLocationId(requested);
@@ -101,11 +128,19 @@ export function RecurringCostsClient() {
     if (!y || !m) return;
     const q = new URLSearchParams({ year: String(y), month: String(m), preview: "1" });
     // For snapshot preview we want all locations unless filtered? Use no location filter to get all
+    const key = selectedMonth;
+    const cached = monthSnapshotsCache?.key === key ? monthSnapshotsCache.data : null;
+    if (cached) {
+      setSnapshots(cached.snapshots);
+      setPreview(cached.preview);
+    }
     const res = await fetch(`/api/finance/monthly-snapshots?${q}`, { cache: "no-store" });
     const json = await res.json();
     if (!res.ok) return;
-    setSnapshots(json.snapshots ?? []);
-    setPreview(json.preview ?? []);
+    const data = { snapshots: (json.snapshots ?? []) as Snapshot[], preview: (json.preview ?? []) as Preview[] };
+    monthSnapshotsCache = { key, data };
+    setSnapshots(data.snapshots);
+    setPreview(data.preview);
   }, [selectedMonth]);
 
   useEffect(() => { void loadSnapshots(); }, [loadSnapshots]);
