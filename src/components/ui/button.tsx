@@ -24,6 +24,8 @@ const buttonVariants = cva(
           "bg-[var(--bad)] text-white border-[var(--bad)] hover:bg-[var(--bad-hover)] focus-visible:ring-[var(--bad)]/30",
         destructive:
           "bg-[var(--bad)] text-white border-[var(--bad)] hover:bg-[var(--bad-hover)] focus-visible:ring-[var(--bad)]/30",
+        success:
+          "bg-[var(--good)] text-white border-[var(--good)] hover:opacity-90 active:opacity-80 focus-visible:ring-[var(--good)]",
         quiet:
           "text-[var(--fg-3)] hover:bg-[var(--row-hover)] hover:text-[var(--fg-2)] focus-visible:ring-[var(--focus-ring)]",
         link: "text-[var(--accent)] underline-offset-4 hover:underline p-0 h-auto",

@@ -36,14 +36,26 @@ const ALL_TABS: TabDef[] = [
  * Tab visibility uses the unified eye-toggle system (`tab:direction.<key>` in
  * module_visibility): masked tabs disappear for non-privileged roles, render
  * dimmed with an eye for owner/admin, and only the owner gets the eye toggle.
+ * The Cash & dépôts tab is additionally gated per user via the
+ * `direction.coffre` sub-permission (Admin › Users › Module Access).
  */
-export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: boolean; userRole?: string }) {
+export function DirectionClient({
+  canSync = true,
+  userRole = "",
+  canSeeCoffre = false,
+}: {
+  canSync?: boolean;
+  userRole?: string;
+  canSeeCoffre?: boolean;
+}) {
   const { isVisible, canSeeHidden } = useUiVisibility();
 
   const [active, setActive] = useState<TabKey>("overview");
 
-  // Tabs the current user may open (the tab bar itself hides/dims masked tabs).
-  const tabsForUser = ALL_TABS.filter((t) => canSeeHidden || isVisible(`tab:direction.${t.value}`));
+  // Tabs that exist for this user: the Cash & dépôts tab requires its
+  // sub-permission; the global eye mask then hides/dims what remains.
+  const existingTabs = ALL_TABS.filter((t) => t.value !== "coffre" || canSeeCoffre);
+  const tabsForUser = existingTabs.filter((t) => canSeeHidden || isVisible(`tab:direction.${t.value}`));
 
   // Ensure active is visible; if not, switch to first visible
   useEffect(() => {
@@ -51,9 +63,9 @@ export function DirectionClient({ canSync = true, userRole = "" }: { canSync?: b
       setActive(tabsForUser[0]?.value ?? "overview");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canSeeHidden, isVisible]);
+  }, [canSeeHidden, isVisible, canSeeCoffre]);
 
-  const controlledTabs: ControlledTab[] = ALL_TABS.map((tab) => ({
+  const controlledTabs: ControlledTab[] = existingTabs.map((tab) => ({
     value: tab.value,
     label: tab.label,
     icon: tab.icon,

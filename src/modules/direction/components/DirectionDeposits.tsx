@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDownIcon, PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -566,50 +566,40 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
 
   return (
     <div className="dir-stack">
-      <div className="dir-panel">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="dir-panel-title">Dépôts aux boss &amp; associés</h3>
-            <p className="mt-0.5 text-[11px] text-[var(--fg-4)]">Virements et versements en espèces</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {canManage && (
-              <Button variant="secondary" onClick={openAdd}>
-                <PlusIcon />
-                Ajouter des dépôts
-              </Button>
-            )}
-            <Button variant="ghost" size="icon" onClick={() => void load(range.from, range.to)} disabled={loading} aria-label="Actualiser les dépôts">
-              <RefreshCwIcon className={loading ? "animate-spin" : ""} />
-            </Button>
-          </div>
-        </div>
-        <div className="flex flex-col gap-3">
-          <DateRangePicker
-            value={range}
-            onChange={(next) => setRange({ from: next.from, to: next.to })}
-            today={today}
-            language="fr"
-            allTime
+      <div className="dir-section">
+        <h2 className="dir-section-title">Dépôts</h2>
+      </div>
+      {/* Barre de filtres sans carte : les sélecteurs pilotent directement le
+          chargement (période + boutiques), le total suit la sélection. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <DateRangePicker
+          value={range}
+          onChange={(next) => setRange({ from: next.from, to: next.to })}
+          today={today}
+          language="fr"
+          allTime
+        />
+        {locations.length > 0 && (
+          <ShopMultiSelect
+            options={locations}
+            selected={selectedShops}
+            onChange={setSelectedShops}
+            allLabel="Toutes les boutiques"
+            getLabel={(loc) => shortShopName(loc.name)}
           />
-          {locations.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <ShopMultiSelect
-                options={locations}
-                selected={selectedShops}
-                onChange={setSelectedShops}
-                allLabel="Toutes les boutiques"
-                getLabel={(loc) => shortShopName(loc.name)}
-              />
-            </div>
-          )}
-        </div>
+        )}
+        {canManage && (
+          <Button variant="success" onClick={openAdd}>
+            <PlusIcon />
+            Ajouter des dépôts
+          </Button>
+        )}
         {data.deposits.length > 0 && (
-          <p className="text-[12px] text-[var(--fg-3)]">
+          <span className="ml-auto text-[12px] text-[var(--fg-3)]">
             Total période&nbsp;:{" "}
             <span className="font-mono font-semibold tabular-nums text-[var(--fg)]">{fmtMoney(periodTotal)}</span>
             {" "}· {data.deposits.length} dépôt{data.deposits.length > 1 ? "s" : ""}
-          </p>
+          </span>
         )}
       </div>
 

@@ -35,6 +35,8 @@ export interface LocationAccess {
 export interface UserPermissions {
   global_role: GlobalRole;
   module_access: ModulePermission[];
+  /** Sub-module grants (keys like "direction.coffre") resolved from user_module_access. */
+  sub_module_access: string[];
   location_access: LocationAccess[];
   /** When true, the user has access to all locations regardless of location_access list */
   all_locations: boolean;

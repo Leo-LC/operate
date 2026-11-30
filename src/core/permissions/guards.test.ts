@@ -4,9 +4,10 @@ import {
   hasAllLocationsAccess,
   hasLocationAccess,
   hasModuleAccess,
+  hasSubModuleAccess,
   isOperationalAdmin,
 } from "./guards";
-import type { ModuleKey } from "./types";
+import type { ModuleKey, UserPermissions } from "./types";
 
 describe("global admin permissions", () => {
   it("grants every operational module without individual access rows", () => {
@@ -53,5 +54,30 @@ describe("global admin permissions", () => {
     expect(hasModuleAccess(permissions, "accounting")).toBe(false);
     expect(hasAllLocationsAccess(permissions)).toBe(true);
     expect(hasLocationAccess(permissions, "any-shop-id")).toBe(true);
+  });
+});
+
+describe("sub-module permissions", () => {
+  const directionWithCoffre = (): UserPermissions => ({
+    global_role: "direction",
+    module_access: [{ module_key: "direction", can_read: true, can_write: false }],
+    sub_module_access: ["direction.coffre"],
+    location_access: [],
+    all_locations: true,
+  });
+
+  it("grants owner/admin without an explicit row", () => {
+    expect(hasSubModuleAccess(derivePermissionsFromRole("owner"), "direction.coffre")).toBe(true);
+    expect(hasSubModuleAccess(derivePermissionsFromRole("admin"), "direction.coffre")).toBe(true);
+  });
+
+  it("requires the explicit row for direction users", () => {
+    expect(hasSubModuleAccess(directionWithCoffre(), "direction.coffre")).toBe(true);
+    const without = { ...directionWithCoffre(), sub_module_access: [] };
+    expect(hasSubModuleAccess(without, "direction.coffre")).toBe(false);
+  });
+
+  it("never leaks other sub-keys", () => {
+    expect(hasSubModuleAccess(directionWithCoffre(), "direction.other")).toBe(false);
   });
 });

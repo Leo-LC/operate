@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authOptions } from "@/lib/auth";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
-import { hasAllLocationsAccess, hasModuleAccess } from "@/core/permissions/guards";
+import { hasAllLocationsAccess, hasModuleAccess, hasSubModuleAccess } from "@/core/permissions/guards";
 import { getUserPermissionsFromSession } from "@/core/permissions/server";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
 
@@ -106,6 +106,11 @@ export async function GET(request: Request) {
   if (!session?.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const perms = await getUserPermissionsFromSession(session);
   if (!hasModuleAccess(perms, "accounting") && !hasModuleAccess(perms, "reports") && !hasModuleAccess(perms, "direction")) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  // Les users `direction` ont en plus besoin de la sous-permission
+  // « direction.coffre » (Admin › Users › Module Access).
+  if (perms.global_role === "direction" && !hasSubModuleAccess(perms, "direction.coffre")) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 

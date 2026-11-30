@@ -375,6 +375,31 @@
   }
 }
 
+/* ── Sections ───────────────────────────────────────────────────────────────
+   Titre de section (Cash / Dépôts) : eyebrow + filet sur toute la largeur,
+   pour séparer visuellement les blocs d'un même onglet. */
+
+.dir-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dir-section::after {
+  content: "";
+  flex: 1;
+  border-top: var(--ui-line-width) solid var(--ui-line);
+}
+
+.dir-section-title {
+  margin: 0;
+  font-size: var(--ui-text-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-fg-3);
+}
+
 /* ── Panels ───────────────────────────────────────────────────────────────── */
 
 .dir-panel {

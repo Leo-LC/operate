@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { DirectionClient } from "@/modules/direction/components/DirectionClient";
 import { getUserPermissionsFromSession } from "@/core/permissions/server";
-import { hasModuleAccess } from "@/core/permissions/guards";
+import { hasModuleAccess, hasSubModuleAccess } from "@/core/permissions/guards";
 import "./direction.css";
 import { isAccessibleForSession } from "@/lib/module-visibility";
 
@@ -17,8 +17,10 @@ export default async function DirectionPage() {
   if (!hasModuleAccess(perms, "direction") && perms.global_role !== "direction") redirect("/home");
   // Masked module (owner eye): owner/admin still access it, others are redirected.
   if (!(await isAccessibleForSession(role, "module:direction"))) redirect("/home");
+  // Onglet Cash & dépôts : owner/admin toujours, sinon sous-permission explicite.
+  const canSeeCoffre = hasSubModuleAccess(perms, "direction.coffre");
 
   const canSync = ["owner", "admin", "direction"].includes(role);
 
-  return <DirectionClient canSync={canSync} userRole={role} />;
+  return <DirectionClient canSync={canSync} userRole={role} canSeeCoffre={canSeeCoffre} />;
 }

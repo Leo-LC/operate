@@ -46,7 +46,7 @@ export async function getUserPermissionsFromDb(
     const global_role = user.global_role as "owner" | "admin" | "member" | "reviewer" | "direction";
 
     if (global_role === "owner" || global_role === "admin") {
-      return { global_role, module_access: [], location_access: [], all_locations: true };
+      return { global_role, module_access: [], sub_module_access: [], location_access: [], all_locations: true };
     }
 
     if (global_role === "reviewer") {
@@ -57,6 +57,7 @@ export async function getUserPermissionsFromDb(
       return {
         global_role: "reviewer",
         module_access: [{ module_key: "reviews", can_read: true, can_write: true }],
+        sub_module_access: [],
         location_access: (locationRows ?? []).map((l) => ({ location_id: l.location_id as string })),
         all_locations: false,
       };
@@ -68,11 +69,13 @@ export async function getUserPermissionsFromDb(
         supabase.from("user_location_access").select("location_id").eq("user_id", userId),
       ]);
       const hasExplicitLocations = (locationRows ?? []).length > 0;
-      let mapped: { module_key: ModuleKey; can_read: boolean; can_write: boolean }[] = (moduleRows ?? []).map((m) => ({
-        module_key: m.module_key as ModuleKey,
-        can_read: m.can_read as boolean,
-        can_write: m.can_write as boolean,
-      }));
+      // Sub-module grants ("direction.coffre"…) live in the same table but are
+      // kept out of the module_access list, which only carries top-level keys.
+      const rows = (moduleRows ?? []) as Array<{ module_key: string; can_read: boolean; can_write: boolean }>;
+      const sub_module_access = rows.filter((m) => m.module_key.includes(".")).map((m) => m.module_key);
+      let mapped = rows
+        .filter((m) => !m.module_key.includes("."))
+        .map((m) => ({ module_key: m.module_key as ModuleKey, can_read: m.can_read, can_write: m.can_write }));
       if (!mapped.some((m) => m.module_key === "direction")) {
         mapped = [...mapped, { module_key: "direction" as ModuleKey, can_read: true, can_write: false }];
       }
@@ -80,6 +83,7 @@ export async function getUserPermissionsFromDb(
       return {
         global_role: "direction",
         module_access: mapped,
+        sub_module_access,
         location_access: (locationRows ?? []).map((l) => ({ location_id: l.location_id as string })),
         all_locations: !hasExplicitLocations,
       };
@@ -90,13 +94,13 @@ export async function getUserPermissionsFromDb(
       supabase.from("user_location_access").select("location_id").eq("user_id", userId),
     ]);
 
+    const memberRows = (moduleRows ?? []) as Array<{ module_key: string; can_read: boolean; can_write: boolean }>;
     return {
       global_role: "member",
-      module_access: (moduleRows ?? []).map((m) => ({
-        module_key: m.module_key as ModuleKey,
-        can_read: m.can_read as boolean,
-        can_write: m.can_write as boolean,
-      })),
+      module_access: memberRows
+        .filter((m) => !m.module_key.includes("."))
+        .map((m) => ({ module_key: m.module_key as ModuleKey, can_read: m.can_read, can_write: m.can_write })),
+      sub_module_access: memberRows.filter((m) => m.module_key.includes(".")).map((m) => m.module_key),
       location_access: (locationRows ?? []).map((l) => ({ location_id: l.location_id as string })),
       all_locations: false,
     };

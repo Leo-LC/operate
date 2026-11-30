@@ -134,6 +134,9 @@ export function DirectionCashSafes({ canSync = false }: { canSync?: boolean }) {
 
   return (
     <div className="dir-stack">
+      <div className="dir-section">
+        <h2 className="dir-section-title">Cash</h2>
+      </div>
       <div className="flex items-center justify-end gap-3">
         {data.lastUpdatedAt && (
           <span className="text-[11px] text-[var(--fg-4)]">
@@ -141,7 +144,7 @@ export function DirectionCashSafes({ canSync = false }: { canSync?: boolean }) {
           </span>
         )}
         {canSync && (
-          <Button variant="secondary" onClick={() => void syncSheets()} disabled={syncing || loading}>
+          <Button variant="success" onClick={() => void syncSheets()} disabled={syncing || loading}>
             <RefreshCwIcon className={syncing || loading ? "animate-spin" : ""} />
             Mettre à jour les montants
           </Button>

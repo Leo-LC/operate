@@ -6,6 +6,7 @@ function permissions(overrides: Partial<UserPermissions>): UserPermissions {
   return {
     global_role: "member",
     module_access: [],
+    sub_module_access: [],
     location_access: [],
     all_locations: false,
     ...overrides,

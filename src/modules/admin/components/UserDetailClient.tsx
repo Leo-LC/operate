@@ -19,6 +19,14 @@ const ROLE_OPTIONS = [
   { value: "direction", label: "Direction" },
 ];
 
+/**
+ * Sub-module grants, nested under a module (module_key "module.sub").
+ * Only shown for the roles they apply to.
+ */
+const SUB_MODULES: Array<{ key: string; label: string; forRole: string }> = [
+  { key: "direction.coffre", label: "direction › Cash & dépôts", forRole: "direction" },
+];
+
 interface UserDetailClientProps {
   user: AdminUser;
   allLocations: AdminLocation[];
@@ -84,7 +92,7 @@ export function UserDetailClient({ user: initialUser, allLocations }: UserDetail
     }
   }
 
-  async function handleGrantModule(moduleKey: ModuleKey, canWrite: boolean) {
+  async function handleGrantModule(moduleKey: string, canWrite: boolean) {
     const res = await fetch(`/api/admin/users/${user.id}/modules`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -106,7 +114,7 @@ export function UserDetailClient({ user: initialUser, allLocations }: UserDetail
     toast.success(`${moduleKey} access granted`);
   }
 
-  async function handleRevokeModule(moduleKey: ModuleKey) {
+  async function handleRevokeModule(moduleKey: string) {
     const res = await fetch(`/api/admin/users/${user.id}/modules`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
@@ -356,6 +364,36 @@ export function UserDetailClient({ user: initialUser, allLocations }: UserDetail
             );
           })}
         </div>
+
+        {/* Sub-module grants, nested under their module (per-user tab access). */}
+        {SUB_MODULES.filter((sub) => sub.forRole === user.global_role).length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, paddingTop: 4, borderTop: "1px solid var(--line-2)" }}>
+            {SUB_MODULES.filter((sub) => sub.forRole === user.global_role).map((sub) => {
+              const granted = hasFullAccess || grantedModuleKeys.has(sub.key as ModuleKey);
+              const locked = hasFullAccess;
+              return (
+                <label
+                  key={sub.key}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 8,
+                    borderRadius: "var(--r-sm)",
+                    border: `1px solid ${granted ? "var(--bronze)" : "var(--line)"}`,
+                    padding: "4px 12px", fontSize: 12, fontWeight: 500, cursor: locked ? "default" : "pointer",
+                    background: granted ? "var(--bronze-soft)" : "var(--bg)",
+                    color: granted ? "var(--bronze)" : "var(--fg-4)",
+                    opacity: locked ? 0.6 : 1,
+                    transition: "all 150ms",
+                  }}
+                  title={`Accès à l'onglet ${sub.label.split("›")[1]?.trim() ?? sub.key} (granularité par utilisateur)`}
+                >
+                  <input type="checkbox" className="sr-only" checked={granted} disabled={locked}
+                    onChange={() => !locked && (granted ? void handleRevokeModule(sub.key) : void handleGrantModule(sub.key, false))} />
+                  {sub.label}
+                </label>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Location access */}

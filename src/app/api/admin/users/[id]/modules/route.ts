@@ -8,6 +8,9 @@ const VALID_MODULES: ModuleKey[] = [
   "reviews", "documents", "animals", "schedules", "accounting", "reports", "contacts", "wiki", "brand", "loyverse", "loyverse_preview", "challenges", "attendance", "payments", "direction",
 ];
 
+/** Sub-module grants (module_key avec un point) — cf. direction.coffre. */
+const VALID_SUB_MODULES = ["direction.coffre"];
+
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -36,7 +39,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  if (!VALID_MODULES.includes(body.module_key as ModuleKey)) {
+  if (!VALID_MODULES.includes(body.module_key as ModuleKey) && !VALID_SUB_MODULES.includes(body.module_key)) {
     return Response.json({ error: "Invalid module_key" }, { status: 400 });
   }
 
