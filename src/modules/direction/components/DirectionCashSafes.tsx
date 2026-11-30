@@ -67,6 +67,11 @@ function LoadingView() {
   );
 }
 
+// Cache module : le composant est démonté à chaque changement d'onglet —
+// sans cache, chaque retour sur l'onglet refetch tout. On réaffiche
+// immédiatement les données déjà chargées et on revalide en arrière-plan.
+let cashSafesCache: CashSafesData | null = null;
+
 // ── Modale d'ajustement (owner) ──────────────────────────────────────
 const ADJ_INPUT =
   "w-full rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface-2)] px-2 py-1.5 text-[12px] text-[var(--fg)] outline-none transition-colors focus:border-[var(--accent)] focus:bg-[var(--surface)]";
@@ -278,21 +283,23 @@ function CashAdjustModal({
 
 /** Tab Coffre — uniquement l'état du coffre de chaque boutique à date. */
 export function DirectionCashSafes({ canSync = false, canAdjust = false }: { canSync?: boolean; canAdjust?: boolean }) {
-  const [data, setData] = useState<CashSafesData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<CashSafesData | null>(cashSafesCache);
+  const [loading, setLoading] = useState(cashSafesCache === null);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [adjustShopId, setAdjustShopId] = useState<string | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
+    if (!cashSafesCache) setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/direction/cash-safes", { cache: "no-store", signal });
       if (!res.ok) {
         throw new Error(res.status === 403 ? "Vous n’avez pas accès à ces chiffres." : "Impossible de charger le coffre.");
       }
-      setData((await res.json()) as CashSafesData);
+      const json = (await res.json()) as CashSafesData;
+      cashSafesCache = json;
+      setData(json);
     } catch (loadError) {
       if ((loadError as Error).name !== "AbortError") {
         setError(loadError instanceof Error ? loadError.message : "Impossible de charger le coffre.");

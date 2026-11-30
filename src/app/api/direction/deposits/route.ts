@@ -123,7 +123,9 @@ export async function GET(request: Request) {
   }
 
   const supabase = getSupabaseServerClient();
-  const [{ data: locsData }, { data: peopleData }, { data: peopleShopsData }, { data: peopleBanksData }] = await Promise.all([
+  // Tout en parallèle : boss_deposits ne dépend d'aucune autre requête
+  // (filtrage boutique appliqué après coup côté serveur).
+  const [{ data: locsData }, { data: peopleData }, { data: peopleShopsData }, { data: peopleBanksData }, { data: rowsData, error }] = await Promise.all([
     supabase
       .from("locations")
       .select("id, name")
@@ -138,7 +140,15 @@ export async function GET(request: Request) {
       .order("name"),
     supabase.from("top_level_people_shops").select("person_id, location_id"),
     supabase.from("top_level_people_bank_accounts").select("person_id, bank, label, account_number").order("created_at"),
+    supabase
+      .from("boss_deposits")
+      .select("id, location_id, entry_date, person_id, person, bank, amount, comment")
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .gte("entry_date", from)
+      .lte("entry_date", to)
+      .order("entry_date", { ascending: false }),
   ]);
+  if (error) return Response.json({ error: error.message }, { status: 500 });
 
   const allLocations = ((locsData ?? []) as { id: string; name: string }[]).filter((l) =>
     hasAllLocationsAccess(perms) ? true : perms.location_access.some((a) => a.location_id === l.id),
@@ -175,15 +185,6 @@ export async function GET(request: Request) {
       bankAccounts: banksByPerson.get(id) ?? [],
     };
   });
-
-  const { data: rowsData, error } = await supabase
-    .from("boss_deposits")
-    .select("id, location_id, entry_date, person_id, person, bank, amount, comment")
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .gte("entry_date", from)
-    .lte("entry_date", to)
-    .order("entry_date", { ascending: false });
-  if (error) return Response.json({ error: error.message }, { status: 500 });
 
   const nameById = new Map(allLocations.map((l) => [l.id, l.name]));
   const deposits = ((rowsData ?? []) as Array<Record<string, unknown>>)

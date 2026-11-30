@@ -36,39 +36,43 @@ export async function GET() {
   const yesterday = bangkokYesterday();
   const supabase = getSupabaseServerClient();
 
-  const { data: locsData } = await supabase
-    .from("locations")
-    .select("id, name")
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .eq("is_active", true)
-    .order("name");
+  // Requêtes indépendantes en parallèle : locations, daily_entries (90 j) et
+  // ajustements ne dépendent pas l'une de l'autre — la latence de l'onglet
+  // est le max des trois, pas leur somme.
+  const [locsRes, entriesRes, adjRes] = await Promise.all([
+    supabase
+      .from("locations")
+      .select("id, name")
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("daily_entries")
+      .select(["location_id", "entry_date", "updated_at", ...REAL_ENTRY_FIELDS].join(", "))
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .gte("entry_date", bangkokOffsetDate(-89))
+      .lte("entry_date", yesterday)
+      .order("entry_date"),
+    supabase
+      .from("direction_cash_adjustments")
+      .select("location_id, delta"),
+  ]);
+  if (entriesRes.error) return Response.json({ error: entriesRes.error.message }, { status: 500 });
 
-  const allLocations = ((locsData ?? []) as { id: string; name: string }[]).filter((l) =>
+  const allLocations = ((locsRes.data ?? []) as { id: string; name: string }[]).filter((l) =>
     hasAllLocationsAccess(perms) ? true : perms.location_access.some((a) => a.location_id === l.id),
   );
 
-  const { data: rowsData, error } = await supabase
-    .from("daily_entries")
-    .select(["location_id", "entry_date", "updated_at", ...REAL_ENTRY_FIELDS].join(", "))
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .gte("entry_date", bangkokOffsetDate(-89))
-    .lte("entry_date", yesterday)
-    .order("entry_date");
-  if (error) return Response.json({ error: error.message }, { status: 500 });
-
   // Dernière vraie saisie par boutique — règle pure testée dans lib/freshness.
-  const byLocation = lastRealEntryByShop((rowsData ?? []) as unknown as FreshnessRow[], yesterday);
+  const byLocation = lastRealEntryByShop((entriesRes.data ?? []) as unknown as FreshnessRow[], yesterday);
 
   // Ajustements owner (mouvements virtuels signés sur l'affiché) : l'affiché
   // les inclut pour tous les rôles ; le détail (réel / ajustement total)
   // n'est renvoyé qu'au owner — la direction ne doit pas voir les retraits
   // virtuels.
   const isOwner = perms.global_role === "owner";
-  const { data: adjData } = await supabase
-    .from("direction_cash_adjustments")
-    .select("location_id, delta");
   const adjSums = new Map<string, number>();
-  for (const row of adjData ?? []) {
+  for (const row of adjRes.data ?? []) {
     const key = String(row.location_id);
     adjSums.set(key, (adjSums.get(key) ?? 0) + Number(row.delta));
   }

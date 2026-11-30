@@ -77,6 +77,11 @@ function LoadingView() {
   );
 }
 
+// Cache module clé par période : le composant est démonté à chaque changement
+// d'onglet — re-entrer affiche immédiatement les données déjà chargées pour la
+// période, revalidation en arrière-plan.
+let depositsCache: { key: string; data: DepositsData } | null = null;
+
 // ── Saisie en tableau (owner) ────────────────────────────────────────
 interface GridRow {
   key: number;
@@ -435,8 +440,10 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
   const defaultRange = useMemo(() => ({ from: monthStartToday(), to: today }), [today]);
   const [range, setRange] = useState(defaultRange);
   const { selectedShops, setSelectedShops } = useDirectionShops();
-  const [data, setData] = useState<DepositsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DepositsData | null>(() =>
+    depositsCache?.key === `${defaultRange.from}:${defaultRange.to}` ? depositsCache.data : null,
+  );
+  const [loading, setLoading] = useState(data === null);
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<Deposit | null>(null);
@@ -447,7 +454,15 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
 
   const load = useCallback(
     async (from: string, to: string, signal?: AbortSignal) => {
-      setLoading(true);
+      // Cache période : affichage immédiat si déjà chargé, refetch en fond.
+      const key = `${from}:${to}`;
+      const cached = depositsCache?.key === key ? depositsCache.data : null;
+      if (cached) {
+        setData(cached);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       setError(null);
       // Toujours toutes les boutiques : le filtre shop est appliqué côté
       // client (visibleDeposits), la sélection d'une boutique est donc
@@ -457,7 +472,9 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
         if (!res.ok) {
           throw new Error(res.status === 403 ? "Vous n’avez pas accès à ces chiffres." : "Impossible de charger les dépôts.");
         }
-        setData((await res.json()) as DepositsData);
+        const json = (await res.json()) as DepositsData;
+        depositsCache = { key, data: json };
+        setData(json);
       } catch (loadError) {
         if ((loadError as Error).name !== "AbortError") {
           setError(loadError instanceof Error ? loadError.message : "Impossible de charger les dépôts.");
