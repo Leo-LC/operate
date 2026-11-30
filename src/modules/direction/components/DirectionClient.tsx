@@ -20,12 +20,12 @@ type TabKey = "overview" | "coffre" | "loyverse" | "comparaison" | "daily" | "de
 type TabDef = { value: TabKey; label: string; icon: React.ElementType };
 
 const ALL_TABS: TabDef[] = [
-  // La Vue d'ensemble a absorbé l'ancien onglet Dashboard (une seule lecture,
-  // chiffres saisis des accounting sheets) — elle ouvre le module.
-  { value: "overview", label: "Vue d'ensemble", icon: LayoutDashboardIcon },
-  // Cash & dépôts : soldes de coffre par boutique + dépôts aux boss & associés.
-  { value: "coffre", label: "Cash & Dépôts", icon: VaultIcon },
   { value: "loyverse", label: "Loyverse", icon: PlugIcon },
+  // Cash & Dépôts : soldes de coffre par boutique + dépôts aux boss & associés.
+  { value: "coffre", label: "Cash & Dépôts", icon: VaultIcon },
+  // La Vue d'ensemble a absorbé l'ancien onglet Dashboard (une seule lecture,
+  // chiffres saisis des accounting sheets).
+  { value: "overview", label: "Vue d'ensemble", icon: LayoutDashboardIcon },
   { value: "comparaison", label: "Comparaison", icon: BarChart3Icon },
   { value: "daily", label: "Résultat quotidien", icon: CalculatorIcon },
   { value: "details", label: "Détails", icon: LayersIcon },
@@ -50,7 +50,8 @@ export function DirectionClient({
 }) {
   const { isVisible, canSeeHidden } = useUiVisibility();
 
-  const [active, setActive] = useState<TabKey>("overview");
+  // Loyverse est le premier onglet : c'est là que le module s'ouvre.
+  const [active, setActive] = useState<TabKey>("loyverse");
 
   // Tabs that exist for this user: the Cash & dépôts tab requires its
   // sub-permission; the global eye mask then hides/dims what remains.
