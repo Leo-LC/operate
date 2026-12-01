@@ -47,6 +47,37 @@ function isMissingColumn(error: { message: string }): boolean {
   return /location_uuid/.test(error.message);
 }
 
+/**
+ * PostgREST silently caps every response (Supabase default max-rows = 1000).
+ * November 2026 alone holds ~1,200 cached reviews, so a single unpaginated
+ * read drops the shops whose rows sort past the cap — Laguna's card showed
+ * "No data" for Nov 2026 because all its rows fell outside the first 1000.
+ * Page through a select query until exhausted; on error, return the first
+ * error so callers can keep their fallback logic.
+ */
+interface PagedResult<Row> {
+  data: Row[];
+  error: { message: string } | null;
+}
+
+type PageFetch<Row> = (
+  from: number,
+  to: number,
+) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
+
+const PAGE_SIZE = 1000;
+
+export async function selectAllPages<Row>(buildPage: PageFetch<Row>): Promise<PagedResult<Row>> {
+  const out: Row[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await buildPage(from, from + PAGE_SIZE - 1);
+    if (error) return { data: [], error: { message: error.message } };
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return { data: out, error: null };
+}
+
 export interface GbpRatingRow extends ReviewJoinRow {
   average_rating: number;
   total_review_count: number;
@@ -61,32 +92,46 @@ const RATINGS_LEGACY =
 export async function selectGbpRatings(
   supabase: SupabaseClient,
 ): Promise<GbpRatingRow[]> {
-  const attempt = await supabase
-    .from("location_gbp_ratings")
-    .select(RATINGS_WITH_UUID)
-    .eq("organization_id", DEFAULT_ORG_ID);
+  const attempt = await selectAllPages<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("location_gbp_ratings")
+      .select(RATINGS_WITH_UUID)
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .range(from, to),
+  );
   if (!attempt.error) {
-    return ((attempt.data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-      location_id: String(r.location_id),
-      location_uuid: (r.location_uuid as string | null) ?? null,
-      location_title: String(r.location_title),
-      average_rating: Number(r.average_rating),
-      total_review_count: Number(r.total_review_count),
-    }));
+    return attempt.data.map(mapRatingRow);
   }
   if (!isMissingColumn(attempt.error)) throw new Error(attempt.error.message);
-  const fallback = await supabase
-    .from("location_gbp_ratings")
-    .select(RATINGS_LEGACY)
-    .eq("organization_id", DEFAULT_ORG_ID);
+  const fallback = await selectAllPages<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("location_gbp_ratings")
+      .select(RATINGS_LEGACY)
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .range(from, to),
+  );
   if (fallback.error) throw new Error(fallback.error.message);
-  return ((fallback.data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+  return fallback.data.map(mapRatingRow);
+}
+
+function mapRatingRow(r: Record<string, unknown>): GbpRatingRow {
+  return {
     location_id: String(r.location_id),
-    location_uuid: null,
+    location_uuid: (r.location_uuid as string | null) ?? null,
     location_title: String(r.location_title),
     average_rating: Number(r.average_rating),
     total_review_count: Number(r.total_review_count),
-  }));
+  };
+}
+
+function mapReviewRow(r: Record<string, unknown>): CachedReviewRow {
+  return {
+    location_id: String(r.location_id),
+    location_uuid: (r.location_uuid as string | null) ?? null,
+    location_title: String(r.location_title),
+    star_rating: Number(r.star_rating),
+    synced_at: String(r.synced_at),
+  };
 }
 
 export interface CachedReviewRow extends ReviewJoinRow {
@@ -104,34 +149,28 @@ export async function selectReviewsCache(
   rangeStart: string,
   rangeEnd: string,
 ): Promise<CachedReviewRow[]> {
-  const attempt = await supabase
-    .from("reviews_cache")
-    .select(REVIEWS_WITH_UUID)
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .gte("create_time", rangeStart)
-    .lt("create_time", rangeEnd);
+  const attempt = await selectAllPages<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("reviews_cache")
+      .select(REVIEWS_WITH_UUID)
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .gte("create_time", rangeStart)
+      .lt("create_time", rangeEnd)
+      .range(from, to),
+  );
   if (!attempt.error) {
-    return ((attempt.data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-      location_id: String(r.location_id),
-      location_uuid: (r.location_uuid as string | null) ?? null,
-      location_title: String(r.location_title),
-      star_rating: Number(r.star_rating),
-      synced_at: String(r.synced_at),
-    }));
+    return attempt.data.map(mapReviewRow);
   }
   if (!isMissingColumn(attempt.error)) throw new Error(attempt.error.message);
-  const fallback = await supabase
-    .from("reviews_cache")
-    .select(REVIEWS_LEGACY)
-    .eq("organization_id", DEFAULT_ORG_ID)
-    .gte("create_time", rangeStart)
-    .lt("create_time", rangeEnd);
+  const fallback = await selectAllPages<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("reviews_cache")
+      .select(REVIEWS_LEGACY)
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .gte("create_time", rangeStart)
+      .lt("create_time", rangeEnd)
+      .range(from, to),
+  );
   if (fallback.error) throw new Error(fallback.error.message);
-  return ((fallback.data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-    location_id: String(r.location_id),
-    location_uuid: null,
-    location_title: String(r.location_title),
-    star_rating: Number(r.star_rating),
-    synced_at: String(r.synced_at),
-  }));
+  return fallback.data.map(mapReviewRow);
 }

@@ -2,6 +2,7 @@ import { getOrganizationAccessToken } from "@/lib/google-token";
 import { LOCATION_NAMES, DEFAULT_ORG_ID, REVIEWS_BASE, EXCLUDED_LOCATION_IDS } from "@/lib/constants";
 import { fetchAllLocationsAcrossAccounts, gbpShortName, getActiveLocationExternalIds, getActiveLocations } from "@/lib/google-business";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
+import { selectAllPages } from "@/modules/challenges/lib/review-location";
 import type { Review } from "@/types/review";
 
 const STAR_RATING_MAP: Record<string, number> = {
@@ -143,11 +144,15 @@ export async function syncReviews(opts: ReviewsSyncOptions = {}): Promise<Review
   // with no cached rows fetch their entire history (brand-new shop archive).
   const watermarks = new Map<string, number>();
   if (!full) {
-    const { data: wmRows } = await supabase
-      .from("reviews_cache")
-      .select("location_id, create_time")
-      .eq("organization_id", DEFAULT_ORG_ID);
-    for (const row of (wmRows ?? []) as Array<{ location_id: string; create_time: string }>) {
+    const wmRows = await selectAllPages<{ location_id: string; create_time: string }>((from, to) =>
+      supabase
+        .from("reviews_cache")
+        .select("location_id, create_time")
+        .eq("organization_id", DEFAULT_ORG_ID)
+        .range(from, to),
+    );
+    if (wmRows.error) throw new Error(wmRows.error.message);
+    for (const row of wmRows.data) {
       const t = Date.parse(row.create_time);
       if (Number.isNaN(t)) continue;
       const prev = watermarks.get(row.location_id);
@@ -270,13 +275,18 @@ export async function syncReviews(opts: ReviewsSyncOptions = {}): Promise<Review
   // All-time rating stats, aggregated from the cache itself (NOT the fetched
   // subset — under incremental mode it only holds recent pages, and the
   // challenges "Review rating" metric needs the all-time snapshot). Read
-  // after the writes above so freshly synced rows are included.
-  const { data: cacheRows } = await supabase
-    .from("reviews_cache")
-    .select("location_id, star_rating")
-    .eq("organization_id", DEFAULT_ORG_ID);
+  // after the writes above so freshly synced rows are included. Paged — the
+  // cache now exceeds PostgREST's 1000-row response cap.
+  const cacheRows = await selectAllPages<{ location_id: string; star_rating: number }>((from, to) =>
+    supabase
+      .from("reviews_cache")
+      .select("location_id, star_rating")
+      .eq("organization_id", DEFAULT_ORG_ID)
+      .range(from, to),
+  );
+  if (cacheRows.error) throw new Error(cacheRows.error.message);
   const agg = new Map<string, { ratingSum: number; count: number }>();
-  for (const row of (cacheRows ?? []) as Array<{ location_id: string; star_rating: number }>) {
+  for (const row of cacheRows.data) {
     const cur = agg.get(row.location_id) ?? { ratingSum: 0, count: 0 };
     cur.ratingSum += row.star_rating;
     cur.count += 1;
