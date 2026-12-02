@@ -38,12 +38,6 @@ export interface LocationOverview {
 
   entryCount: number | null;
   snacksSold: number | null;
-  entryCountP1: number | null;
-  entryCountP2: number | null;
-  entryCountP3: number | null;
-  snacksSoldP1: number | null;
-  snacksSoldP2: number | null;
-  snacksSoldP3: number | null;
 
   revenue: {
     amount: number | null;
@@ -113,7 +107,7 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
       .lt("entry_date", `${year}-${String(monthNum === 12 ? 1 : monthNum + 1).padStart(2, "0")}-01`),
     supabase
       .from("challenge_counters")
-      .select("location_id, entry_count, snacks_sold, period")
+      .select("location_id, entry_count, snacks_sold")
       .eq("organization_id", DEFAULT_ORG_ID)
       .eq("month", month),
     supabase
@@ -184,46 +178,14 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
   type EntryInputs = {
     entryCount: number | null;
     snacksSold: number | null;
-    entryCountP1: number | null;
-    entryCountP2: number | null;
-    entryCountP3: number | null;
-    snacksSoldP1: number | null;
-    snacksSoldP2: number | null;
-    snacksSoldP3: number | null;
   };
   const entriesByLoc = new Map<string, EntryInputs>();
   for (const r of entriesResult.data ?? []) {
-    const period = (r as { location_id: string; entry_count: number | null; snacks_sold: number | null; period: number }).period;
     const canonicalId = uuidToGbp.get(r.location_id) ?? r.location_id;
-    const existing = entriesByLoc.get(canonicalId) ?? {
-      entryCount: null,
-      snacksSold: null,
-      entryCountP1: null,
-      entryCountP2: null,
-      entryCountP3: null,
-      snacksSoldP1: null,
-      snacksSoldP2: null,
-      snacksSoldP3: null,
-    };
-    const ec = r.entry_count as number | null;
-    const ss = (r.snacks_sold ?? null) as number | null;
-    if (period === 1) {
-      existing.entryCountP1 = ec;
-      existing.snacksSoldP1 = ss;
-    } else if (period === 2) {
-      existing.entryCountP2 = ec;
-      existing.snacksSoldP2 = ss;
-    } else {
-      existing.entryCountP3 = ec;
-      existing.snacksSoldP3 = ss;
-    }
-    const sumEc = (existing.entryCountP1 ?? 0) + (existing.entryCountP2 ?? 0) + (existing.entryCountP3 ?? 0);
-    const sumSs = (existing.snacksSoldP1 ?? 0) + (existing.snacksSoldP2 ?? 0) + (existing.snacksSoldP3 ?? 0);
-    existing.entryCount =
-      existing.entryCountP1 !== null || existing.entryCountP2 !== null || existing.entryCountP3 !== null ? sumEc : null;
-    existing.snacksSold =
-      existing.snacksSoldP1 !== null || existing.snacksSoldP2 !== null || existing.snacksSoldP3 !== null ? sumSs : null;
-    entriesByLoc.set(canonicalId, existing);
+    entriesByLoc.set(canonicalId, {
+      entryCount: (r.entry_count ?? null) as number | null,
+      snacksSold: (r.snacks_sold ?? null) as number | null,
+    });
   }
 
   const gbpByLoc = new Map(
@@ -255,12 +217,6 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
     const inputs = entriesByLoc.get(locationId) ?? {
       entryCount: null,
       snacksSold: null,
-      entryCountP1: null,
-      entryCountP2: null,
-      entryCountP3: null,
-      snacksSoldP1: null,
-      snacksSoldP2: null,
-      snacksSoldP3: null,
     };
     const gbp = gbpByLoc.get(locationId);
     const rev = revByLoc.get(locationId);
@@ -342,12 +298,6 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
       opexSum,
       entryCount,
       snacksSold,
-      entryCountP1: inputs.entryCountP1,
-      entryCountP2: inputs.entryCountP2,
-      entryCountP3: inputs.entryCountP3,
-      snacksSoldP1: inputs.snacksSoldP1,
-      snacksSoldP2: inputs.snacksSoldP2,
-      snacksSoldP3: inputs.snacksSoldP3,
       revenue: {
         amount: salesNetIncVat,
         threshold: revenueThreshold,

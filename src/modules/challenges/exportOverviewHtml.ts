@@ -2,7 +2,6 @@ import type { LocationOverview } from "@/modules/challenges/overview-data";
 import {
   CHALLENGE_LABELS,
   LEGEND_ITEMS,
-  PERIOD_LABELS,
   TEAM_CHALLENGE_LABELS,
   TEAM_LEGEND_ITEMS,
 } from "./labels";
@@ -25,7 +24,7 @@ import {
   buildReviewRatingContext,
 } from "./metric-context";
 
-const MERCH_TIER_LABELS = ["—", "7%+ (P1)", "8%+ (P2)", "9%+ (P3)"];
+const MERCH_TIER_LABELS = ["—", "7%+", "8%+", "9%+"];
 
 function escHtml(s: string): string {
   return s
@@ -290,19 +289,8 @@ function buildLocationBlock(loc: LocationOverview, teamMode?: boolean, adjustedI
     })
     .join("");
 
-  const periodRows = ([0, 1, 2] as const)
-    .map((i) => {
-      const entries = [loc.entryCountP1, loc.entryCountP2, loc.entryCountP3][i];
-      const snacks = [loc.snacksSoldP1, loc.snacksSoldP2, loc.snacksSoldP3][i];
-      return `<tr>
-        <td>${escHtml(PERIOD_LABELS.table[i])}</td>
-        <td class="num">${entries !== null ? fmt(entries, 0) : "—"}</td>
-        <td class="num">${snacks !== null ? fmt(snacks, 0) : "—"}</td>
-      </tr>`;
-    })
-    .join("");
-
   const visitorLabel = teamMode ? TEAM_CHALLENGE_LABELS.visitorCounts : CHALLENGE_LABELS.visitorCounts;
+  const visitorLine = `${loc.entryCount !== null ? fmt(loc.entryCount, 0) : "—"} visitors · ${loc.snacksSold !== null ? fmt(loc.snacksSold, 0) : "—"} animal food sold`;
 
   return `<div class="location-block">
     <h2>${name} — <span class="${totalBonusCls}">${loc.totalBonus.toLocaleString()} ฿</span>${adjustedTag}</h2>
@@ -312,10 +300,7 @@ function buildLocationBlock(loc: LocationOverview, teamMode?: boolean, adjustedI
       <tbody>${metricRows}</tbody>
     </table>
     <h3>${escHtml(visitorLabel)}</h3>
-    <table class="detail-table">
-      <thead><tr><th>Period</th><th>Visitors</th><th>Animal food sold</th></tr></thead>
-      <tbody>${periodRows}</tbody>
-    </table>
+    <p class="muted">${escHtml(visitorLine)}</p>
   </div>`;
 }
 

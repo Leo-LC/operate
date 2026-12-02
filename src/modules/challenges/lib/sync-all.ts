@@ -1,7 +1,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getOrganizationAccessToken } from "@/lib/google-token";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
-import { bangkokNow, bangkokToday, bangkokDates, bangkokMonth, previousMonth } from "@/lib/dates";
+import { bangkokToday, bangkokDates, bangkokMonth, previousMonth } from "@/lib/dates";
 import { importLocationFromSheet } from "@/app/api/accounting/import-sheets/lib";
 import { syncAllLoyverse } from "@/modules/loyverse/lib/sync";
 import { isWriteBackEnabled, writeBackForDates } from "@/modules/loyverse/lib/write-back";
@@ -181,10 +181,12 @@ export async function syncAllChallenges(opts?: {
     } else {
       const month = bangkokMonth();
       // Months to recompute: every month spanned by the retro range, else the
-      // current month (+ previous when early-month, as J-1 belongs to it).
+      // current month + previous month. The backfill covers the last 30 days,
+      // so a previous-month gap can be filled any day of the current month —
+      // always recompute both, counters read local snapshots only (cheap).
       const months = retroDates
         ? Array.from(new Set(retroDates.map((d) => d.slice(0, 7))))
-        : [month, ...(bangkokNow().getUTCDate() <= 3 ? [previousMonth(month)] : [])];
+        : [month, previousMonth(month)];
       let upserted = 0;
       const errors: string[] = [];
       for (const m of months) {

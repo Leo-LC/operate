@@ -1,12 +1,6 @@
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
 
-function periodForDay(day: number): 1 | 2 | 3 {
-  if (day <= 10) return 1;
-  if (day <= 20) return 2;
-  return 3;
-}
-
 export type ChallengesSyncResult = {
   month: string;
   dryRun: boolean;
@@ -14,7 +8,7 @@ export type ChallengesSyncResult = {
   location_skipped: number;
   location_exists_overwritten: number;
   errors: string[];
-  details: Array<{ location_id: string; location_name: string | null; period: 1 | 2 | 3; entry_count: number; snacks_sold: number; action: "upserted" | "skipped" | "exists_skip" | "error"; error?: string }>;
+  details: Array<{ location_id: string; location_name: string | null; entry_count: number; snacks_sold: number; action: "upserted" | "skipped" | "exists_skip" | "error"; error?: string }>;
 };
 
 export async function syncChallengesFromLoyverse(
@@ -27,7 +21,7 @@ export async function syncChallengesFromLoyverse(
 
   const supabase = getSupabaseServerClient();
   const monthStart = `${month}-01`;
-  const nextMonth = month === "12" ? `${Number(month.slice(0, 4)) + 1}-01-01` : `${month.slice(0, 5)}${String(Number(month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
+  const nextMonth = month.slice(5, 7) === "12" ? `${Number(month.slice(0, 4)) + 1}-01-01` : `${month.slice(0, 7)}${String(Number(month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
 
   const [snapRes, locRes] = await Promise.all([
     supabase.from("loyverse_daily_snapshots").select("location_id, date, tickets_sold, snacks_sold").gte("date", monthStart).lt("date", nextMonth),
@@ -37,18 +31,15 @@ export async function syncChallengesFromLoyverse(
 
   const locNames = new Map((locRes.data ?? []).map((l) => [l.id as string, l.name as string]));
 
-  // Agrège Loyverse par location/period
-  const agg = new Map<string, { location_id: string; period: 1 | 2 | 3; entry_count: number; snacks_sold: number }>();
+  // Agrège Loyverse par location — totaux du mois entier (snapshots quotidiens).
+  const agg = new Map<string, { location_id: string; entry_count: number; snacks_sold: number }>();
   for (const snap of snapRes.data ?? []) {
     const locId = snap.location_id as string | null;
     if (!locId) continue;
-    const day = Number((snap.date as string).slice(8, 10));
-    const period = periodForDay(day);
-    const key = `${locId}|${period}`;
     const ec = Number((snap as { tickets_sold?: number }).tickets_sold ?? 0);
     const ss = Number(snap.snacks_sold ?? 0);
-    const prev = agg.get(key);
-    if (prev) { prev.entry_count += ec; prev.snacks_sold += ss; } else agg.set(key, { location_id: locId, period, entry_count: ec, snacks_sold: ss });
+    const prev = agg.get(locId);
+    if (prev) { prev.entry_count += ec; prev.snacks_sold += ss; } else agg.set(locId, { location_id: locId, entry_count: ec, snacks_sold: ss });
   }
 
   const result: ChallengesSyncResult = {
@@ -69,7 +60,6 @@ export async function syncChallengesFromLoyverse(
         .eq("organization_id", DEFAULT_ORG_ID)
         .eq("location_id", a.location_id)
         .eq("month", month)
-        .eq("period", a.period)
         .maybeSingle();
 
       const exists = !!existing;
@@ -84,10 +74,10 @@ export async function syncChallengesFromLoyverse(
           // Mais si les valeurs Loyverse sont identiques, on considère skipped, sinon on note qu'on aurait écrasé
           if (existingEc === a.entry_count && existingSs === a.snacks_sold) {
             result.location_skipped++;
-            result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, period: a.period, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "skipped" });
+            result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "skipped" });
           } else {
             result.location_exists_overwritten++;
-            result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, period: a.period, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "exists_skip" });
+            result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "exists_skip" });
           }
           continue;
         }
@@ -95,7 +85,7 @@ export async function syncChallengesFromLoyverse(
 
       if (exists && existingEc === a.entry_count && existingSs === a.snacks_sold) {
         result.location_skipped++;
-        result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, period: a.period, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "skipped" });
+        result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "skipped" });
         continue;
       }
 
@@ -105,21 +95,20 @@ export async function syncChallengesFromLoyverse(
             location_id: a.location_id,
             organization_id: DEFAULT_ORG_ID,
             month,
-            period: a.period,
             entry_count: a.entry_count,
             snacks_sold: a.snacks_sold,
             synced_at: new Date().toISOString(),
           } as never,
-          { onConflict: "location_id,organization_id,month,period" },
+          { onConflict: "location_id,organization_id,month" },
         );
         if (error) throw new Error(error.message);
       }
       result.location_upserted++;
-      result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, period: a.period, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "upserted" });
+      result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "upserted" });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      result.errors.push(`${a.location_id} p${a.period}: ${msg}`);
-      result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, period: a.period, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "error", error: msg });
+      result.errors.push(`${a.location_id}: ${msg}`);
+      result.details.push({ location_id: a.location_id, location_name: locNames.get(a.location_id) ?? null, entry_count: a.entry_count, snacks_sold: a.snacks_sold, action: "error", error: msg });
     }
   }
 

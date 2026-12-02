@@ -29,12 +29,6 @@ export const TEAM_CHALLENGE_LABELS = {
   visitorCounts: "Visitor counts",
 } as const;
 
-export const PERIOD_LABELS = {
-  visitors: ["Visitors 1–10", "Visitors 11–20", "Visitors 21–end"] as const,
-  snacks: ["Animal food 1–10", "Animal food 11–20", "Animal food 21–end"] as const,
-  table: ["1–10", "11–20", "21–end"] as const,
-} as const;
-
 export const LEGEND_ITEMS = [
   { label: CHALLENGE_LABELS.salesTarget, max: "must hit to unlock bonuses", tiers: "1.2M / 0.9M / 0.7M ฿" },
   { label: CHALLENGE_LABELS.productsPct, max: "up to 5 000 ฿ × sales target", tiers: "7% → 1 500 · 8% → 3 000 · 9% → 5 000 · CA ≥ 75%: full · 50–75%: half · < 50%: none" },

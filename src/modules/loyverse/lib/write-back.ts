@@ -19,12 +19,6 @@ export function isWriteBackEnabled(): boolean {
   return process.env.LOYVERSE_WRITE_ENABLED !== "false";
 }
 
-function periodForDay(day: number): 1 | 2 | 3 {
-  if (day <= 10) return 1;
-  if (day <= 20) return 2;
-  return 3;
-}
-
 export type WriteBackResult = {
   enabled: boolean;
   dryRun: boolean;
@@ -84,24 +78,22 @@ export async function writeBackForDate(
     return result;
   }
 
-  // Group snapshots by location for challenge_counters aggregation per month/period
-  const byLocationPeriod = new Map<string, { location_id: string; month: string; period: 1 | 2 | 3; entry_count: number; snacks_sold: number }>();
+  // Group snapshots by location for challenge_counters aggregation per month
+  const byLocationMonth = new Map<string, { location_id: string; month: string; entry_count: number; snacks_sold: number }>();
 
   for (const snap of rows) {
     const location_id = snap.location_id as string;
-    const day = Number(date.slice(8, 10));
-    const period = periodForDay(day);
     const month = date.slice(0, 7);
-    const key = `${location_id}|${month}|${period}`;
+    const key = `${location_id}|${month}`;
     // Entrées = quantité catégorie TICKETS (tickets_sold, pas receipts) — gère les spelling TICKETS/Ticket/entry et Samui A ENTRY
     const entry_count = Number(snap.tickets_sold ?? 0);
     const snacks_sold = Number(snap.snacks_sold ?? 0);
-    const existing = byLocationPeriod.get(key);
+    const existing = byLocationMonth.get(key);
     if (existing) {
       existing.entry_count += entry_count;
       existing.snacks_sold += snacks_sold;
     } else {
-      byLocationPeriod.set(key, { location_id, month, period, entry_count, snacks_sold });
+      byLocationMonth.set(key, { location_id, month, entry_count, snacks_sold });
     }
   }
 
@@ -198,9 +190,27 @@ export async function writeBackForDate(
     }
   }
 
-  // Write challenge_counters per period (aggregated)
-  for (const [, agg] of Array.from(byLocationPeriod.entries())) {
+  // Write challenge_counters per month (aggregated full-month totals from snapshots)
+  for (const [, agg] of Array.from(byLocationMonth.entries())) {
     try {
+      // Recompute the full month from all snapshots (not just this date)
+      const monthStart = `${agg.month}-01`;
+      const monthEnd = agg.month.slice(5, 7) === "12" ? `${Number(agg.month.slice(0, 4)) + 1}-01-01` : `${agg.month.slice(0, 7)}${String(Number(agg.month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
+      const { data: periodSnaps, error: snapsErr } = await supabase
+        .from("loyverse_daily_snapshots")
+        .select("tickets_sold, snacks_sold")
+        .eq("location_id", agg.location_id)
+        .gte("date", monthStart)
+        .lt("date", monthEnd);
+      if (snapsErr) throw new Error(snapsErr.message);
+
+      let totalEc = 0;
+      let totalSs = 0;
+      for (const ps of periodSnaps ?? []) {
+        totalEc += Number((ps as { tickets_sold?: number }).tickets_sold ?? 0);
+        totalSs += Number(ps.snacks_sold ?? 0);
+      }
+
       // Fetch existing challenge_counters for idempotency check
       const { data: existing } = await supabase
         .from("challenge_counters")
@@ -208,93 +218,35 @@ export async function writeBackForDate(
         .eq("location_id", agg.location_id)
         .eq("organization_id", DEFAULT_ORG_ID)
         .eq("month", agg.month)
-        .eq("period", agg.period)
         .maybeSingle();
 
       if (existing) {
         const existingEc = Number((existing as { entry_count: number }).entry_count ?? 0);
         const existingSs = Number((existing as { snacks_sold: number }).snacks_sold ?? 0);
-        // For challenge_counters, we sum across days in period — but our agg is only for single date
-        // So we need to fetch all snapshots for that month/period to compute total, not just this date
-        // For Phase 4 simplicity: overwrite with single-day agg if dryRun false, but better to sum
-        // Let's compute total for period from all snapshots in that month/period
-        const monthStart = `${agg.month}-01`;
-        const monthEnd = agg.month === "12" ? `${Number(agg.month.slice(0, 4)) + 1}-01-01` : `${agg.month.slice(0, 5)}${String(Number(agg.month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
-        const { data: periodSnaps } = await supabase
-          .from("loyverse_daily_snapshots")
-          .select("sale_count, refund_count, snacks_sold, date")
-          .eq("location_id", agg.location_id)
-          .gte("date", monthStart)
-          .lt("date", monthEnd);
-
-        let totalEc = 0;
-        let totalSs = 0;
-        for (const ps of periodSnaps ?? []) {
-          const d = Number((ps.date as string).slice(8, 10));
-          if (periodForDay(d) !== agg.period) continue;
-          totalEc += Number((ps as { tickets_sold?: number }).tickets_sold ?? 0);
-          totalSs += Number(ps.snacks_sold ?? 0);
-        }
-
         if (existingEc === totalEc && existingSs === totalSs) {
           result.location_skipped++;
           continue;
         }
-
-        if (!dryRun) {
-          const { error: upsertErr } = await supabase.from("challenge_counters").upsert(
-            {
-              location_id: agg.location_id,
-              organization_id: DEFAULT_ORG_ID,
-              month: agg.month,
-              period: agg.period,
-              entry_count: totalEc,
-              snacks_sold: totalSs,
-              synced_at: new Date().toISOString(),
-            } as never,
-            { onConflict: "location_id,organization_id,month,period" },
-          );
-          if (upsertErr) throw new Error(upsertErr.message);
-        }
-        result.location_upserted++;
-      } else {
-        // No existing row — insert aggregated totals (single date for now, will be completed as more dates sync)
-        const { data: periodSnaps } = await supabase
-          .from("loyverse_daily_snapshots")
-          .select("tickets_sold, snacks_sold, date")
-          .eq("location_id", agg.location_id)
-          .gte("date", `${agg.month}-01`)
-          .lt("date", agg.month === "12" ? `${Number(agg.month.slice(0, 4)) + 1}-01-01` : `${agg.month.slice(0, 5)}${String(Number(agg.month.slice(5, 7)) + 1).padStart(2, "0")}-01`);
-
-        let totalEc = 0;
-        let totalSs = 0;
-        for (const ps of periodSnaps ?? []) {
-          const d = Number((ps.date as string).slice(8, 10));
-          if (periodForDay(d) !== agg.period) continue;
-          totalEc += Number((ps as { tickets_sold?: number }).tickets_sold ?? 0);
-          totalSs += Number(ps.snacks_sold ?? 0);
-        }
-
-        if (!dryRun) {
-          const { error: upsertErr } = await supabase.from("challenge_counters").upsert(
-            {
-              location_id: agg.location_id,
-              organization_id: DEFAULT_ORG_ID,
-              month: agg.month,
-              period: agg.period,
-              entry_count: totalEc,
-              snacks_sold: totalSs,
-              synced_at: new Date().toISOString(),
-            } as never,
-            { onConflict: "location_id,organization_id,month,period" },
-          );
-          if (upsertErr) throw new Error(upsertErr.message);
-        }
-        result.location_upserted++;
       }
+
+      if (!dryRun) {
+        const { error: upsertErr } = await supabase.from("challenge_counters").upsert(
+          {
+            location_id: agg.location_id,
+            organization_id: DEFAULT_ORG_ID,
+            month: agg.month,
+            entry_count: totalEc,
+            snacks_sold: totalSs,
+            synced_at: new Date().toISOString(),
+          } as never,
+          { onConflict: "location_id,organization_id,month" },
+        );
+        if (upsertErr) throw new Error(upsertErr.message);
+      }
+      result.location_upserted++;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      result.errors.push(`challenge_counters ${agg.location_id} ${agg.month} p${agg.period}: ${msg}`);
+      result.errors.push(`challenge_counters ${agg.location_id} ${agg.month}: ${msg}`);
     }
   }
 

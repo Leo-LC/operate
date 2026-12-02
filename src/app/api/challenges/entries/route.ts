@@ -7,7 +7,6 @@ import { DEFAULT_ORG_ID } from "@/lib/constants";
 interface EntryBody {
   locationId: string;
   month: string; // YYYY-MM
-  period: 1 | 2 | 3;
   entryCount?: number;
   snacksSold?: number;
 }
@@ -24,13 +23,10 @@ export async function PUT(request: Request) {
   }
 
   const body = (await request.json()) as EntryBody;
-  const { locationId, month, period, entryCount, snacksSold } = body;
+  const { locationId, month, entryCount, snacksSold } = body;
 
   if (!locationId || !month || !/^\d{4}-\d{2}$/.test(month)) {
     return Response.json({ error: "Invalid payload" }, { status: 400 });
-  }
-  if (period !== 1 && period !== 2 && period !== 3) {
-    return Response.json({ error: "period must be 1, 2 or 3" }, { status: 400 });
   }
   if (entryCount !== undefined && (typeof entryCount !== "number" || entryCount < 0)) {
     return Response.json({ error: "Invalid entryCount" }, { status: 400 });
@@ -43,7 +39,6 @@ export async function PUT(request: Request) {
     location_id: locationId,
     organization_id: DEFAULT_ORG_ID,
     month,
-    period,
     synced_at: new Date().toISOString(),
   };
   if (entryCount !== undefined) patch.entry_count = Math.round(entryCount);
@@ -51,7 +46,7 @@ export async function PUT(request: Request) {
 
   const supabase = getSupabaseServerClient();
   const { error } = await supabase.from("challenge_counters").upsert(patch, {
-    onConflict: "location_id,organization_id,month,period",
+    onConflict: "location_id,organization_id,month",
   });
 
   if (error) {
@@ -64,7 +59,7 @@ export async function PUT(request: Request) {
     moduleKey: "challenges",
     entityType: "challenge_counters",
     entityId: locationId,
-    payload: { location_id: locationId, month, period, entryCount, snacksSold },
+    payload: { location_id: locationId, month, entryCount, snacksSold },
   });
 
   return Response.json({ ok: true });

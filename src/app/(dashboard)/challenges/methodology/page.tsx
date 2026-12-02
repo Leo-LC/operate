@@ -149,8 +149,9 @@ export default async function MethodologyPage() {
             <Code>snacks_sold / entry_count ≥ 0.45</Code>
           </Field>
           <Field label="Detail">
-            Counters synced nightly from Loyverse in three periods (1–10, 11–20, 21–end), combined.
-            Owner override via the card&apos;s ••• menu if Loyverse is misconfigured.
+            Counters are recomputed from Loyverse at every daily sync, over the full month
+            (one monthly total per shop). Owner override via the card&apos;s ••• menu if
+            Loyverse is misconfigured.
           </Field>
         </MetricCard>
 

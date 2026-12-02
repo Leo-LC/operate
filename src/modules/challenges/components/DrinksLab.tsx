@@ -77,13 +77,10 @@ export function DrinksLab() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-[var(--r-md)] border border-[var(--line)]">
-          <table className="w-full min-w-[640px]">
+          <table className="w-full min-w-[360px]">
             <thead>
               <tr className="border-b border-[var(--line)]">
                 <th className="px-3 py-2 text-left text-[11px] font-medium text-[var(--fg-4)]">Shop</th>
-                <th className="px-3 py-2 text-right text-[11px] font-medium text-[var(--fg-4)]">P1 · 1–10</th>
-                <th className="px-3 py-2 text-right text-[11px] font-medium text-[var(--fg-4)]">P2 · 11–20</th>
-                <th className="px-3 py-2 text-right text-[11px] font-medium text-[var(--fg-4)]">P3 · 21–end</th>
                 <th className="px-3 py-2 text-right text-[11px] font-medium text-[var(--fg-4)]">Month total</th>
               </tr>
             </thead>
@@ -91,9 +88,6 @@ export function DrinksLab() {
               {rows.map((r) => (
                 <tr key={r.locationId} className="border-b border-[var(--line)] last:border-b-0">
                   <td className="px-3 py-2 text-[13px] font-medium text-[var(--fg)]">{r.locationTitle}</td>
-                  <Cell drinks={r.p1.drinks} adults={r.p1.adults} rate={r.p1.rate} />
-                  <Cell drinks={r.p2.drinks} adults={r.p2.adults} rate={r.p2.rate} />
-                  <Cell drinks={r.p3.drinks} adults={r.p3.adults} rate={r.p3.rate} />
                   <Cell drinks={r.total.drinks} adults={r.total.adults} rate={r.total.rate} />
                 </tr>
               ))}
@@ -106,7 +100,7 @@ export function DrinksLab() {
         Experiment — source <span className="font-mono">loyverse_daily_sales.sales_by_item</span> (Loyverse
         quantities, refunds deducted). Adults = entry items containing “adult” (Adult, AA ADULT, A.Adult,
         A ENTRY adult — Kid/Child entries excluded, “Tshirt Adult” merch excluded). Drinks = items{" "}
-        <span className="font-mono">drinks</span> (dedicated Samui rules, “3% Card” fee lines excluded). “—” = no adult in the period.
+        <span className="font-mono">drinks</span> (dedicated Samui rules, “3% Card” fee lines excluded). “—” = no adult this month.
       </p>
     </div>
   );

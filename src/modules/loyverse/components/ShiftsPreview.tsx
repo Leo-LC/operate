@@ -900,7 +900,7 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
 
 function ChallengesPreviewCard({ month }: { month: string }) {
   const [rows, setRows] = React.useState<
-    { location_id: string; location_name: string; period: number; proposed_entry_count: number; proposed_snacks_sold: number; existing_entry_count: number | null; existing_snacks_sold: number | null; unmapped?: boolean }[]
+    { location_id: string; location_name: string; proposed_entry_count: number; proposed_snacks_sold: number; existing_entry_count: number | null; existing_snacks_sold: number | null; unmapped?: boolean }[]
   >([]);
   const [unmapped, setUnmapped] = React.useState<typeof rows>([]);
   const [loading, setLoading] = React.useState(false);
@@ -935,7 +935,7 @@ function ChallengesPreviewCard({ month }: { month: string }) {
       const res = await fetch("/api/loyverse/challenges-write", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ month, dryRun: false, force }) });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Write failed");
-      setResult(`${j.location_upserted} period(s) filled, ${j.location_skipped} already OK, ${j.location_exists_overwritten ?? 0} existing skipped (force=false)`);
+      setResult(`${j.location_upserted} shop(s) filled, ${j.location_skipped} already OK, ${j.location_exists_overwritten ?? 0} existing skipped (force=false)`);
       await new Promise((r) => setTimeout(r, 300));
       refresh();
     } catch (e) {
@@ -976,15 +976,15 @@ function ChallengesPreviewCard({ month }: { month: string }) {
             <div className="overflow-auto rounded border border-[var(--line)]">
               <table className="w-full text-xs">
                 <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
-                  <tr><th className="px-2 py-1.5 text-left">Shop / Period</th><th className="px-2 py-1.5 text-right">Entries (Loyverse)</th><th className="px-2 py-1.5 text-right">Entries (current)</th><th className="px-2 py-1.5 text-right">Snacks (Loyverse)</th><th className="px-2 py-1.5 text-right">Snacks (current)</th></tr>
+                  <tr><th className="px-2 py-1.5 text-left">Shop</th><th className="px-2 py-1.5 text-right">Entries (Loyverse)</th><th className="px-2 py-1.5 text-right">Entries (current)</th><th className="px-2 py-1.5 text-right">Snacks (Loyverse)</th><th className="px-2 py-1.5 text-right">Snacks (current)</th></tr>
                 </thead>
                 <tbody>
                   {rows.map((r) => {
                     const ecDiff = r.existing_entry_count !== null && r.proposed_entry_count !== r.existing_entry_count;
                     const ssDiff = r.existing_snacks_sold !== null && r.proposed_snacks_sold !== r.existing_snacks_sold;
                     return (
-                      <tr key={`${r.location_id}-${r.period}`} className="border-t border-[var(--line)]">
-                        <td className="px-2 py-1.5 font-medium">{r.location_name} · P{r.period}</td>
+                      <tr key={r.location_id} className="border-t border-[var(--line)]">
+                        <td className="px-2 py-1.5 font-medium">{r.location_name}</td>
                         <td className={`px-2 py-1.5 text-right font-mono tabular-nums ${ecDiff ? "bg-[var(--warn-soft)]" : ""}`}>{r.proposed_entry_count}</td>
                         <td className="px-2 py-1.5 text-right font-mono tabular-nums text-[var(--fg-4)]">{r.existing_entry_count ?? "—"}</td>
                         <td className={`px-2 py-1.5 text-right font-mono tabular-nums ${ssDiff ? "bg-[var(--warn-soft)]" : ""}`}>{r.proposed_snacks_sold}</td>
@@ -1001,13 +1001,12 @@ function ChallengesPreviewCard({ month }: { month: string }) {
                 <div className="mt-1 overflow-auto rounded border border-[var(--line)] bg-white">
                   <table className="w-full text-xs">
                     <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
-                      <tr><th className="px-2 py-1 text-left">Loyverse store</th><th className="px-2 py-1 text-right">P</th><th className="px-2 py-1 text-right">Entries</th><th className="px-2 py-1 text-right">Snacks</th></tr>
+                      <tr><th className="px-2 py-1 text-left">Loyverse store</th><th className="px-2 py-1 text-right">Entries</th><th className="px-2 py-1 text-right">Snacks</th></tr>
                     </thead>
                     <tbody>
                       {unmapped.map((r) => (
-                        <tr key={`${r.location_id}-${r.period}`} className="border-t border-[var(--line)]">
+                        <tr key={r.location_id} className="border-t border-[var(--line)]">
                           <td className="px-2 py-1 font-mono text-[11px]">{r.location_name}</td>
-                          <td className="px-2 py-1 text-right">{r.period}</td>
                           <td className="px-2 py-1 text-right font-mono">{r.proposed_entry_count}</td>
                           <td className="px-2 py-1 text-right font-mono">{r.proposed_snacks_sold}</td>
                         </tr>

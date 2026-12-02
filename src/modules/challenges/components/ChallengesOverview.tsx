@@ -28,7 +28,6 @@ import {
 } from "@/modules/challenges/lib/display-overrides";
 import {
   CHALLENGE_LABELS,
-  PERIOD_LABELS,
   TEAM_CHALLENGE_LABELS,
   VIEW_MODE_LABELS,
 } from "@/modules/challenges/labels";
@@ -222,7 +221,6 @@ function InlineNumberInput({
   label,
   locationId,
   month,
-  period,
   initial,
   field,
   loading,
@@ -231,7 +229,6 @@ function InlineNumberInput({
   label: string;
   locationId: string;
   month: string;
-  period: 1 | 2 | 3;
   initial: number | null;
   field: "entryCount" | "snacksSold";
   loading: boolean;
@@ -268,7 +265,7 @@ function InlineNumberInput({
 
     setSaveState("saving");
     try {
-      const body: Record<string, unknown> = { locationId, month, period };
+      const body: Record<string, unknown> = { locationId, month };
       if (field === "entryCount") body.entryCount = val;
       else body.snacksSold = val;
       const res = await fetch("/api/challenges/entries", {
@@ -564,8 +561,8 @@ function VisitorOverrideModal({
   loc: LocationOverview;
   month: string;
   loading: boolean;
-  onEntryUpdated: (id: string, period: 1 | 2 | 3, val: number) => void;
-  onSnacksUpdated: (id: string, period: 1 | 2 | 3, val: number) => void;
+  onEntryUpdated: (id: string, val: number) => void;
+  onSnacksUpdated: (id: string, val: number) => void;
   onClose: () => void;
 }) {
   return (
@@ -581,36 +578,26 @@ function VisitorOverrideModal({
       }
     >
       <div className="flex flex-col">
-        {([1, 2, 3] as const).map((p) => {
-          const entryLabel = PERIOD_LABELS.visitors[p - 1];
-          const snacksLabel = PERIOD_LABELS.snacks[p - 1];
-          const entryInit = p === 1 ? loc.entryCountP1 : p === 2 ? loc.entryCountP2 : loc.entryCountP3;
-          const snacksInit = p === 1 ? loc.snacksSoldP1 : p === 2 ? loc.snacksSoldP2 : loc.snacksSoldP3;
-          return (
-            <div key={p} className="grid grid-cols-2 gap-3 border-b border-[var(--line)] py-3 last:border-b-0">
-              <InlineNumberInput
-                label={entryLabel}
-                locationId={loc.locationId}
-                month={month}
-                period={p}
-                initial={entryInit}
-                field="entryCount"
-                loading={loading}
-                onSaved={(val) => onEntryUpdated(loc.locationId, p, val)}
-              />
-              <InlineNumberInput
-                label={snacksLabel}
-                locationId={loc.locationId}
-                month={month}
-                period={p}
-                initial={snacksInit}
-                field="snacksSold"
-                loading={loading}
-                onSaved={(val) => onSnacksUpdated(loc.locationId, p, val)}
-              />
-            </div>
-          );
-        })}
+        <div className="grid grid-cols-2 gap-3 py-3">
+          <InlineNumberInput
+            label="Visitors (month)"
+            locationId={loc.locationId}
+            month={month}
+            initial={loc.entryCount}
+            field="entryCount"
+            loading={loading}
+            onSaved={(val) => onEntryUpdated(loc.locationId, val)}
+          />
+          <InlineNumberInput
+            label="Animal food (month)"
+            locationId={loc.locationId}
+            month={month}
+            initial={loc.snacksSold}
+            field="snacksSold"
+            loading={loading}
+            onSaved={(val) => onSnacksUpdated(loc.locationId, val)}
+          />
+        </div>
       </div>
     </Modal>
   );
@@ -922,8 +909,8 @@ function LocationCard({
   loading: boolean;
   isOwner?: boolean;
   viewMode: ViewMode;
-  onEntryUpdated: (id: string, period: 1 | 2 | 3, val: number) => void;
-  onSnacksUpdated: (id: string, period: 1 | 2 | 3, val: number) => void;
+  onEntryUpdated: (id: string, val: number) => void;
+  onSnacksUpdated: (id: string, val: number) => void;
   onOverridesChanged: () => void;
 }) {
   const [shopTargetOpen, setShopTargetOpen] = useState(false);
@@ -1279,12 +1266,12 @@ export function ChallengesOverview({
   // The bonus/ratio metrics are computed server-side, so re-derive them by refetching —
   // but silently, so it doesn't interrupt whatever cell the user is editing next.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  function handleEntryUpdated(_locationId: string, _period: 1 | 2 | 3, _val: number) {
+  function handleEntryUpdated(_locationId: string, _val: number) {
     fetchData(month, { silent: true });
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  function handleSnacksUpdated(_locationId: string, _period: 1 | 2 | 3, _val: number) {
+  function handleSnacksUpdated(_locationId: string, _val: number) {
     fetchData(month, { silent: true });
   }
 
@@ -1500,8 +1487,8 @@ export function ChallengesOverview({
               loading={loading}
               isOwner={isOwner}
               viewMode={viewMode}
-              onEntryUpdated={(id, p, val) => handleEntryUpdated(id, p, val)}
-              onSnacksUpdated={(id, p, val) => handleSnacksUpdated(id, p, val)}
+              onEntryUpdated={(id, val) => handleEntryUpdated(id, val)}
+              onSnacksUpdated={(id, val) => handleSnacksUpdated(id, val)}
               onOverridesChanged={() => fetchOverridesSilent(month)}
             />
           ))}

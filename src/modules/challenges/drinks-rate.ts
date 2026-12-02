@@ -7,7 +7,7 @@ import {
   resolveSalesBucketForSamui,
 } from "@/modules/loyverse-sandbox/mapping-config";
 
-export interface DrinksRatePeriod {
+export interface DrinksRateTotal {
   drinks: number;
   adults: number;
   rate: number | null;
@@ -16,20 +16,11 @@ export interface DrinksRatePeriod {
 export interface DrinksRateRow {
   locationId: string;
   locationTitle: string;
-  p1: DrinksRatePeriod;
-  p2: DrinksRatePeriod;
-  p3: DrinksRatePeriod;
-  total: DrinksRatePeriod;
+  total: DrinksRateTotal;
 }
 
-function finalize(drinks: number, adults: number): DrinksRatePeriod {
+function finalize(drinks: number, adults: number): DrinksRateTotal {
   return { drinks, adults, rate: adults > 0 ? drinks / adults : null };
-}
-
-function periodForDay(day: number): 1 | 2 | 3 {
-  if (day <= 10) return 1;
-  if (day <= 20) return 2;
-  return 3;
 }
 
 interface SalesItem {
@@ -46,7 +37,7 @@ function shortName(title: string): string {
 
 /**
  * Taux de vente boissons expérimental : quantité de boissons / entrées adultes,
- * par shop et par période P1 (1-10) / P2 (11-20) / P3 (21-fin).
+ * par shop, total du mois (données quotidiennes agrégées).
  *
  * Source : `loyverse_daily_sales.sales_by_item` (quantités Loyverse par jour/store,
  * remboursements déjà signés négatifs). Aucune nouvelle colonne, aucun resync.
@@ -86,12 +77,7 @@ export async function getDrinksRate(month: string): Promise<DrinksRateRow[]> {
     if (`${name} ${slug}`.toLowerCase().includes("samui")) samuiIds.add(id);
   }
 
-  type Acc = {
-    title: string;
-    p1d: number; p1a: number;
-    p2d: number; p2a: number;
-    p3d: number; p3a: number;
-  };
+  type Acc = { title: string; drinks: number; adults: number };
   const byLoc = new Map<string, Acc>();
 
   for (const row of salesRes.data ?? []) {
@@ -103,9 +89,6 @@ export async function getDrinksRate(month: string): Promise<DrinksRateRow[]> {
     };
     const items = Array.isArray(r.sales_by_item) ? r.sales_by_item : [];
     if (items.length === 0) continue;
-    const day = Number((r.date ?? "").slice(8, 10));
-    if (!day) continue;
-    const period = periodForDay(day);
 
     const key = r.location_id ?? `store:${r.store_id}`;
     const title = (r.location_id ? idToName.get(r.location_id) : null) ?? r.location_id ?? r.store_id;
@@ -137,22 +120,18 @@ export async function getDrinksRate(month: string): Promise<DrinksRateRow[]> {
       }
     }
 
-    const acc = byLoc.get(key) ?? { title, p1d: 0, p1a: 0, p2d: 0, p2a: 0, p3d: 0, p3a: 0 };
+    const acc = byLoc.get(key) ?? { title, drinks: 0, adults: 0 };
     // Garde le premier titre non-technique rencontré.
     if (acc.title.startsWith("store:") && !title.startsWith("store:")) acc.title = title;
-    if (period === 1) { acc.p1d += drinks; acc.p1a += adults; }
-    else if (period === 2) { acc.p2d += drinks; acc.p2a += adults; }
-    else { acc.p3d += drinks; acc.p3a += adults; }
+    acc.drinks += drinks;
+    acc.adults += adults;
     byLoc.set(key, acc);
   }
 
   const rows: DrinksRateRow[] = Array.from(byLoc.entries()).map(([locationId, a]) => ({
     locationId,
     locationTitle: shortName(a.title),
-    p1: finalize(Math.round(a.p1d), Math.round(a.p1a)),
-    p2: finalize(Math.round(a.p2d), Math.round(a.p2a)),
-    p3: finalize(Math.round(a.p3d), Math.round(a.p3a)),
-    total: finalize(Math.round(a.p1d + a.p2d + a.p3d), Math.round(a.p1a + a.p2a + a.p3a)),
+    total: finalize(Math.round(a.drinks), Math.round(a.adults)),
   }));
   rows.sort((x, y) => x.locationTitle.localeCompare(y.locationTitle));
   return rows;

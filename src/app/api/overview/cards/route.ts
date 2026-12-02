@@ -20,12 +20,6 @@ export interface ShopCard {
   name: string;
   accounting: { daysBehind: number; cashDiff: number | null };
   schedule: { nextWeekMissing: boolean } | null;
-  entries: {
-    period: 1 | 2;
-    period1Filled: boolean;
-    period2Filled: boolean;
-    nearingEnd: boolean;
-  };
   attendanceDue: boolean;
   nextVaccine: { animalName: string; date: string } | null;
   documents: { expired: number; expiring: number };
@@ -45,16 +39,6 @@ export async function GET() {
   const totalDays = daysInMonth(year, month);
   const monthStr = `${year}-${String(month).padStart(2, "0")}`;
   const todayStr = today.toISOString().slice(0, 10);
-
-  // Which bimonthly period are we in?
-  const currentPeriod: 1 | 2 = dayOfMonth <= 15 ? 1 : 2;
-
-  // Is it nearing end of the current period?
-  // Period 1: days 13-15; Period 2: last 3 days of month
-  const nearingEnd =
-    currentPeriod === 1
-      ? dayOfMonth >= 13 && dayOfMonth <= 15
-      : dayOfMonth >= totalDays - 2;
 
   // Is attendance due (last 3 days of month)?
   const attendanceDue = dayOfMonth >= totalDays - 2;
@@ -77,7 +61,7 @@ export async function GET() {
   const locationIds = locations.map((l) => l.id);
 
   // Parallel fetches for all locations at once
-  const [accountingRes, scheduleRes, entriesRes, animalsRes, documentsRes, cashRes] = await Promise.all([
+  const [accountingRes, scheduleRes, animalsRes, documentsRes, cashRes] = await Promise.all([
     // Days filled this month (one row per day, so count = filled days)
     supabase
       .from("daily_entries")
@@ -97,14 +81,6 @@ export async function GET() {
           .is("deleted_at", null)
           .in("location_id", locationIds)
       : Promise.resolve({ data: null }),
-
-    // Challenge counters for current month (both periods)
-    supabase
-      .from("challenge_counters")
-      .select("location_id, period, entry_count")
-      .eq("organization_id", DEFAULT_ORG_ID)
-      .eq("month", monthStr)
-      .in("location_id", locationIds),
 
     // Next vaccine per location (soonest upcoming)
     supabase
@@ -144,16 +120,6 @@ export async function GET() {
   // Schedules for next week
   const scheduleLocIds = new Set((scheduleRes.data ?? []).map((r: { location_id: string }) => r.location_id));
 
-  // Entries by location and period
-  type EntryRow = { location_id: string; period: number; entry_count: number | null };
-  const entriesByLoc = new Map<string, { p1: boolean; p2: boolean }>();
-  for (const row of (entriesRes.data ?? []) as EntryRow[]) {
-    const existing = entriesByLoc.get(row.location_id) ?? { p1: false, p2: false };
-    if (row.period === 1) existing.p1 = row.entry_count !== null;
-    if (row.period === 2) existing.p2 = row.entry_count !== null;
-    entriesByLoc.set(row.location_id, existing);
-  }
-
   // Next vaccine per location (already ordered by date ASC — take first per location)
   const vaccineByLoc = new Map<string, { animalName: string; date: string }>();
   for (const row of animalsRes.data ?? []) {
@@ -192,7 +158,6 @@ export async function GET() {
 
   const cards: ShopCard[] = locations.map((loc) => {
     const filled = filledDaysByLoc.get(loc.id) ?? 0;
-    const entryInfo = entriesByLoc.get(loc.id) ?? { p1: false, p2: false };
 
     return {
       id: loc.id,
@@ -204,12 +169,6 @@ export async function GET() {
       schedule: isWeekend
         ? { nextWeekMissing: !scheduleLocIds.has(loc.id) }
         : null,
-      entries: {
-        period: currentPeriod,
-        period1Filled: entryInfo.p1,
-        period2Filled: entryInfo.p2,
-        nearingEnd,
-      },
       attendanceDue,
       nextVaccine: vaccineByLoc.get(loc.id) ?? null,
       documents: docsByLoc.get(loc.id) ?? { expired: 0, expiring: 0 },

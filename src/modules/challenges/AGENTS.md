@@ -31,9 +31,10 @@ Rules to keep accurate:
   Running costs, Review count and Review rating are only awarded
   when the shop clears its sales target. Display label is "Animal Food" (POS rename, Sept 2026);
   DB columns stay `snacks_sold` / `sales_snack_net`.
-- `entry_count` / `snacks_sold` come from `challenge_counters` (100% Loyverse sync,
-  force=true) in three periods per month (1–10, 11–20, 21–end), combined.
-  Manual override = owner only (PUT /api/challenges/entries, red button, audited).
+- `entry_count` / `snacks_sold` come from `challenge_counters` — one monthly row per
+  shop, recomputed from `loyverse_daily_snapshots` at every sync (100% Loyverse, force=true;
+  the daily cron refreshes current + previous month). Manual override = owner only
+  (PUT /api/challenges/entries, red button, audited) — monthly totals, no periods.
 - Review rating target = `MIN(4.5, ROUND(currentGBPRating + 0.1, 1))`, needs ≥ 10 reviews
   in the month, using the monthly average star rating vs the live Google rating snapshot.
 - Location IDs: `daily_entries.location_id` (UUID) ↔ GBP path via `locations.external_id`;
