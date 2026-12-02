@@ -58,7 +58,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Performance",
     items: [
-      { id: "loyverse", label: "Loyverse", href: "/loyverse", icon: PlugIcon, module: "loyverse" },
+      { id: "loyverse", label: "Sales", href: "/loyverse", icon: PlugIcon, module: "loyverse" },
       { id: "loyverse-preview", label: "Shifts & Sales", href: "/shift-sales", icon: ClockIcon, module: "loyverse_preview" },
       { id: "reports",    label: "Reports",    href: "/reports",    icon: TrendingUpIcon, module: "reports" },
       { id: "challenges", label: "Challenges", href: "/challenges", icon: TrophyIcon,     module: "challenges" },

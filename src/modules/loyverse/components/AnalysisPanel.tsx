@@ -6,8 +6,10 @@ import { Pill } from "@/components/ui/pill";
 import { DateInput } from "@/components/ui/date-input";
 import { Stat } from "@/components/ui/stat";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SearchIcon, SaveIcon, XIcon, Loader2Icon, ChevronDownIcon } from "lucide-react";
+import { ShopMultiSelect } from "@/components/ui/filters";
+import { SearchIcon, SaveIcon, XIcon, Loader2Icon, ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { bangkokToday, previousMonth } from "@/lib/dates";
+import { capitalizeShop } from "@/lib/loyverse/dates";
 import { monthRange, searchMatch, NO_LOCATION_KEY, type ItemAggregate } from "../lib/item-analysis";
 
 // ── Types (shape de GET /api/loyverse/item-sales) ─────────────────────────────
@@ -75,9 +77,13 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
+  // Filtre shop (`[]` = tous) : renvoyé à l'API, qui intersecte avec le
+  // périmètre autorisé de l'utilisateur.
+  const [selectedShops, setSelectedShops] = React.useState<string[]>([]);
+
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [query, setQuery] = React.useState("");
-  const [view, setView] = React.useState<"items" | "daily">("items");
+  const [view, setView] = React.useState<"items" | "daily" | "shops">("items");
 
   // Filtre catégories (Set vide = toutes) : clé = catKey(catégorie)
   const [selectedCats, setSelectedCats] = React.useState<Set<string>>(new Set());
@@ -110,7 +116,9 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
   const loadSales = React.useCallback(() => {
     setLoading(true);
     setError(null);
-    fetch(`/api/loyverse/item-sales?from=${effectiveFrom}&to=${effectiveTo}`, { cache: "no-store" })
+    const params = new URLSearchParams({ from: effectiveFrom, to: effectiveTo });
+    if (selectedShops.length > 0) params.set("shops", selectedShops.join(","));
+    fetch(`/api/loyverse/item-sales?${params.toString()}`, { cache: "no-store" })
       .then(async (r) => {
         const json = await r.json();
         if (!r.ok) throw new Error(json?.error ?? `HTTP ${r.status}`);
@@ -118,7 +126,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false));
-  }, [effectiveFrom, effectiveTo]);
+  }, [effectiveFrom, effectiveTo, selectedShops]);
 
   const loadGroups = React.useCallback(() => {
     fetch("/api/loyverse/item-groups", { cache: "no-store" })
@@ -146,6 +154,13 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
   const missingDays = React.useMemo(
     () => (data ? data.dates.filter((d) => !data.days_with_rows.includes(d)) : []),
     [data],
+  );
+
+  // Options du filtre shop : toutes les locations connues (l'API borne le
+  // résultat au périmètre autorisé).
+  const shopOptions = React.useMemo(
+    () => Object.entries(data?.locations ?? {}).map(([id, name]) => ({ id, name })),
+    [data?.locations],
   );
 
   const catsActive = selectedCats.size > 0;
@@ -206,6 +221,31 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
       : [];
     return { money, qty, byLocation, byDay, dailySeries };
   }, [selectedItems, data]);
+
+  // Cumul par shop de la sélection (CA — la qty par shop n'est pas exposée par l'API).
+  const shopTotals = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const it of selectedItems) {
+      for (const [loc, m] of Object.entries(it.by_location)) {
+        map.set(loc, (map.get(loc) ?? 0) + m);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([loc, money]) => ({ loc, money }))
+      .sort((a, b) => b.money - a.money);
+  }, [selectedItems]);
+
+  // Export CSV "long" (une ligne par jour × shop × produit). Suit les filtres
+  // courants (période, shops, recherche, catégories) et la sélection
+  // d'articles si elle n'est pas vide.
+  const exportUrl = React.useMemo(() => {
+    const params = new URLSearchParams({ from: effectiveFrom, to: effectiveTo });
+    if (selectedShops.length > 0) params.set("shops", selectedShops.join(","));
+    if (query.trim()) params.set("q", query.trim());
+    if (selectedCats.size > 0) params.set("cats", Array.from(selectedCats).join("|"));
+    if (selected.size > 0) params.set("items", Array.from(selected).join("|"));
+    return `/api/loyverse/item-sales/export?${params.toString()}`;
+  }, [effectiveFrom, effectiveTo, selectedShops, query, selectedCats, selected]);
 
   function toggleItem(name: string) {
     setSelected((prev) => {
@@ -304,10 +344,21 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Période */}
+      {/* Période + filtre shop + export */}
       <Card>
         <CardHeader>
-          <CardTitle>Period</CardTitle>
+          <CardTitle className="flex items-center justify-between">
+            <span>Period</span>
+            <a
+              href={exportUrl}
+              download
+              title="CSV — une ligne par jour × shop × produit (filtres courants appliqués)"
+              className="inline-flex items-center gap-1.5 rounded-[var(--r-pill)] border border-[var(--line)] px-3 py-1 text-xs text-[var(--fg-2)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <DownloadIcon style={{ width: 12, height: 12 }} />
+              Export CSV
+            </a>
+          </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
           {months.map((m) => (
@@ -360,6 +411,14 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
               )}
             </span>
           )}
+          <div className="w-full pt-1">
+            <ShopMultiSelect
+              options={shopOptions}
+              selected={selectedShops}
+              onChange={setSelectedShops}
+              getLabel={(o) => capitalizeShop(o.name)}
+            />
+          </div>
         </CardContent>
       </Card>
 
@@ -588,6 +647,13 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                 >
                   Journalier
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setView("shops")}
+                  className={view === "shops" ? "rounded-[var(--r-pill)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]" : "rounded-[var(--r-pill)] border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--fg-3)]"}
+                >
+                  Par shop
+                </button>
               </span>
             </CardTitle>
           </CardHeader>
@@ -713,6 +779,35 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                           </React.Fragment>
                         );
                       })}
+                  </tbody>
+                </table>
+              </div>
+            ) : view === "shops" ? (
+              <div className="max-h-[420px] overflow-y-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--line)] text-xs text-[var(--fg-4)]">
+                      <th className="py-1.5 pr-3 text-left">Shop</th>
+                      <th className="py-1.5 pr-3 text-right">CA (THB)</th>
+                      <th className="py-1.5 text-right">Part</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shopTotals.map((s) => {
+                      const pct = totals.money !== 0 ? (s.money / totals.money) * 100 : 0;
+                      return (
+                        <tr key={s.loc} className="border-b border-[var(--line-2)]">
+                          <td className="py-1.5 pr-3 text-[var(--fg)]">{locationName(s.loc)}</td>
+                          <td className="py-1.5 pr-3 text-right font-mono tabular-nums">฿{fmtMoney(s.money)}</td>
+                          <td className="py-1.5 text-right font-mono tabular-nums text-[var(--fg-2)]">{fmtQty(pct)}%</td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="border-t border-[var(--line)] font-medium">
+                      <td className="py-2 pr-3 text-[var(--fg)]">Total</td>
+                      <td className="py-2 pr-3 text-right font-mono tabular-nums">฿{fmtMoney(totals.money)}</td>
+                      <td className="py-2 text-right font-mono tabular-nums text-[var(--fg-2)]">100%</td>
+                    </tr>
                   </tbody>
                 </table>
               </div>

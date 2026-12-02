@@ -38,7 +38,7 @@ const MODULE_ROUTE_LABELS: [prefix: string, label: string][] = [
   ["/shift-sales", "Shifts & Sales"],
   ["/loyverse-sandbox", "Loyverse Sandbox"],
   ["/loyverse-export", "Loyverse Export"],
-  ["/loyverse", "Loyverse"],
+  ["/loyverse", "Sales"],
   ["/customer-insights", "Customer Insights"],
   ["/finance/recurring-costs", "Recurring costs"],
   ["/finance/shop-settings", "Shop settings"],

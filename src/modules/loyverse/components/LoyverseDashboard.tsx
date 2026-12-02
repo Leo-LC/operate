@@ -8,8 +8,9 @@ import { Pill } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { KpiStat } from "@/components/ui/kpi-stat";
 import { cn } from "@/lib/utils";
-import { RefreshCwIcon, ClockIcon, HistoryIcon } from "lucide-react";
+import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon } from "lucide-react";
 import { DateRangePicker, ShopMultiSelect } from "@/components/ui/filters";
+import { ControlledTabs, type ControlledTab } from "@/components/ui/module-tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 function fmtTHB(n: number) {
@@ -21,6 +22,7 @@ function fmtInt(n: number) {
 import { bangkokToday, parseDay, capitalizeShop } from "@/lib/loyverse/dates";
 import { groupStoresByLocation, type GroupedStore } from "@/modules/loyverse/lib/group-stores";
 import { EntriesDrinksModal } from "./EntriesDrinksModal";
+import { AnalysisPanel } from "./AnalysisPanel";
 
 function daysBetween(from: string, to: string): number {
   const a = parseDay(from);
@@ -208,6 +210,18 @@ function DailyBarChart({ data, onSelectDate }: { data: { date: string; revenue: 
 }
 
 export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync?: boolean; isOwner?: boolean }) {
+  // "Analysis" est la tab produit/CA détaillée : owner uniquement (direction et
+  // les autres rôles ne voient que le dashboard).
+  const [activeTab, setActiveTab] = React.useState("dashboard");
+  const tabs: ControlledTab[] = React.useMemo(
+    () => [
+      { value: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
+      ...(isOwner
+        ? [{ value: "analysis", label: "Analysis", icon: BarChart3Icon, visibilityKey: "tab:loyverse.analysis" }]
+        : []),
+    ],
+    [isOwner],
+  );
   const [dateRange, setDateRange] = React.useState<{ from: string; to: string }>(() => {
     const t = bangkokToday();
     return { from: t, to: t };
@@ -595,14 +609,17 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
         <nav aria-label="Breadcrumb">
           <ol className="ui-breadcrumb">
             <li>
-              <span aria-current="page">Loyverse</span>
+              <span aria-current="page">Sales</span>
             </li>
           </ol>
         </nav>
         <div className="ui-module-header-row">
-          <h1 className="ui-module-title">Loyverse</h1>
+          <h1 className="ui-module-title">Sales</h1>
         </div>
+        <ControlledTabs tabs={tabs} value={activeTab} onChange={setActiveTab} ariaLabel="Sales module" />
       </header>
+      {activeTab === "analysis" && <AnalysisPanel key={`ana-${canSync}`} canSync={canSync} />}
+      {activeTab === "dashboard" && (<>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker value={dateRange} onChange={(range) => setDateRange(range)} today={bangkokToday()} />
@@ -647,7 +664,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       {loading ? (
         <div aria-busy="true">
           <p role="status" className="mb-3 text-sm text-[var(--fg-3)]">
-            Loading Loyverse data…
+            Loading sales data…
           </p>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -689,7 +706,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       ) : (
         <Card>
           <CardContent className="py-10 text-center">
-            <p className="text-sm text-[var(--fg-4)]">No Loyverse data for this period.</p>
+            <p className="text-sm text-[var(--fg-4)]">No sales data for this period.</p>
             <p className="mt-1 text-xs text-[var(--fg-4)]">
               Use the Sync button above to fetch the latest numbers.
             </p>
@@ -943,6 +960,8 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
             );
           })}
         </div>
+      )}
+      </>
       )}
 
       <EntriesDrinksModal

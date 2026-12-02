@@ -14,7 +14,7 @@ import type { DirectorySearchItem } from "@/modules/directory/types";
 
 const NAV_ITEMS = [
   { id: "direction",  label: "Direction",  href: "/direction",  icon: CrownIcon,        module: "direction" },
-  { id: "loyverse",   label: "Loyverse",   href: "/loyverse",   icon: PlugIcon,         module: "loyverse" },
+  { id: "loyverse",   label: "Sales",      href: "/loyverse",   icon: PlugIcon,         module: "loyverse" },
   { id: "reviews",    label: "Reviews",    href: "/reviews",    icon: StarIcon,         module: "reviews" },
   { id: "scheduling", label: "Scheduling", href: "/scheduling/annual", icon: CalendarDaysIcon, module: "schedules" },
   { id: "attendance", label: "Attendance", href: "/attendance", icon: ClockIcon,        module: "attendance" },

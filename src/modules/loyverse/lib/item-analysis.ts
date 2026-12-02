@@ -140,6 +140,80 @@ export function monthRange(month: string): { first: string; last: string } {
 
 const UNKNOWN_CATEGORY = "Unknown";
 
+// ── Export "long" (une ligne par jour × shop × produit) ──────────────────────
+
+export type FlatSalesRow = {
+  date: string;
+  location_id: string | null;
+  item_name: string;
+  category_name: string | null;
+  quantity: number;
+  total_money: number;
+};
+
+/**
+ * Déduplique les lignes brutes du sync en tuples (jour, shop, produit) —
+ * agrégation par nom normalisé (même règle que aggregateItemSales), signes
+ * conservés (REFUND négatif). Tri : date asc, shop asc, CA desc.
+ */
+export function flattenSalesRows(rows: RawSalesRow[]): FlatSalesRow[] {
+  type Acc = {
+    display: string;
+    category_name: string | null;
+    quantity: number;
+    total_money: number;
+  };
+  const byDay = new Map<string, Map<string, Map<string, Acc>>>();
+  for (const row of rows) {
+    if (!row || typeof row.date !== "string") continue;
+    const locKey = row.location_id ?? NO_LOCATION_KEY;
+    let byLoc = byDay.get(row.date);
+    if (!byLoc) {
+      byLoc = new Map();
+      byDay.set(row.date, byLoc);
+    }
+    let byItem = byLoc.get(locKey);
+    if (!byItem) {
+      byItem = new Map();
+      byLoc.set(locKey, byItem);
+    }
+    for (const line of row.sales_by_item ?? []) {
+      const rawName = (line.item_name ?? "").trim();
+      if (!rawName) continue;
+      const key = normalizeName(rawName);
+      let acc = byItem.get(key);
+      if (!acc) {
+        acc = { display: rawName, category_name: null, quantity: 0, total_money: 0 };
+        byItem.set(key, acc);
+      } else if (countUppercase(rawName) > countUppercase(acc.display)) {
+        acc.display = rawName;
+      }
+      acc.quantity += line.quantity ?? 0;
+      acc.total_money += line.total_money ?? 0;
+      const cat = line.category_name && line.category_name !== UNKNOWN_CATEGORY ? line.category_name : null;
+      if (acc.category_name === null && cat) acc.category_name = cat;
+    }
+  }
+
+  const out: FlatSalesRow[] = [];
+  for (const [date, byLoc] of Array.from(byDay.entries()).sort(([a], [b]) => a.localeCompare(b))) {
+    for (const [locKey, byItem] of Array.from(byLoc.entries())) {
+      const items = Array.from(byItem.values())
+        .map((acc) => ({
+          date,
+          location_id: locKey === NO_LOCATION_KEY ? null : locKey,
+          item_name: acc.display,
+          category_name: acc.category_name,
+          quantity: acc.quantity,
+          total_money: acc.total_money,
+        }))
+        .sort((a, b) => b.total_money - a.total_money);
+      out.push(...items);
+    }
+  }
+  return out;
+}
+
 export function aggregateItemSales(rows: RawSalesRow[], from: string, to: string): ItemSalesResult {
   type Acc = {
     display: string;

@@ -10,11 +10,14 @@ function isValidDate(v: string | null): v is string {
 }
 
 /**
- * GET /api/loyverse/item-sales?from=YYYY-MM-DD&to=YYYY-MM-DD
+ * GET /api/loyverse/item-sales?from=YYYY-MM-DD&to=YYYY-MM-DD&shops=id1,id2
  * Lit loyverse_daily_sales (agrégats signés, déjà nettoyés par le sync) et
  * renvoie la liste dédupliquée des articles + leur série journalière sur la
  * plage. L'agrégation est faite ici pour que le client ne télécharge qu'une
  * réponse bornée, pas les JSONB bruts de toutes les lignes.
+ *
+ * `shops` (optionnel) : location_ids séparés par des virgules — intersectés
+ * avec le périmètre autorisé de l'utilisateur.
  */
 export async function GET(request: Request) {
   const guard = await requireLoyverseAccess();
@@ -35,6 +38,26 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: `range is limited to ${MAX_SPAN_DAYS} days` }, { status: 400 });
   }
 
+  // Filtre shop : intersection entre la demande et le périmètre autorisé.
+  const requestedShops = (url.searchParams.get("shops") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  let locationFilter: string[] | null = null;
+  if (guard.allowedLocationIds !== null) {
+    if (guard.allowedLocationIds.length === 0) return EMPTY_RESULT(from, to);
+    locationFilter = guard.allowedLocationIds;
+  }
+  if (requestedShops.length > 0) {
+    if (locationFilter !== null) {
+      const allowed = new Set(locationFilter);
+      locationFilter = requestedShops.filter((id) => allowed.has(id));
+      if (locationFilter.length === 0) return EMPTY_RESULT(from, to);
+    } else {
+      locationFilter = requestedShops;
+    }
+  }
+
   const supabase = getSupabaseServerClient();
 
   try {
@@ -46,11 +69,8 @@ export async function GET(request: Request) {
       .order("date", { ascending: true })
       .limit(5000);
 
-    if (guard.allowedLocationIds !== null) {
-      if (guard.allowedLocationIds.length === 0) {
-        return NextResponse.json({ from, to, items: [], series: {}, dates: [], days_with_rows: [], prices: {}, locations: {} });
-      }
-      query = query.in("location_id", guard.allowedLocationIds);
+    if (locationFilter !== null) {
+      query = query.in("location_id", locationFilter);
     }
 
     const [{ data: rows, error }, { data: locations, error: locError }] = await Promise.all([
@@ -71,4 +91,8 @@ export async function GET(request: Request) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 500 });
   }
+}
+
+function EMPTY_RESULT(from: string, to: string) {
+  return NextResponse.json({ from, to, items: [], series: {}, dates: [], days_with_rows: [], prices: {}, locations: {} });
 }

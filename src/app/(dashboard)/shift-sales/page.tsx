@@ -14,8 +14,7 @@ export default async function LoyversePreviewPage() {
   if (!canAccess) redirect("/loyverse");
   // Masked nav item (owner eye): owner/admin still access it, others are redirected.
   if (!(await isAccessibleForSession(session!.user!.role, "module:loyverse-preview"))) redirect("/loyverse");
-  // Sync réservé owner/admin/direction (même règle que /loyverse).
-  const role = session!.user!.role ?? "";
-  const canSync = ["owner", "admin", "direction"].includes(role);
-  return <LoyverseModuleClient canSync={canSync} />;
+  // Sync réservé owner/admin/direction (même règle que /loyverse) — géré
+  // désormais dans les panneaux qui en ont besoin.
+  return <LoyverseModuleClient />;
 }

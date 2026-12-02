@@ -66,7 +66,7 @@ describe("NOTE_KIND_LABELS", () => {
 
 describe("moduleDisplayName", () => {
   it("maps route prefixes to module names (longest prefix wins)", () => {
-    expect(moduleDisplayName("/loyverse")).toBe("Loyverse");
+    expect(moduleDisplayName("/loyverse")).toBe("Sales");
     expect(moduleDisplayName("/loyverse-export")).toBe("Loyverse Export");
     expect(moduleDisplayName("/shift-sales")).toBe("Shifts & Sales");
     expect(moduleDisplayName("/finance/recurring-costs")).toBe("Recurring costs");
