@@ -7,7 +7,7 @@ import type {
   ProposedChallengeEntry,
   ProposedDailyEntry,
 } from "../types";
-import { lineBucketOverride, resolvePaymentBucket, resolveSalesBucket, resolveSalesBucketForSamui } from "../mapping-config";
+import { isFreeKidEntry, lineBucketOverride, resolvePaymentBucket, resolveSalesBucket, resolveSalesBucketForSamui } from "../mapping-config";
 
 const AUTO_FILLABLE_FIELDS = [
   "sales_drinks_net",
@@ -152,7 +152,12 @@ export function aggregateReceipts(
           break;
         case "ticket":
           proposed.sales_ticket_net += amount;
-          ticketsSold += (line.quantity ?? 0) * mult;
+          // Entrées gratuites ("Kid Free" et variantes) : pas des visiteurs —
+          // retirées du compteur d'entrées (stats/challenges), déc. 2026.
+          // Le montant reste dans sales_ticket_net (prix 0 en pratique).
+          if (!isFreeKidEntry(line.item_name)) {
+            ticketsSold += (line.quantity ?? 0) * mult;
+          }
           break;
         case "snack":
           proposed.sales_snack_net += amount;

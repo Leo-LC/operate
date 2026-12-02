@@ -170,6 +170,23 @@ describe("aggregateReceipts", () => {
     const { meta } = aggregateReceipts(receipts, "2026-08-23", "store-1", new Map(), new Map());
     expect(meta.unmapped_line_items).toBe(1);
   });
+
+  it("excludes free kid entries from tickets_sold but keeps their (zero) sales (Dec 2026)", () => {
+    const receipts: LoyverseReceipt[] = [
+      mkReceipt({
+        line_items: [
+          { item_id: "item-ticket", item_name: "Kid Free", total_money: 0, quantity: 1 },
+          { item_id: "item-ticket", item_name: "Child gratuit", total_money: 0, quantity: 1 },
+          { item_id: "item-ticket", item_name: "Adult", total_money: 180, quantity: 1 },
+          { item_id: "item-ticket", item_name: "Kid", total_money: 90, quantity: 1 },
+        ],
+      }),
+    ];
+    const { challenges, proposed } = aggregateReceipts(receipts, "2026-08-23", "store-1", itemCategoryMap, categoryNames);
+    expect(challenges.tickets_sold).toBe(2);
+    expect(challenges.entry_count).toBe(1); // receipt-level count (1 receipt), untouched by the kid-free filter
+    expect(proposed.sales_ticket_net).toBe(270);
+  });
 });
 
 describe("snacks → Animal food rename (Sept 2026)", () => {

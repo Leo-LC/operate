@@ -195,7 +195,7 @@ export async function writeBackForDate(
     try {
       // Recompute the full month from all snapshots (not just this date)
       const monthStart = `${agg.month}-01`;
-      const monthEnd = agg.month.slice(5, 7) === "12" ? `${Number(agg.month.slice(0, 4)) + 1}-01-01` : `${agg.month.slice(0, 7)}${String(Number(agg.month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
+      const monthEnd = agg.month.slice(5, 7) === "12" ? `${Number(agg.month.slice(0, 4)) + 1}-01-01` : `${agg.month.slice(0, 5)}${String(Number(agg.month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
       const { data: periodSnaps, error: snapsErr } = await supabase
         .from("loyverse_daily_snapshots")
         .select("tickets_sold, snacks_sold")

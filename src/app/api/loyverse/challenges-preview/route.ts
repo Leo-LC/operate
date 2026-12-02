@@ -15,7 +15,7 @@ export async function GET(request: Request) {
 
   const supabase = getSupabaseServerClient();
   const monthStart = `${month}-01`;
-  const nextMonth = month.slice(5, 7) === "12" ? `${Number(month.slice(0, 4)) + 1}-01-01` : `${month.slice(0, 7)}${String(Number(month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
+  const nextMonth = month.slice(5, 7) === "12" ? `${Number(month.slice(0, 4)) + 1}-01-01` : `${month.slice(0, 5)}${String(Number(month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
 
   try {
     const [snapRes, entriesRes, locRes] = await Promise.all([

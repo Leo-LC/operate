@@ -22,7 +22,7 @@ async function diagnose(month: string, label = "AVANT") {
   const nextMonth =
     month.slice(5, 7) === "12"
       ? `${Number(month.slice(0, 4)) + 1}-01-01`
-      : `${month.slice(0, 7)}${String(Number(month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
+      : `${month.slice(0, 5)}${String(Number(month.slice(5, 7)) + 1).padStart(2, "0")}-01`;
 
   const [snapRes, counterRes, locRes] = await Promise.all([
     supabase
