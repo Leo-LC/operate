@@ -4,7 +4,6 @@ import {
   merchCaMultiplier,
   merchCaRuleApplies,
   SNACKS_THRESHOLD,
-  SNACKS_BONUS,
   PANIER_THRESHOLD,
   PANIER_BONUS,
   OPEX_THRESHOLD_DEFAULT,
@@ -13,6 +12,9 @@ import {
   REVIEWS_VOLUME_BONUS,
   REVIEWS_RATING_BONUS,
   REVIEWS_MIN_COUNT,
+  snackTierFor,
+  snackPlannedBonusFor,
+  runningCostsApply,
 } from "@/modules/challenges/constants";
 import type { LocationOverview } from "@/modules/challenges/overview-data";
 
@@ -77,8 +79,10 @@ export function isDisplayOverrideKey(key: string): key is DisplayOverrideKey {
  * every derived status/bonus recomputed with the same thresholds as
  * `overview-data.ts`. `source` is never mutated.
  *
- * `month` ("YYYY-MM") drives the merch CA multiplier — pass the displayed month
- * so the new-rule (Nov 2026+) scaling matches overview-data.ts. Omitted → old rule.
+ * `month` ("YYYY-MM") drives the rules that vary by month — the merch CA
+ * multiplier (Nov 2026+) and the Dec 2026 rules (tiered snacks, no running
+ * costs) — so pass the displayed month to match overview-data.ts. Omitted →
+ * old rules.
  */
 export function applyDisplayOverrides(
   source: LocationOverview,
@@ -135,15 +139,18 @@ export function applyDisplayOverrides(
   loc.merchandising.caScaled = merchCaRuleApplies(month);
   loc.merchandising.bonus = Math.round(merchPlannedBonus * loc.merchandising.caMultiplier);
 
-  // 3. Animal food.
+  // 3. Animal food — tier bonus from Dec 2026 (SNACKS_TIERS), flat before.
   const snacksOverride = overrides.snacks_ratio;
   if (snacksOverride !== undefined) {
     record("snacks_ratio", loc.snacks.ratio, snacksOverride);
     loc.snacks.ratio = snacksOverride;
   }
+  loc.snacks.tier = snackTierFor(loc.snacks.ratio);
   loc.snacks.passes =
     loc.snacks.ratio !== null ? loc.snacks.ratio >= SNACKS_THRESHOLD : null;
-  loc.snacks.bonus = loc.snacks.passes === true && !revenueLocked ? SNACKS_BONUS : 0;
+  loc.snacks.plannedBonus = snackPlannedBonusFor(loc.snacks.ratio, month);
+  loc.snacks.bonus =
+    loc.snacks.passes === true && !revenueLocked ? loc.snacks.plannedBonus : 0;
 
   // 4. Spend per visit.
   const panierOverride = overrides.panier_value;
@@ -156,14 +163,17 @@ export function applyDisplayOverrides(
   loc.panierMoyen.bonus =
     loc.panierMoyen.passes === true && !revenueLocked ? PANIER_BONUS : 0;
 
-  // 5. Running costs.
+  // 5. Running costs — challenge dropped from Dec 2026 (status not applicable,
+  // bonus always 0; a leftover opex_ratio override only patches the ratio).
   const opexOverride = overrides.opex_ratio;
   if (opexOverride !== undefined) {
     record("opex_ratio", loc.opex.ratio, opexOverride);
     loc.opex.ratio = opexOverride;
   }
   loc.opex.passes =
-    loc.opex.ratio !== null ? loc.opex.ratio < OPEX_THRESHOLD_DEFAULT : null;
+    runningCostsApply(month) && loc.opex.ratio !== null
+      ? loc.opex.ratio < OPEX_THRESHOLD_DEFAULT
+      : null;
   loc.opex.bonus = loc.opex.passes === true && !revenueLocked ? OPEX_BONUS : 0;
 
   // 6. Review volume.

@@ -7,11 +7,13 @@ import {
   merchCaMultiplier,
   merchCaRuleApplies,
   SNACKS_THRESHOLD,
-  SNACKS_BONUS,
   PANIER_THRESHOLD,
   PANIER_BONUS,
   OPEX_THRESHOLD_DEFAULT,
   OPEX_BONUS,
+  snackTierFor,
+  snackPlannedBonusFor,
+  runningCostsApply,
   REVIEWS_VOLUME_THRESHOLD,
   REVIEWS_VOLUME_BONUS,
   REVIEWS_RATING_BONUS,
@@ -58,8 +60,13 @@ export interface LocationOverview {
     bonus: number;
   };
   snacks: {
+    /** 0 = below all tiers, 1 = 45/100, 2 = 55/100, 3 = 65/100 (tier bonus from Dec 2026). */
+    tier: 0 | 1 | 2 | 3;
     ratio: number | null;
     passes: boolean | null;
+    /** Tier bonus before the sales-target gate (flat 1,250 ฿ before Dec 2026). */
+    plannedBonus: number;
+    /** Paid bonus = plannedBonus, held until the sales target is cleared. */
     bonus: number;
   };
   panierMoyen: {
@@ -255,8 +262,10 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
     if (snacksSold !== null && entryCount !== null && entryCount > 0) {
       snackRatio = snacksSold / entryCount;
     }
+    const snackTier = snackTierFor(snackRatio);
     const snackPasses = snackRatio !== null ? snackRatio >= SNACKS_THRESHOLD : null;
-    const snackBonus = snackPasses === true && !revenueLocked ? SNACKS_BONUS : 0;
+    const snackPlannedBonus = snackPlannedBonusFor(snackRatio, month);
+    const snackBonus = snackPasses === true && !revenueLocked ? snackPlannedBonus : 0;
 
     let panierValue: number | null = null;
     if (salesNetIncVat !== null && acc?.salesTicketNet !== null && entryCount !== null && entryCount > 0) {
@@ -271,7 +280,10 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
       opexRatio = opexSum / salesNetIncVat;
     }
     const opexThreshold = OPEX_THRESHOLD_DEFAULT;
-    const opexPasses = opexRatio !== null ? opexRatio < opexThreshold : null;
+    // Running costs only exist before Dec 2026 — from then on the challenge is
+    // dropped (passes = null → hidden everywhere, bonus always 0).
+    const opexPasses =
+      runningCostsApply(month) && opexRatio !== null ? opexRatio < opexThreshold : null;
     const opexBonus = opexPasses === true && !revenueLocked ? OPEX_BONUS : 0;
 
     const revCount = rev?.count ?? 0;
@@ -312,7 +324,7 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
         caScaled: merchCaScaled,
         bonus: merchBonus,
       },
-      snacks: { ratio: snackRatio, passes: snackPasses, bonus: snackBonus },
+      snacks: { tier: snackTier, ratio: snackRatio, passes: snackPasses, plannedBonus: snackPlannedBonus, bonus: snackBonus },
       panierMoyen: { value: panierValue, passes: panierPasses, bonus: panierBonus },
       opex: { ratio: opexRatio, passes: opexPasses, threshold: opexThreshold, bonus: opexBonus },
       reviews: {

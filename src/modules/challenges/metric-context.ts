@@ -1,11 +1,14 @@
 import type { LocationOverview } from "@/modules/challenges/overview-data";
 import {
   MERCH_TIERS,
-  SNACKS_THRESHOLD,
   PANIER_THRESHOLD,
-  OPEX_THRESHOLD_DEFAULT,
   REVIEWS_VOLUME_THRESHOLD,
   REVIEWS_MIN_COUNT,
+  SNACKS_THRESHOLD,
+  SNACKS_MAX_BONUS,
+  OPEX_THRESHOLD_DEFAULT,
+  newRulesApply,
+  nextSnackTier,
 } from "./constants";
 
 export interface MetricContext {
@@ -67,7 +70,7 @@ export function buildMerchContext(loc: LocationOverview): MetricContext {
   };
 }
 
-export function buildSnacksContext(loc: LocationOverview): MetricContext {
+export function buildSnacksContext(loc: LocationOverview, month?: string): MetricContext {
   const { entryCount, snacksSold } = loc;
 
   if (entryCount === null || snacksSold === null) {
@@ -75,6 +78,23 @@ export function buildSnacksContext(loc: LocationOverview): MetricContext {
   }
   if (entryCount <= 0) {
     return { value: "—", hint: "Enter visitors below" };
+  }
+
+  // From Dec 2026 the bonus is paid in tiers (45 / 55 / 65 snacks per 100).
+  if (newRulesApply(month)) {
+    const per100 = Math.round((snacksSold / entryCount) * 100);
+    const value = `${per100}/100 animal food`;
+    const tier = loc.snacks.tier;
+    const next = nextSnackTier(tier);
+    if (tier === 0) {
+      return { value, hint: next ? `Next: ${Math.round(next.threshold * 100)}/100 → ฿${fmt(next.bonus, 0)}` : undefined };
+    }
+    return {
+      value,
+      hint: next
+        ? `฿${fmt(loc.snacks.plannedBonus, 0)} · next ${Math.round(next.threshold * 100)}/100 → ฿${fmt(next.bonus, 0)}`
+        : `฿${fmt(SNACKS_MAX_BONUS, 0)} · max tier`,
+    };
   }
 
   const targetSnacks = Math.ceil(entryCount * SNACKS_THRESHOLD);

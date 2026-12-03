@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 
 import { CHALLENGE_LABELS } from "@/modules/challenges/labels";
+import { CHALLENGES_RULE_START_MONTH } from "@/modules/challenges/constants";
 
 export const metadata = { title: "Methodology — Challenges" };
 
@@ -28,21 +29,33 @@ function SourceBadge({ source }: { source: MetricSource }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold text-[var(--fg)]">{title}</h2>
+      <div>
+        <h2 className="text-sm font-semibold text-[var(--fg)]">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-xs text-[var(--fg-4)]">{subtitle}</p>}
+      </div>
       {children}
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/** One plain-language bullet inside a metric card. */
+function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[120px_1fr] gap-x-4 gap-y-0.5 items-baseline">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-4)]">{label}</span>
-      <span className="text-xs text-[var(--fg-2)]">{children}</span>
+    <div className="flex items-baseline gap-2.5">
+      <span className="w-28 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-4)]">{label}</span>
+      <span className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--fg-2)]">{children}</span>
     </div>
+  );
+}
+
+function Code({ children }: { children: React.ReactNode }) {
+  return (
+    <code className="rounded bg-[var(--bg-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg)]">
+      {children}
+    </code>
   );
 }
 
@@ -82,11 +95,12 @@ function MetricCard({
   );
 }
 
-function Code({ children }: { children: React.ReactNode }) {
+/** Muted note at the bottom of a card — exceptions, history, edge cases. */
+function Note({ children }: { children: React.ReactNode }) {
   return (
-    <code className="rounded bg-[var(--bg-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg)]">
+    <p className="rounded-[var(--r-sm)] bg-[var(--bg-2)]/60 px-3 py-2 text-[11px] leading-relaxed text-[var(--fg-3)]">
       {children}
-    </code>
+    </p>
   );
 }
 
@@ -96,132 +110,169 @@ export default async function MethodologyPage() {
 
   return (
     <div className="flex flex-col gap-8 max-w-3xl">
-      <p className="text-sm text-[var(--fg-3)]">
-        How each metric is computed — the source, the formula, and the threshold. Each card carries a
-        badge for its data source: Loyverse (POS), Google Sheets (accounting import), or Google reviews
-        (Business Profile).
+      <p className="text-sm leading-relaxed text-[var(--fg-3)]">
+        How every bonus is computed. Each card shows where the data comes from, the target to hit and
+        what happens to the bonus. Rules below apply from{" "}
+        <span className="font-semibold text-[var(--fg-2)]">December 2026</span> — differences for
+        earlier months are marked under each card.
       </p>
 
       {/* Sales target */}
-      <Section title={CHALLENGE_LABELS.salesTarget}>
+      <Section
+        title={CHALLENGE_LABELS.salesTarget}
+        subtitle="The one target that unlocks everything else."
+      >
         <MetricCard title="Monthly sales (net incl. VAT)" sources={["loyverse"]} gated={false} bonus="Gate only — no direct bonus">
-          <Field label="Formula">
+          <Line label="How it's measured">
             <Code>
               sales_drinks_net + sales_ticket_net + sales_snack_net + sales_goodies_net + sales_card_surcharge
             </Code>
-            {" "}— VAT-inclusive, summed over the month (do not add vat_7).
-          </Field>
-          <Field label="Thresholds">
+            {" "}— the shop&apos;s full revenue for the month, VAT included (the VAT field is never added again).
+          </Line>
+          <Line label="Targets per shop">
             <span className="font-mono text-xs text-[var(--fg-2)]">
-              Samui / Ekkamai / Silom / Laguna: 1,200,000 ฿ &nbsp;|&nbsp;
-              Pattaya / Chiang Mai: 900,000 ฿ &nbsp;|&nbsp;
-              Karon: 1,000,000 ฿ &nbsp;|&nbsp;
+              Samui / Ekkamai / Silom / Laguna: 1,200,000 ฿ &nbsp;·&nbsp;
+              Pattaya / Chiang Mai: 900,000 ฿ &nbsp;·&nbsp;
+              Karon: 1,000,000 ฿ &nbsp;·&nbsp;
               Phangan: 700,000 ฿
             </span>
-          </Field>
-          <Field label="Effect">
-            Unlocks the gated bonuses. The merch bonus is also scaled by sales-target achievement — from
-            Nov 2026 it needs at least 50% of the target to pay anything. Owner edits via the pencil
-            button on each shop card.
-          </Field>
+          </Line>
+          <Line label="What it changes">
+            Reaching the target pays every other bonus the shop earned (except Merchandise, see below).
+            It also scales the merch bonus: from Nov 2026, under 50% of the target pays nothing.
+            Owners can edit a shop&apos;s target with the pencil button on its card.
+          </Line>
         </MetricCard>
       </Section>
 
       {/* Metrics */}
-      <Section title="Metrics">
+      <Section title="The challenges" subtitle="One target per card. Hit it and the bonus is earned — then the sales target decides if it is paid.">
         <MetricCard title={CHALLENGE_LABELS.productsPct} sources={["loyverse"]} gated={false} bonus="up to 5,000 ฿ × sales target">
-          <Field label="Formula">
-            <Code>sales_goodies_net / total sales</Code>
-          </Field>
-          <Field label="Tiers">
+          <Line label="Target">
+            Merchandise share of sales: <Code>sales_goodies_net / total sales</Code>
+          </Line>
+          <Line label="Bonus tiers">
             <span className="font-mono text-xs text-[var(--fg-2)]">
-              ≥ 7% → 1,500 ฿ &nbsp;|&nbsp; ≥ 8% → 3,000 ฿ &nbsp;|&nbsp; ≥ 9% → 5,000 ฿
+              ≥ 7% → 1,500 ฿ &nbsp;·&nbsp; ≥ 8% → 3,000 ฿ &nbsp;·&nbsp; ≥ 9% → 5,000 ฿
             </span>
-          </Field>
-          <Field label="Gate">
-            Scaled by sales-target achievement (from Nov 2026): CA &lt; 50% of target → no bonus ·
-            50–75% → half · ≥ 75% → full. Before Nov 2026 the tier bonus was paid in full.
-          </Field>
+          </Line>
+          <Line label="Payment rule">
+            The tier bonus is scaled by the sales target: under 50% → nothing · 50–75% → half ·
+            75% or more → full. This is the only bonus paid even when the sales target is missed.
+          </Line>
+          <Note>
+            Before Nov 2026 the tier bonus was paid in full, whatever the sales target.
+          </Note>
         </MetricCard>
 
-        <MetricCard title={CHALLENGE_LABELS.snacks} sources={["loyverse"]} gated bonus="1,250 ฿">
-          <Field label="Formula">
-            <Code>snacks_sold / entry_count ≥ 0.45</Code>
-          </Field>
-          <Field label="Detail">
-            Counters are recomputed from Loyverse at every daily sync, over the full month
-            (one monthly total per shop). Owner override via the card&apos;s ••• menu if
-            Loyverse is misconfigured.
-          </Field>
+        <MetricCard title={CHALLENGE_LABELS.snacks} sources={["loyverse"]} gated bonus="up to 2,500 ฿">
+          <Line label="Target">
+            Snacks sold per 100 visitors, counted over the whole month from the Loyverse counters.
+          </Line>
+          <Line label="Bonus tiers">
+            <span className="font-mono text-xs text-[var(--fg-2)]">
+              45 per 100 → 1,000 ฿ &nbsp;·&nbsp; 55 per 100 → 1,750 ฿ &nbsp;·&nbsp; 65 per 100 → 2,500 ฿
+            </span>
+            {" "}— the best tier reached sets the bonus (no stacking).
+          </Line>
+          <Line label="Payment rule">
+            Paid only if the shop also reaches its sales target.
+          </Line>
+          <Note>
+            Before {CHALLENGES_RULE_START_MONTH === "2026-12" ? "Dec 2026" : CHALLENGES_RULE_START_MONTH} the challenge was
+            flat: 0.45 snack per visitor paid 1,250 ฿, with no tiers.
+          </Note>
         </MetricCard>
 
         <MetricCard title={CHALLENGE_LABELS.spendPerVisit} sources={["loyverse"]} gated bonus="1,250 ฿">
-          <Field label="Formula">
-            <Code>(total sales − ticket sales) / entry_count ≥ 190 ฿</Code>
-          </Field>
-          <Field label="Detail">
-            Product revenue per visitor — ticket sales are excluded; visitors come from the Loyverse
-            counters.
-          </Field>
-        </MetricCard>
-
-        <MetricCard title={CHALLENGE_LABELS.runningCostsPct} sources={["sheets"]} gated bonus="1,250 ฿">
-          <Field label="Formula">
-            <Code>(exp_drinks_cash + exp_animals_cash + exp_makro_bank) / total sales &lt; 9.5%</Code>
-          </Field>
-          <Field label="Detail">
-            Expenses come from the Google Sheets accounting import (synced nightly). Lower is better —
-            the bonus is paid when the ratio stays under the threshold.
-          </Field>
+          <Line label="Target">
+            Average spend per visitor of at least 190 ฿:{" "}
+            <Code>(total sales − ticket sales) / entry_count</Code>. Ticket sales are excluded on
+            purpose — a ticket alone shouldn&apos;t inflate the spend.
+          </Line>
+          <Line label="Payment rule">
+            Paid only if the shop also reaches its sales target.
+          </Line>
         </MetricCard>
 
         <MetricCard title={CHALLENGE_LABELS.reviewCount} sources={["google", "loyverse"]} gated bonus="625 ฿">
-          <Field label="Formula">
-            <Code>google reviews this month / entry_count ≥ 4%</Code>
-          </Field>
-          <Field label="Detail">
-            Every Google review dated in the month, divided by the Loyverse visitor count (must be &gt; 0).
-          </Field>
+          <Line label="Target">
+            At least 4 Google reviews for every 100 visitors this month:{" "}
+            <Code>reviews this month / entry_count</Code>.
+          </Line>
+          <Line label="Payment rule">
+            Paid only if the shop also reaches its sales target. Visitors must be counted (&gt; 0).
+          </Line>
         </MetricCard>
 
         <MetricCard title={CHALLENGE_LABELS.reviewRating} sources={["google"]} gated bonus="625 ฿">
-          <Field label="Target">
-            <Code>MIN(4.5, live Google rating + 0.1)</Code>
-          </Field>
-          <Field label="Detail">
-            Monthly average star rating must beat the live Google rating by 0.1★. At least 10 reviews
-            are required during the month — otherwise the metric shows &quot;No data&quot;.
-          </Field>
+          <Line label="Target">
+            The month&apos;s average star rating must beat the shop&apos;s live Google rating by 0.1★
+            (capped at 4.5★). At least 10 reviews in the month are required — otherwise it shows
+            &quot;No data&quot;.
+          </Line>
+          <Line label="Payment rule">
+            Paid only if the shop also reaches its sales target.
+          </Line>
         </MetricCard>
       </Section>
 
       {/* Display adjust (print-only overrides) */}
-      <Section title="Display adjust — print values (owner only)">
+      <Section
+        title="Display adjustments — print only"
+        subtitle="Owner-only. Fix a wrong number for the printed PDF without touching any real data."
+      >
         <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 flex flex-col gap-2.5">
-          <Field label="Effect">
-            Replaces the displayed Current values on cards and printed PDFs. Statuses and bonuses are
-            recomputed from the adjusted values with the same thresholds — including sales-target gating.
-          </Field>
-          <Field label="Sources">
-            Loyverse, <Code>daily_entries</Code>, <Code>challenge_counters</Code> and review tables are
-            never modified. Reverting an override restores the real value. Owner-only, audit-logged.
-          </Field>
-          <Field label="UI">
-            Sliders button on the shop card; adjusted cards carry an “Adjusted” badge, printed PDFs tag
-            adjusted shops.
-          </Field>
+          <Line label="What it does">
+            Replaces the displayed value on the card and the printed PDF. Statuses and bonuses are
+            then recomputed from the adjusted value with the same rules — including sales-target gating.
+          </Line>
+          <Line label="What stays safe">
+            Loyverse, the accounting import and the review tables are never modified. Reverting an
+            adjustment restores the real value. Owner-only, and every change is audit-logged.
+          </Line>
+          <Line label="Where">
+            Sliders button on each shop card. Adjusted cards carry an “Adjusted” badge and printed
+            PDFs flag adjusted shops.
+          </Line>
         </div>
       </Section>
 
-      {/* Location ID resolution */}
-      <Section title="Location ID resolution">
+      {/* Linking shops across sources */}
+      <Section
+        title="How shops are matched across systems"
+        subtitle="Loyverse, accounting and Google reviews each name shops differently — one table bridges them."
+      >
         <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 flex flex-col gap-2.5">
-          <p className="text-xs text-[var(--fg-2)]">
-            Accounting rows store an internal UUID; reviews and ratings use the GBP path (e.g.{" "}
-            <Code>accounts/123/locations/456</Code>). The <Code>locations</Code> table bridges the two
-            via <Code>external_id</Code>, so every source joins on one canonical key at query time.
-            Display names come from <Code>locations.name</Code>, falling back to the GBP title.
-          </p>
+          <Line label="The problem">
+            The accounting import stores an internal shop ID (a UUID), while Google reviews use a
+            Business Profile path such as <Code>accounts/123/locations/456</Code>. A shop has a
+            different key in each system.
+          </Line>
+          <Line label="The fix">
+            The <Code>locations</Code> table links each internal ID to its Business Profile via{" "}
+            <Code>external_id</Code>, so every source is joined on one key at query time. Reviews
+            resolve through this mapping (see <Code>lib/review-location.ts</Code>) and fall back to
+            the raw ID when a shop has no mapping. Shop names are never fuzzy-matched — only
+            explicit mappings are used.
+          </Line>
+        </div>
+      </Section>
+
+      {/* Rules history */}
+      <Section title="Rules history" subtitle="Older months are always computed with the rules that applied at the time.">
+        <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 flex flex-col gap-2.5">
+          <Line label="From Nov 2026">
+            Merch bonus scaled by sales-target achievement (see above).
+          </Line>
+          <Line label="From Dec 2026">
+            Animal Food pays in tiers (45 / 55 / 65 per 100 visitors → 1,000 / 1,750 / 2,500 ฿) and
+            the Running costs challenge is dropped — it no longer appears on cards or in totals.
+          </Line>
+          <Line label="Through Nov 2026">
+            Animal Food was flat: 0.45 per visitor → 1,250 ฿. Running costs (expenses under 9.5% of
+            sales, from the Google Sheets import) paid 1,250 ฿ and still shows on those months.
+          </Line>
         </div>
       </Section>
     </div>

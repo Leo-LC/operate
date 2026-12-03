@@ -11,10 +11,19 @@ import type { LocationOverview } from "@/modules/challenges/overview-data";
 import {
   MERCH_TIERS,
   SNACKS_THRESHOLD,
+  SNACKS_BONUS,
+  SNACKS_MAX_BONUS,
   PANIER_THRESHOLD,
+  PANIER_BONUS,
   OPEX_THRESHOLD_DEFAULT,
+  OPEX_BONUS,
   REVIEWS_VOLUME_THRESHOLD,
+  REVIEWS_VOLUME_BONUS,
+  REVIEWS_RATING_BONUS,
   REVIEWS_MIN_COUNT,
+  nextSnackTier,
+  runningCostsApply,
+  newRulesApply,
 } from "./constants";
 
 function fmt(n: number, decimals = 0): string {
@@ -36,6 +45,9 @@ export interface TeamMetricRow {
   adviceTip: string;
   achievedTip: string;
 }
+
+/** A metric row before its letter is assigned (letters are positional: A, B, C…). */
+type MetricDraft = Omit<TeamMetricRow, "letter">;
 
 const ADVICE_TIPS = {
   merch: [
@@ -94,7 +106,7 @@ const ACHIEVED_TIPS = {
   rating: "Great job! Rating target achieved.",
 } as const;
 
-function buildMerchMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetricRow {
+function buildMerchMetric(loc: LocationOverview, ctx: AdviceContext): MetricDraft {
   const { ratio, tier, caMultiplier } = loc.merchandising;
   const sales = loc.salesNetIncVat;
   const goodies = loc.salesGoodiesNet;
@@ -133,7 +145,6 @@ function buildMerchMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetric
 
   return {
     id: "merch",
-    letter: "A",
     label: "Merchandise sales",
     subtitle: "% of sales from merchandise",
     icon: Shirt,
@@ -148,7 +159,7 @@ function buildMerchMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetric
   };
 }
 
-function buildSnacksMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetricRow {
+function buildSnacksMetric(loc: LocationOverview, ctx: AdviceContext): MetricDraft {
   const { entryCount, snacksSold } = loc;
   const passes = loc.snacks.passes;
   const targetPer100 = Math.round(SNACKS_THRESHOLD * 100);
@@ -164,11 +175,20 @@ function buildSnacksMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetri
     if (passes === true) {
       gapPrimary = "Target achieved";
       gapPasses = true;
+      // From Dec 2026 the bonus is paid in tiers — show the next palier.
+      if (newRulesApply(ctx.month)) {
+        const next = nextSnackTier(loc.snacks.tier);
+        gapSecondary = next
+          ? `฿${fmt(loc.snacks.plannedBonus, 0)} · next ${Math.round(next.threshold * 100)}/100 → ฿${fmt(next.bonus, 0)}`
+          : `฿${fmt(SNACKS_MAX_BONUS, 0)} · max tier reached`;
+      }
     } else {
       const targetSnacks = Math.ceil(entryCount * SNACKS_THRESHOLD);
       const short = targetSnacks - snacksSold;
       gapPrimary = `${fmt(short, 0)} more snacks`;
-      gapSecondary = `Target: ${targetPer100} per 100 visits`;
+      gapSecondary = newRulesApply(ctx.month)
+        ? `Tier 1 at ${targetPer100}/100 → ฿1,000`
+        : `Target: ${targetPer100} per 100 visits`;
       gapPasses = false;
     }
   } else if (entryCount === null || entryCount <= 0) {
@@ -177,7 +197,6 @@ function buildSnacksMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetri
 
   return {
     id: "snacks",
-    letter: "B",
     label: "Snack sales",
     subtitle: "Snacks per 100 visits",
     icon: Cookie,
@@ -192,7 +211,7 @@ function buildSnacksMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetri
   };
 }
 
-function buildSpendMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetricRow {
+function buildSpendMetric(loc: LocationOverview, ctx: AdviceContext): MetricDraft {
   const avg = loc.panierMoyen.value;
   const passes = loc.panierMoyen.passes;
   const { entryCount, salesNetIncVat, salesTicketNet } = loc;
@@ -223,7 +242,6 @@ function buildSpendMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetric
 
   return {
     id: "spend",
-    letter: "C",
     label: "Average spend per visitor",
     subtitle: "Product revenue per visitor (excl. tickets)",
     icon: Coffee,
@@ -238,7 +256,7 @@ function buildSpendMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetric
   };
 }
 
-function buildOpexMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetricRow {
+function buildOpexMetric(loc: LocationOverview, ctx: AdviceContext): MetricDraft {
   const ratio = loc.opex.ratio;
   const passes = loc.opex.passes;
   const { opexSum, salesNetIncVat } = loc;
@@ -266,7 +284,6 @@ function buildOpexMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetricR
 
   return {
     id: "opex",
-    letter: "D",
     label: "Running costs",
     subtitle: "Stock costs as % of sales",
     icon: Leaf,
@@ -281,7 +298,7 @@ function buildOpexMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetricR
   };
 }
 
-function buildReviewVolumeMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetricRow {
+function buildReviewVolumeMetric(loc: LocationOverview, ctx: AdviceContext): MetricDraft {
   const { entryCount } = loc;
   const { count } = loc.reviews;
   const passes = loc.reviews.volumePass;
@@ -311,7 +328,6 @@ function buildReviewVolumeMetric(loc: LocationOverview, ctx: AdviceContext): Tea
 
   return {
     id: "reviews",
-    letter: "E",
     label: "Google reviews",
     subtitle: "New reviews per 100 visitors",
     icon: Star,
@@ -326,7 +342,7 @@ function buildReviewVolumeMetric(loc: LocationOverview, ctx: AdviceContext): Tea
   };
 }
 
-function buildReviewRatingMetric(loc: LocationOverview, ctx: AdviceContext): TeamMetricRow {
+function buildReviewRatingMetric(loc: LocationOverview, ctx: AdviceContext): MetricDraft {
   const { count, avgRating, currentRating, ratingTarget } = loc.reviews;
   const passes = loc.reviews.ratingPass;
 
@@ -362,7 +378,6 @@ function buildReviewRatingMetric(loc: LocationOverview, ctx: AdviceContext): Tea
 
   return {
     id: "rating",
-    letter: "F",
     label: "Review rating",
     subtitle: "Average rating this month",
     icon: StarHalf,
@@ -377,16 +392,99 @@ function buildReviewRatingMetric(loc: LocationOverview, ctx: AdviceContext): Tea
   };
 }
 
+/** Letters are positional — the running-costs row (old months) shifts the later ones. */
+const METRIC_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
+
 export function buildTeamMetrics(loc: LocationOverview, month?: string): TeamMetricRow[] {
   const ctx: AdviceContext = { locationId: loc.locationId, month };
-  return [
+  const drafts: MetricDraft[] = [
     buildMerchMetric(loc, ctx),
     buildSnacksMetric(loc, ctx),
     buildSpendMetric(loc, ctx),
-    buildOpexMetric(loc, ctx),
-    buildReviewVolumeMetric(loc, ctx),
-    buildReviewRatingMetric(loc, ctx),
   ];
+  // Running costs only exist before Dec 2026.
+  if (runningCostsApply(month)) drafts.push(buildOpexMetric(loc, ctx));
+  drafts.push(buildReviewVolumeMetric(loc, ctx), buildReviewRatingMetric(loc, ctx));
+  return drafts.map((d, i) => ({ ...d, letter: METRIC_LETTERS[i] }));
+}
+
+/** Per-challenge row state for the team table / team PDF (same order as buildTeamMetrics). */
+export interface TeamRowState {
+  passes: boolean | null;
+  /** Bonus held back until the sales target (or merch CA multiplier) clears. */
+  locked: boolean;
+  earned: number;
+  waiting: number;
+  /** Ceiling shown as "up to ฿X" when not earned. */
+  max: number;
+  /** Bonus the tier would pay without the gate — earned < planned = halved. */
+  planned: number;
+}
+
+export function buildTeamRowStates(loc: LocationOverview, month?: string): TeamRowState[] {
+  const revenueLocked = loc.revenue.threshold !== null && loc.revenue.unlocked === false;
+
+  const merchPass = loc.merchandising.tier > 0 ? true : loc.merchandising.ratio !== null ? false : null;
+  // Merch bonus is scaled by the sales target (Nov 2026+): 0× → held, ½× → paid at half.
+  const merchLocked = merchPass === true && loc.merchandising.caMultiplier === 0;
+
+  const snacksMax = newRulesApply(month) ? SNACKS_MAX_BONUS : SNACKS_BONUS;
+
+  const states: TeamRowState[] = [
+    {
+      passes: merchPass,
+      locked: merchLocked,
+      earned: loc.merchandising.bonus,
+      waiting: merchLocked ? loc.merchandising.plannedBonus : 0,
+      max: MERCH_TIERS[0].bonus,
+      planned: loc.merchandising.plannedBonus,
+    },
+    {
+      passes: loc.snacks.passes,
+      locked: revenueLocked,
+      earned: loc.snacks.bonus,
+      waiting: loc.snacks.passes === true && revenueLocked ? loc.snacks.plannedBonus : 0,
+      max: snacksMax,
+      planned: loc.snacks.plannedBonus,
+    },
+    {
+      passes: loc.panierMoyen.passes,
+      locked: revenueLocked,
+      earned: loc.panierMoyen.bonus,
+      waiting: loc.panierMoyen.passes === true && revenueLocked ? PANIER_BONUS : 0,
+      max: PANIER_BONUS,
+      planned: PANIER_BONUS,
+    },
+  ];
+  if (runningCostsApply(month)) {
+    states.push({
+      passes: loc.opex.passes,
+      locked: revenueLocked,
+      earned: loc.opex.bonus,
+      waiting: loc.opex.passes === true && revenueLocked ? OPEX_BONUS : 0,
+      max: OPEX_BONUS,
+      planned: OPEX_BONUS,
+    });
+  }
+  states.push(
+    {
+      passes: loc.reviews.volumePass,
+      locked: revenueLocked,
+      earned: loc.reviews.volumeBonus,
+      waiting: loc.reviews.volumePass === true && revenueLocked ? REVIEWS_VOLUME_BONUS : 0,
+      max: REVIEWS_VOLUME_BONUS,
+      planned: REVIEWS_VOLUME_BONUS,
+    },
+    {
+      passes: loc.reviews.ratingPass,
+      locked: revenueLocked,
+      earned: loc.reviews.ratingBonus,
+      waiting: loc.reviews.ratingPass === true && revenueLocked ? REVIEWS_RATING_BONUS : 0,
+      max: REVIEWS_RATING_BONUS,
+      planned: REVIEWS_RATING_BONUS,
+    },
+  );
+  return states;
 }
 
 export function shortLocationName(title: string): string {
