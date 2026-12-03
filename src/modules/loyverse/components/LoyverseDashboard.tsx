@@ -1,24 +1,22 @@
 "use client";
 
 import * as React from "react";
+import { motion, useMotionValue, useSpring } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
+import { shopColorKeyForOption, shopColorStyle, shopColorVar } from "@/lib/shop-colors";
 import { Pill } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { KpiStat } from "@/components/ui/kpi-stat";
 import { cn } from "@/lib/utils";
-import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon } from "lucide-react";
+import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon, PieChartIcon, StoreIcon, type LucideIcon } from "lucide-react";
 import { DateRangePicker, ShopMultiSelect } from "@/components/ui/filters";
 import { ControlledTabs, type ControlledTab } from "@/components/ui/module-tabs";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
+import { bangkokNow, toBangkokDate } from "@/lib/dates";
+import { fmtTHB, fmtInt, fmtPct } from "../lib/format";
+import { PaymentDonut } from "./PaymentDonut";
 
-function fmtTHB(n: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "THB", maximumFractionDigits: 0 }).format(n);
-}
-function fmtInt(n: number) {
-  return new Intl.NumberFormat("en-US").format(Math.round(n));
-}
 import { bangkokToday, parseDay, capitalizeShop } from "@/lib/loyverse/dates";
 import { groupStoresByLocation, type GroupedStore } from "@/modules/loyverse/lib/group-stores";
 import { EntriesDrinksModal } from "./EntriesDrinksModal";
@@ -29,6 +27,33 @@ function daysBetween(from: string, to: string): number {
   const b = parseDay(to);
   if (!a || !b) return 1;
   return Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
+}
+
+/**
+ * Section label living *outside* the card, above it: a quiet icon (fg-4, so it
+ * decorates the hierarchy without shouting), the 13px title, and an optional
+ * right-aligned note in caption grey. Every block of the dashboard uses it
+ * (Hourly sales / Breakdown / By shop) so the page reads as a sequence of
+ * named sections instead of a stack of anonymous cards.
+ */
+function SectionHeading({
+  icon: Icon,
+  title,
+  note,
+}: {
+  icon: LucideIcon;
+  title: string;
+  note?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <h2 className="flex items-center gap-1.5 text-[13px] font-medium leading-snug text-[var(--fg)]">
+        <Icon className="size-3.5 shrink-0 text-[var(--fg-4)]" aria-hidden="true" />
+        {title}
+      </h2>
+      {note ? <span className="text-[11px] text-[var(--fg-4)]">{note}</span> : null}
+    </div>
+  );
 }
 
 type DashboardKpis = {
@@ -85,32 +110,67 @@ type StatusData = {
   error: string | null;
 };
 
-function fmtPct(part: number, total: number) {
-  if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0) return "0%";
-  return `${((part / total) * 100).toFixed(1)}%`;
-}
-
 /**
- * Ranked horizontal bars on the shared `.ui-bar-row` classes and the single
- * accent series — replaces the decorative multi-colour donuts (labels,
- * values and shares are unchanged; no new metric). The DONUT was dropped
- * rather than restyled because its colours were assigned by index and
- * carried no business meaning.
+ * Ranked bar list shared by "Revenue mix" and "Revenue by shop".
+ *
+ * - Optional per-row `qty` renders a quantity column with a header row, so the
+ *   Revenue mix card shows quantity + amount + share of revenue together.
+ * - Optional per-row `color`/`dot` may only carry an identity that already
+ *   exists elsewhere in the app (shop pigments for "Revenue by shop") — never
+ *   index-assigned decoration, which is why the old donuts were dropped.
  */
-function RankedBars({ data }: { data: { label: string; value: number; sublabel?: string }[] }) {
+type RankedBarDatum = {
+  label: string;
+  value: number;
+  qty?: number;
+  color?: string;
+  dot?: string;
+};
+
+function RankedBars({ data }: { data: RankedBarDatum[] }) {
   const total = data.reduce((s, d) => s + d.value, 0);
   if (total === 0) return <div className="py-6 text-center text-sm text-[var(--fg-4)]">No data</div>;
   const sorted = [...data].filter((d) => d.value > 0).sort((a, b) => b.value - a.value);
   const max = Math.max(...sorted.map((d) => d.value));
+  const showQty = sorted.some((d) => d.qty !== undefined);
   return (
     <div className="flex flex-col gap-2 py-1">
+      {showQty && (
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "2px 0 6px", borderBottom: "1px solid var(--line)" }}>
+          <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]" style={{ flex: "0 0 28%" }}>
+            Bucket
+          </span>
+          <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]" style={{ flex: "0 0 34px", textAlign: "right" }}>
+            Qty
+          </span>
+          <span style={{ flex: 1 }} aria-hidden="true" />
+          <span className="flex items-baseline gap-1.5 text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]" style={{ flex: "0 0 auto" }}>
+            <span style={{ width: 64, textAlign: "right" }}>THB</span>
+            <span style={{ width: 40, textAlign: "right" }}>%</span>
+          </span>
+        </div>
+      )}
       {sorted.map((d) => (
         <div key={d.label} style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 0" }}>
-          <span className="text-xs text-[var(--fg-3)]" style={{ flex: "0 0 34%", minWidth: 0, whiteSpace: "normal", lineHeight: 1.25 }}>
-            {d.label}
+          <span className="flex items-center gap-1.5 text-xs text-[var(--fg-3)]" style={{ flex: "0 0 28%", minWidth: 0 }}>
+            {d.dot && <span className="shop-dot" style={{ "--shop-color": d.dot } as React.CSSProperties} aria-hidden="true" />}
+            <span style={{ whiteSpace: "normal", lineHeight: 1.25 }}>{d.label}</span>
           </span>
+          {showQty && (
+            <span className="font-mono text-[10px] tabular-nums text-[var(--fg-4)]" style={{ flex: "0 0 34px", textAlign: "right" }}>
+              {d.qty !== undefined ? fmtInt(d.qty) : "—"}
+            </span>
+          )}
           <span style={{ flex: 1, height: 8, borderRadius: 999, background: "var(--ui-series-track)", overflow: "hidden", minWidth: 0 }}>
-            <span style={{ display: "block", height: "100%", width: `${Math.max(3, (d.value / max) * 100)}%`, borderRadius: 999, background: "var(--ui-series-primary)" }} />
+            <span
+              style={{
+                display: "block",
+                height: "100%",
+                width: `${Math.max(3, (d.value / max) * 100)}%`,
+                borderRadius: 999,
+                background: d.color ?? "var(--ui-series-primary)",
+              }}
+            />
           </span>
           <span className="flex items-center justify-end gap-1.5" style={{ flex: "0 0 auto" }}>
             <span className="font-mono text-xs tabular-nums text-[var(--fg-2)]">{fmtTHB(d.value)}</span>
@@ -118,29 +178,32 @@ function RankedBars({ data }: { data: { label: string; value: number; sublabel?:
           </span>
         </div>
       ))}
-      {/* sublabels (e.g. surcharge inside card payments) render once, stacked below */}
-      {sorted.map((d) =>
-        d.sublabel ? (
-          <p key={`${d.label}-sub`} className="m-0 text-[10px] leading-none text-[var(--fg-4)]">
-            {d.label}: {d.sublabel}
-          </p>
-        ) : null,
-      )}
     </div>
   );
 }
 
-function HourlyBarChart({ data, avgMode = false }: { data: { hour: number; revenue: number; count: number }[]; avgMode?: boolean }) {
+function HourlyBarChart({ data, avgMode = false, nowHour }: { data: { hour: number; revenue: number; count: number }[]; avgMode?: boolean; nowHour?: number }) {
   const filtered = data.filter((d) => d.hour >= 9 && d.hour <= 21);
   const display = filtered.length ? filtered : data;
   const chartData = display.map((d) => ({ hour: `${d.hour}h`, revenue: d.revenue, count: d.count }));
+  // Day-in-progress marker: without it, bars stopping at the current hour read
+  // as "quiet day" instead of "day not finished yet".
+  const showNow = nowHour !== undefined && display.some((d) => d.hour === nowHour);
   return (
     <div className="h-[220px] w-full outline-none [&:focus]:outline-none [&_*:focus]:outline-none" tabIndex={-1} style={{ outline: "none" }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+        <BarChart data={chartData} margin={{ top: 14, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--line-2)" vertical={false} />
           <XAxis dataKey="hour" tick={{ fontSize: 11, fill: "var(--fg-4)" }} axisLine={false} tickLine={false} />
           <YAxis tickFormatter={(v) => fmtTHB(v as number)} tick={{ fontSize: 10, fill: "var(--fg-4)" }} axisLine={false} tickLine={false} width={72} />
+          {showNow && (
+            <ReferenceLine
+              x={`${nowHour}h`}
+              stroke="var(--fg-4)"
+              strokeDasharray="3 3"
+              label={{ value: "now", position: "top", fontSize: 10, fill: "var(--fg-4)" }}
+            />
+          )}
           <Tooltip
             cursor={{ fill: "var(--line-2)" }}
             content={({ active, payload }) => {
@@ -209,6 +272,21 @@ function DailyBarChart({ data, onSelectDate }: { data: { date: string; revenue: 
   );
 }
 
+/* The floating filter bar parks this far below the topbar — not glued to it —
+   and keeps that offset in every state, so pinning never shifts it. */
+const FILTER_BAR_OFFSET_PX = 10;
+const FILTER_BAR_TOP = `calc(var(--topbar-h) + ${FILTER_BAR_OFFSET_PX}px)`;
+/* Spring that smooths the scroll-scrubbed morph of the date selector (and
+   of the pills making room): it chases the scroll-linked targets, giving
+   the scrub a soft, fluid feel without lagging far behind. */
+const FILTER_MORPH_SPRING: { type: "spring"; stiffness: number; damping: number } = {
+  type: "spring",
+  stiffness: 340,
+  damping: 36,
+};
+/* gap-2 between the date slot and the pills inside the bar row. */
+const ROW_GAP_PX = 8;
+
 export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync?: boolean; isOwner?: boolean }) {
   // "Analysis" est la tab produit/CA détaillée : owner uniquement (direction et
   // les autres rôles ne voient que le dashboard).
@@ -229,6 +307,186 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
   const rangeDays = React.useMemo(() => daysBetween(dateRange.from, dateRange.to), [dateRange]);
   const effectiveEnd = dateRange.to;
   const [selectedStores, setSelectedStores] = React.useState<string[]>([]);
+  // A shop filter is active = at least one shop explicitly picked (All shops
+  // is the module's default state, nothing picked).
+  const shopFilterActive = selectedStores.length > 0;
+  // Sticky filter bar: "stuck" = pinned just below the topbar (with a small
+  // breathing gap), detected from the bar's own viewport position (exact,
+  // no sentinel offset games).
+  const filterBarRef = React.useRef<HTMLDivElement | null>(null);
+  const [filterBarStuck, setFilterBarStuck] = React.useState(false);
+
+  /* One-shot morph of the date selector, triggered at the docking
+     threshold. The date slot is ALWAYS rendered inside the bar — hidden
+     with All shops, but still holding its layout space — so the bar's
+     box and the pills' wrap are identical in every state: toggling a
+     filter only flips a visibility class, nothing ever re-flows. While
+     a shop filter is active the date sits on the action row's line at
+     the top of the page (the pills filling its slot); when the bar
+     docks under the topbar the FULL morph plays once — the date glides
+     down onto the pills line, the pills slide right to make room — and
+     the FULL reverse plays when the bar undocks on the way up. No
+     scroll-scrubbed in-between poses: the state is binary and each
+     crossing plays the whole animation. Deactivating while the bar is
+     pinned releases it smoothly: the children morph home and the bar
+     itself glides up behind the topbar while fading, before quietly
+     returning to its natural (relative) place. Springs chase the
+     targets so every leg stays fluid. */
+  const actionRowRef = React.useRef<HTMLDivElement | null>(null);
+  const barRowRef = React.useRef<HTMLDivElement | null>(null);
+  const dateSlotRef = React.useRef<HTMLDivElement | null>(null);
+  const shopActiveRef = React.useRef(false);
+  const stuckRef = React.useRef(false);
+  const releasingRef = React.useRef(false);
+  const releaseTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [releasing, setReleasing] = React.useState(false);
+  const checkRef = React.useRef<() => void>(() => {});
+  const dateYTarget = useMotionValue(0);
+  const pillsXTarget = useMotionValue(0);
+  const barYTarget = useMotionValue(0);
+  const barOpacityTarget = useMotionValue(1);
+  const dateY = useSpring(dateYTarget, FILTER_MORPH_SPRING);
+  const pillsX = useSpring(pillsXTarget, FILTER_MORPH_SPRING);
+  const barY = useSpring(barYTarget, FILTER_MORPH_SPRING);
+  const barOpacity = useSpring(barOpacityTarget, FILTER_MORPH_SPRING);
+
+  React.useEffect(
+    () => () => {
+      if (releaseTimer.current) clearTimeout(releaseTimer.current);
+    },
+    [],
+  );
+
+  React.useLayoutEffect(() => {
+    const topbarH =
+      parseInt(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h"), 10) || 44;
+    let firstRun = true;
+    const check = () => {
+      const bar = filterBarRef.current;
+      const actionRow = actionRowRef.current;
+      const barRow = barRowRef.current;
+      if (!bar || !actionRow || !barRow) return;
+      const active = shopActiveRef.current;
+      // The bar is sticky while a filter is active OR a release animation
+      // is still flying it out. "Stuck" carries a small hysteresis band so
+      // scrolling around the docking point never flaps the morph on/off.
+      const barTop = bar.getBoundingClientRect().top;
+      const stuck =
+        (active || releasingRef.current) &&
+        (barTop <= topbarH + FILTER_BAR_OFFSET_PX + 1 ||
+          (stuckRef.current && barTop <= topbarH + FILTER_BAR_OFFSET_PX + 13));
+      stuckRef.current = stuck;
+      setFilterBarStuck(stuck);
+      // Geometry measured live: the rest offset directly while the bar
+      // sits at its natural place, the chrome math once pinned (identical:
+      // net gap 8 + border 1 + py-2 top 8).
+      const arRect = actionRow.getBoundingClientRect();
+      const restOffset = stuck
+        ? arRect.height + 17
+        : barRow.getBoundingClientRect().top - arRect.top;
+      // One-shot morph, not a scrub: the threshold IS the docking. Each
+      // crossing flips the state and the springs then play the whole
+      // animation — a partial, scroll-held pose never exists.
+      const morphed = active && stuck;
+      const slotW = (dateSlotRef.current?.offsetWidth ?? 0) + ROW_GAP_PX;
+      dateYTarget.set(morphed ? 0 : -restOffset);
+      pillsXTarget.set(morphed ? 0 : -slotW);
+      if (firstRun) {
+        // First pass runs before the browser paints: land the springs
+        // directly on their targets so the page never loads mid-slide.
+        firstRun = false;
+        dateY.jump(dateYTarget.get());
+        pillsX.jump(pillsXTarget.get());
+      }
+    };
+    checkRef.current = check;
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [dateYTarget, pillsXTarget]);
+
+  // Handoff when the shop filter toggles — visibility only, zero reflow.
+  // Activating reveals the bar's date: it opens from exactly where the
+  // selector visually sat (the action row) — seamless at the top of the
+  // page, one clean glide in from above when deep in the page. Both the
+  // springs AND their targets are seeded with that position: framer
+  // only animates a CHANGING target, so seeding guarantees the glide
+  // plays when the scroll check then moves the targets. Deactivating
+  // while the bar is pinned does not teleport it away: the bar stays
+  // sticky for a short release — the children morph home, the bar glides
+  // up behind the topbar while fading — then quietly returns to its
+  // natural (relative) place. Elsewhere the handoff is instant.
+  React.useLayoutEffect(() => {
+    shopActiveRef.current = shopFilterActive;
+    if (releaseTimer.current) {
+      clearTimeout(releaseTimer.current);
+      releaseTimer.current = null;
+    }
+    if (shopFilterActive) {
+      // (Re)activation cancels any in-flight release: the bar snaps home
+      // first so every measurement below reads a clean, untransformed
+      // layout — then it springs into place.
+      const wasReleasing = releasingRef.current;
+      releasingRef.current = false;
+      setReleasing(false);
+      barYTarget.set(0);
+      barOpacityTarget.set(1);
+      if (wasReleasing) {
+        barY.jump(0);
+        barOpacity.jump(1);
+      }
+      const actionRow = actionRowRef.current;
+      const barRow = barRowRef.current;
+      const swapFromY =
+        actionRow && barRow
+          ? actionRow.getBoundingClientRect().top - barRow.getBoundingClientRect().top
+          : 0;
+      const swapPillsX = -((dateSlotRef.current?.offsetWidth ?? 0) + ROW_GAP_PX);
+      dateYTarget.set(swapFromY);
+      dateY.jump(swapFromY);
+      pillsXTarget.set(swapPillsX);
+      pillsX.jump(swapPillsX);
+      checkRef.current();
+      return;
+    }
+    if (stuckRef.current) {
+      // Deactivating deep in the page: smooth release instead of a
+      // teleport. The check (active is now false) has the children morph
+      // home; here the bar itself flies out, then quietly un-sticks once
+      // the springs have settled.
+      const bar = filterBarRef.current;
+      if (bar) {
+        const r = bar.getBoundingClientRect();
+        barYTarget.set(-(r.bottom + 20));
+        barOpacityTarget.set(0);
+      }
+      releasingRef.current = true;
+      setReleasing(true);
+      checkRef.current();
+      releaseTimer.current = setTimeout(() => {
+        releaseTimer.current = null;
+        releasingRef.current = false;
+        setReleasing(false);
+        barYTarget.set(0);
+        barY.jump(0);
+        barOpacityTarget.set(1);
+        barOpacity.jump(1);
+        checkRef.current();
+      }, 650);
+      return;
+    }
+    // Deactivating at rest or mid-scroll (bar not pinned): instant.
+    releasingRef.current = false;
+    setReleasing(false);
+    checkRef.current();
+    dateY.jump(dateYTarget.get());
+    pillsX.jump(pillsXTarget.get());
+  }, [shopFilterActive, dateY, pillsX, dateYTarget, pillsXTarget, barY, barOpacity, barYTarget, barOpacityTarget]);
+
   const [data, setData] = React.useState<DashboardData | null>(null);
   const [status, setStatus] = React.useState<StatusData | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -472,6 +730,16 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
     );
   }, [selectedStores, mappedStores]);
 
+  // Cards are a spatial index: alphabetical keeps every shop in a predictable
+  // place. Ranking lives in "Revenue by shop" where comparison is the point.
+  // Zero-revenue shops don't earn a card; they collapse into one quiet line.
+  const sortedStores = React.useMemo(
+    () => [...perStore].sort((a, b) => a.account_key.localeCompare(b.account_key)),
+    [perStore],
+  );
+  const activeStores = React.useMemo(() => sortedStores.filter((s) => s.revenue_total > 0), [sortedStores]);
+  const idleStores = React.useMemo(() => sortedStores.filter((s) => s.revenue_total === 0), [sortedStores]);
+
   // Snapshot-level match keys for the current selection (spans member stores).
   // Null = no selection (match every attached row).
   const selectedMatchKeys = React.useMemo(() => {
@@ -574,9 +842,35 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
   }
 
   const lastRun = status?.last_run;
+  // Last-sync stamp, shown under the buttons: Bangkok day (the module's day)
+  // to decide whether the date is worth printing, Bangkok time to display.
+  const lastRunAt = lastRun?.finished_at ? new Date(lastRun.finished_at) : null;
+  const lastRunDay = lastRunAt ? toBangkokDate(lastRunAt) : null;
+  const lastRunTime = lastRunAt
+    ? new Date(lastRunAt.getTime() + 7 * 3600_000).toISOString().slice(11, 16)
+    : "";
   const kpi = filteredKpis;
   const snackAmount = perStore.reduce((s, r) => s + r.buckets.snack, 0);
   const merchAmount = perStore.reduce((s, r) => s + r.buckets.goodies, 0);
+  const drinksAmount = perStore.reduce((s, r) => s + r.buckets.drinks, 0);
+  const ticketAmount = perStore.reduce((s, r) => s + r.buckets.ticket, 0);
+
+  // Chart legend: full weekday + date, printed under the hourly bars instead
+  // of floating next to the section title. Scope (all shops / one shop) rides
+  // along so the caption is self-contained.
+  const hourlyLegendDate = new Date(`${effectiveEnd}T12:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const hourlyScope =
+    selectedStores.length === 0
+      ? "all shops"
+      : selectedStores.length === 1
+        ? capitalizeShop(shopLocations.find((o) => o.id === selectedStores[0])?.name ?? selectedStores[0])
+        : `${selectedStores.length} shops`;
 
   const dailyChartData = (() => {
     const snaps = (data?.snapshots ?? []) as Array<{ date: string; revenue_total: number; store_id: string; account_key: string; location_id?: string | null }>;
@@ -609,54 +903,119 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
         <nav aria-label="Breadcrumb">
           <ol className="ui-breadcrumb">
             <li>
-              <span aria-current="page">Sales</span>
+              <span>Sales</span>
+              <span className="ui-breadcrumb-sep" aria-hidden> / </span>
+            </li>
+            <li>
+              <span aria-current="page">{activeTab === "analysis" ? "Analysis" : "Dashboard"}</span>
             </li>
           </ol>
         </nav>
-        <div className="ui-module-header-row">
-          <h1 className="ui-module-title">Sales</h1>
-        </div>
         <ControlledTabs tabs={tabs} value={activeTab} onChange={setActiveTab} ariaLabel="Sales module" />
       </header>
       {activeTab === "analysis" && <AnalysisPanel key={`ana-${canSync}`} canSync={canSync} />}
       {activeTab === "dashboard" && (<>
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Static action row — deliberately OUTSIDE the sticky bar: the status
+          and the sync buttons never pin and never animate, they just scroll
+          with the page. Full width: the actions are hard right. The date is
+          ALWAYS rendered here (hidden while a shop filter is active — the
+          bar's date then covers this exact spot at rest) so the row's
+          height never changes. */}
+      <div ref={actionRowRef} className="-mb-4 flex flex-wrap items-center gap-2">
+        <div className={shopFilterActive ? "invisible" : undefined}>
           <DateRangePicker value={dateRange} onChange={(range) => setDateRange(range)} today={bangkokToday()} />
-          <div className="ml-auto flex items-center gap-2">
-            {lastRun?.finished_at && (
-              <span className="whitespace-nowrap text-xs text-[var(--fg-4)]">
-                {lastRun.status === "completed" ? "✓" : "●"} {new Date(lastRun.finished_at).toLocaleDateString("en-GB")} {new Date(lastRun.finished_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
-              </span>
-            )}
-            {isOwner && canSync && (
-              <Button onClick={() => setEntriesDrinksOpen(true)} disabled={syncing || syncingEntriesDrinks} variant="outline">
-                <HistoryIcon className="size-3.5" />
-                Entrées & Drinks
-              </Button>
-            )}
-            {canSync && (
-              <Button onClick={handleSync} disabled={syncing || syncingEntriesDrinks} size="default">
-                <RefreshCwIcon className={cn("size-3.5", syncing && "animate-spin")} />
-                {syncing ? "Syncing…" : "Sync"}
-              </Button>
-            )}
-          </div>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          <ShopMultiSelect
-            options={shopLocations}
-            selected={selectedStores}
-            onChange={setSelectedStores}
-            getLabel={(loc) => capitalizeShop(loc.name)}
-          />
+        <div className="ml-auto flex items-center gap-2">
+          {lastRun && lastRunAt && (
+            /* Quiet status: date only when the sync did not happen today
+               (Bangkok day, the module's reference). */
+            <span className="whitespace-nowrap text-xs text-[var(--fg-4)]" role="status">
+              {lastRun.status === "completed" ? "✓ Mis à jour" : "● Dernière synchro"}
+              {lastRunDay === bangkokToday() ? "" : ` le ${lastRunDay}`} {`à ${lastRunTime}`}
+            </span>
+          )}
+          {isOwner && canSync && (
+            <Button onClick={() => setEntriesDrinksOpen(true)} disabled={syncing || syncingEntriesDrinks} variant="outline">
+              <HistoryIcon className="size-3.5" />
+              Entrées & Drinks
+            </Button>
+          )}
+          {canSync && (
+            <Button onClick={handleSync} disabled={syncing || syncingEntriesDrinks} size="default">
+              <RefreshCwIcon className={cn("size-3.5", syncing && "animate-spin")} />
+              {syncing ? "Syncing…" : "Sync Loyverse"}
+            </Button>
+          )}
         </div>
-        {hiddenSnapCount > 0 && (
-          <p className="text-xs text-[var(--warn)]">
-            {hiddenSnapCount} Loyverse row(s) without an attached shop in this period — hidden here. Attach them in Admin › Locations (Loyverse: account key + store ID).
-          </p>
-        )}
       </div>
+      {hiddenSnapCount > 0 && (
+        <p className="text-xs text-[var(--warn)]">
+          {hiddenSnapCount} Loyverse row(s) without an attached shop in this period — hidden here. Attach them in Admin › Locations (Loyverse: account key + store ID).
+        </p>
+      )}
+
+      {/* Shops bar — the "navbar that shrinks on scroll" pattern, but ONLY
+          while a shop filter is active: with All shops it keeps its
+          natural place and scrolls away with the page. Direct child of
+          the page container (not of the action row above): a sticky
+          element can never leave its parent's box, and the action row
+          ends too early to keep the bar pinned down the page. The date
+          slot is ALWAYS rendered (invisible with All shops, but holding
+          its space) so the box and the pills' wrap are identical in
+          every state — toggling a filter never re-flows anything. Hugs
+          its content (w-fit), parks a little below the topbar when
+          sticky, opaque surface when pinned. Padding is constant — the
+          stuck transition only paints: zero layout jump. */}
+      <motion.div
+        ref={filterBarRef}
+        style={{
+          y: barY,
+          opacity: barOpacity,
+          // `top` only means something while sticky — a relative bar must
+          // never carry it. Sticky while a filter is active OR a release
+          // animation is still flying the bar out. `filterBarStuck` keeps
+          // the bar sticky through the FIRST deactivation render (the
+          // pinned state is still true there), so the release measures a
+          // pinned bar instead of teleporting to the natural position.
+          ...(shopFilterActive || releasing || filterBarStuck ? { top: FILTER_BAR_TOP } : {}),
+        }}
+        className={cn(
+          // The CSS transition covers the stuck paint only: the transform
+          // and opacity are spring-driven and must not be double-animated.
+          "z-20 -mx-3 mb-1 w-fit max-w-full rounded-[var(--r-lg)] border border-transparent px-3 py-2 transition-[background-color,border-color,box-shadow] duration-200",
+          shopFilterActive || releasing || filterBarStuck ? "sticky" : "relative",
+          filterBarStuck && "border-[var(--line)] bg-[var(--surface)] shadow-md",
+        )}
+      >
+        <div ref={barRowRef} className="flex flex-wrap items-center gap-2">
+          {/* The date slot — always in the row, hidden (yet holding its
+              space) with All shops. Its y and the pills' x below are
+              scrubbed by the scroll position: no container hops, no
+              layout animations — the pills never re-wrap during the
+              morph. self-start pins the slot to the row's top edge
+              (items-center would sit it lower whenever the pills wrap to
+              a second line); z-10 so the date glides over the pills. */}
+          <motion.div
+            ref={dateSlotRef}
+            style={{ y: dateY }}
+            className={cn("relative z-10 self-start", !shopFilterActive && "invisible")}
+          >
+            <DateRangePicker value={dateRange} onChange={(range) => setDateRange(range)} today={bangkokToday()} />
+          </motion.div>
+          {/* flex-1 basis-0 keeps the pills on the date's line at every width
+              (they re-wrap internally, never drop below it); the x offset
+              fills the date slot at rest so the pills start at the row's
+              left edge in every state. */}
+          <motion.div style={{ x: pillsX }} className="min-w-0 flex-1">
+            <ShopMultiSelect
+              options={shopLocations}
+              selected={selectedStores}
+              onChange={setSelectedStores}
+              getLabel={(loc) => capitalizeShop(loc.name)}
+            />
+          </motion.div>
+        </div>
+      </motion.div>
 
       {syncError && <div className="rounded-[var(--r-sm)] border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{syncError}</div>}
       {error && <div className="rounded-[var(--r-sm)] border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>}
@@ -666,8 +1025,8 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
           <p role="status" className="mb-3 text-sm text-[var(--fg-3)]">
             Loading sales data…
           </p>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, i) => (
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-2">
+            {Array.from({ length: 2 }).map((_, i) => (
               <Card key={i} className="animate-pulse">
                 <CardContent className="py-6">
                   <div className="h-4 w-20 rounded bg-[var(--line-2)]" />
@@ -685,22 +1044,9 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
             hint={`${fmtInt(kpi.ticket_count)} customers`}
           />
           <KpiStat
-            label="Customers"
-            value={fmtInt(kpi.ticket_count)}
-          />
-          <KpiStat
-            label="Drinks"
-            value={fmtInt(kpi.drinks_sold)}
-          />
-          <KpiStat
-            label="Animal Food"
-            value={fmtTHB(snackAmount)}
-            hint={`${fmtInt(kpi.snacks_sold)} snacks`}
-          />
-          <KpiStat
-            label="Merch"
-            value={fmtTHB(merchAmount)}
-            hint={`${((merchAmount / Math.max(1, kpi.revenue_total)) * 100).toFixed(1)}% of revenue`}
+            label="Avg ticket"
+            value={kpi.avg_ticket > 0 ? fmtTHB(kpi.avg_ticket) : "—"}
+            hint="per customer"
           />
         </div>
       ) : (
@@ -715,23 +1061,28 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       )}
 
       {!loading && rangeDays === 1 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ClockIcon className="size-4" />
-              Hourly sales — {effectiveEnd} {selectedStores.length === 0 ? "(all shops)" : ""}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {hourlyLoading ? (
-              <div className="h-[220px] animate-pulse rounded bg-[var(--line-2)]" />
-            ) : hourlyData && hourlyData.some((h) => h.revenue > 0) ? (
-              <HourlyBarChart data={hourlyData} />
-            ) : (
-              <div className="py-8 text-center text-sm text-[var(--fg-4)]">No hourly data</div>
-            )}
-          </CardContent>
-        </Card>
+        <section className="flex flex-col gap-3">
+          <SectionHeading icon={ClockIcon} title="Hourly sales" />
+          <Card>
+            <CardContent>
+              {hourlyLoading ? (
+                <div className="h-[220px] animate-pulse rounded bg-[var(--line-2)]" />
+              ) : hourlyData && hourlyData.some((h) => h.revenue > 0) ? (
+                <HourlyBarChart
+                  data={hourlyData}
+                  nowHour={effectiveEnd === bangkokToday() ? bangkokNow().getUTCHours() : undefined}
+                />
+              ) : (
+                <div className="py-8 text-center text-sm text-[var(--fg-4)]">No hourly data</div>
+              )}
+              {/* Legend of the chart: which day, which shops — attached to the
+                  graph it describes, not to the section title above it. */}
+              <p className="mt-3 text-center text-[11px] text-[var(--fg-4)]">
+                {hourlyLegendDate} · {hourlyScope}
+              </p>
+            </CardContent>
+          </Card>
+        </section>
       )}
 
       {!loading && rangeDays > 1 && (
@@ -788,58 +1139,61 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       )}
 
       {!loading && perStore.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardTitle>Sales buckets</CardTitle>
-            </CardHeader>
-            <CardContent>
+        /* One wide panel with three divided zones — a single silhouette that
+           cannot be mistaken for the per-shop card grid below. Zones are
+           top-aligned inside the shared box: nothing is stretched to its
+           neighbour's height, so no card shows a hollow bottom half. */
+        <section className="flex flex-col gap-3">
+          <SectionHeading icon={PieChartIcon} title="Breakdown" />
+          <Card flush>
+            {/* "Revenue by shop" only means something with several shops: one
+                shop selected (or only one selling) drops the zone and the grid
+                falls back to two columns. */}
+            <div className={cn("grid grid-cols-1 divide-y divide-[var(--line)] lg:divide-x lg:divide-y-0", perStore.length > 1 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
+            <div className="flex flex-col gap-3 p-4">
+              <CardTitle>Revenue mix</CardTitle>
+              {/* Quantity + amount + share of revenue per bucket, together —
+                  the KPI row above stays headline-only. Surcharge is anecdotal
+                  and deliberately not shown as a metric. */}
               <RankedBars
                 data={[
-                  { label: "Drinks", value: perStore.reduce((s, r) => s + r.buckets.drinks, 0) },
-                  { label: "Ticket", value: perStore.reduce((s, r) => s + r.buckets.ticket, 0) },
-                  { label: "Animal Food", value: perStore.reduce((s, r) => s + r.buckets.snack, 0) },
-                  { label: "Goodies", value: perStore.reduce((s, r) => s + r.buckets.goodies, 0) },
-                  { label: "Surcharge", value: perStore.reduce((s, r) => s + r.buckets.surcharge, 0) },
+                  { label: "Tickets", value: ticketAmount, qty: kpi?.ticket_count },
+                  { label: "Drinks", value: drinksAmount, qty: kpi?.drinks_sold },
+                  { label: "Animal Food", value: snackAmount, qty: kpi?.snacks_sold },
+                  { label: "Goodies", value: merchAmount },
                 ]}
               />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
+            </div>
+            <div className="flex flex-col gap-3 p-4">
               <CardTitle>Payment mix</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {(() => {
-                const surcharge = perStore.reduce((s, r) => s + r.buckets.surcharge, 0);
-                return (
-                  <RankedBars
-                    data={[
-                      { label: "Cash", value: perStore.reduce((s, r) => s + r.payments.cash, 0) },
-                      { label: "Scan/QR", value: perStore.reduce((s, r) => s + r.payments.scan, 0) },
-                      {
-                        label: "Card",
-                        value: perStore.reduce((s, r) => s + r.payments.credit_card, 0),
-                        sublabel: surcharge > 0 ? `incl. ${fmtTHB(surcharge)} fees` : undefined,
-                      },
-                    ]}
-                  />
-                );
-              })()}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Revenue by shop</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <RankedBars
-                data={perStore
-                  .map((s) => ({ label: capitalizeShop(s.account_key), value: s.revenue_total }))}
+              {/* Colors are payment-method identities (Reports convention), not
+                  decoration; card fees stay out of the metrics by design. */}
+              <PaymentDonut
+                height={160}
+                data={[
+                  { label: "Cash", value: perStore.reduce((s, r) => s + r.payments.cash, 0), color: "var(--good)" },
+                  { label: "Scan / QR", value: perStore.reduce((s, r) => s + r.payments.scan, 0), color: "var(--info)" },
+                  { label: "Card", value: perStore.reduce((s, r) => s + r.payments.credit_card, 0), color: "var(--bronze)" },
+                ]}
               />
-            </CardContent>
+            </div>
+            {perStore.length > 1 && (
+              <div className="flex flex-col gap-3 p-4">
+                <CardTitle>Revenue by shop</CardTitle>
+                {/* Bar + dot pigments are each shop's existing identity color,
+                    not a decorative palette (DESIGN.md Meaning Rule). */}
+                <RankedBars
+                  data={perStore.map((s) => {
+                    const pigment = shopColorKeyForOption(s.account_key);
+                    const color = pigment ? shopColorVar(pigment) : undefined;
+                    return { label: capitalizeShop(s.account_key), value: s.revenue_total, color, dot: color };
+                  })}
+                />
+              </div>
+            )}
+          </div>
           </Card>
-        </div>
+        </section>
       )}
 
       {!loading && perStore.length === 0 ? (
@@ -848,14 +1202,27 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
             <p className="text-sm text-[var(--fg-3)]">No data for this period.</p>
             {canSync && (
               <Button size="sm" variant="secondary" className="mt-3" onClick={handleSync} disabled={syncing}>
-                Sync {rangeDays > 1 ? `${rangeDays}d` : effectiveEnd}
+                Sync Loyverse {rangeDays > 1 ? `${rangeDays}d` : effectiveEnd}
               </Button>
             )}
           </CardContent>
         </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-          {perStore.map((store) => {
+      ) : activeStores.length > 1 || idleStores.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          {/* A single shop makes the whole section noise: no heading, no grid —
+              only the quiet "No sales" line survives when there is one. */}
+          {activeStores.length > 1 && (
+            /* Explicit section label: this grid is the per-shop detail, not
+               another composition card — the eye should not have to guess. */
+            <SectionHeading
+              icon={StoreIcon}
+              title="By shop"
+              note={`${activeStores.length} with sales`}
+            />
+          )}
+          {activeStores.length > 1 && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          {activeStores.map((store) => {
             const failingAccount = lastRun?.per_account?.find((a) => a.account_key === store.account_key && a.error);
             const isDegraded = Boolean(failingAccount || store.unmapped.line_items > 0 || store.unmapped.payments > 0);
             const bucketEntries = [
@@ -911,8 +1278,8 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
                       <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">{fmtTHB(store.revenue_total)}</p>
                     </div>
                     <div className="px-3 py-2">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Merch</p>
-                      <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">{fmtTHB(store.buckets.goodies)}</p>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Customers</p>
+                      <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">{fmtInt(store.ticket_count)}</p>
                     </div>
                   </div>
 
@@ -932,24 +1299,25 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
                     ))}
                   </div>
 
-                  <div className="divide-y divide-[var(--line)] border-t border-[var(--line)] px-1">
-                    <div className="flex items-center justify-between py-1.5">
-                      <span className="text-[11px] text-[var(--fg-4)]">Cash</span>
-                      <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--fg-2)]">{fmtTHB(store.payments.cash)}</span>
-                    </div>
-                    <div className="flex items-center justify-between py-1.5">
-                      <span className="text-[11px] text-[var(--fg-4)]">Scan</span>
-                      <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--fg-2)]">{fmtTHB(store.payments.scan)}</span>
-                    </div>
-                    <div className="flex items-center justify-between py-1.5">
-                      <span className="text-[11px] text-[var(--fg-4)]">Card</span>
-                      <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--fg-2)]">
-                        {fmtTHB(store.payments.credit_card)}
-                        {store.buckets.surcharge > 0 && (
-                          <span className="ml-2 text-[10px] text-[var(--fg-4)]">incl. {fmtTHB(store.buckets.surcharge)} fees</span>
-                        )}
-                      </span>
-                    </div>
+                  {/* One compact payments line (non-zero methods only); the
+                      full mix lives in the "Payment mix" card above. */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--line)] px-1 pt-2">
+                    {(() => {
+                      const parts = [
+                        { label: "Cash", value: store.payments.cash },
+                        { label: "Scan", value: store.payments.scan },
+                        { label: "Card", value: store.payments.credit_card },
+                      ].filter((p) => p.value > 0);
+                      if (parts.length === 0) {
+                        return <span className="text-[11px] text-[var(--fg-4)]">No payments</span>;
+                      }
+                      return parts.map((p) => (
+                        <span key={p.label} className="flex items-baseline gap-1.5 text-[11px]">
+                          <span className="text-[var(--fg-4)]">{p.label}</span>
+                          <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--fg-2)]">{fmtTHB(p.value)}</span>
+                        </span>
+                      ));
+                    })()}
                   </div>
 
                   {failingAccount?.error && (
@@ -959,8 +1327,15 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
               </Card>
             );
           })}
+          </div>
+          )}
+          {idleStores.length > 0 && (
+            <p className="text-xs text-[var(--fg-4)]">
+              No sales: {idleStores.map((s) => capitalizeShop(s.account_key)).join(" · ")}
+            </p>
+          )}
         </div>
-      )}
+      ) : null}
       </>
       )}
 

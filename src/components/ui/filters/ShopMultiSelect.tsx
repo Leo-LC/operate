@@ -6,6 +6,23 @@ import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import { toggleShopMulti } from "./dates";
 import type { ShopOption } from "./types";
 
+/** Label whose pill box never changes weight: an invisible semibold twin
+ *  (aria-hidden) sizes the pill in BOTH states, the visible twin is laid
+ *  out absolutely over it. Toggling a pill's semibold selected state
+ *  therefore never shifts its neighbours' layout. */
+function StableLabel({ text, bold }: { text: string; bold?: boolean }) {
+  return (
+    <span className="relative inline-flex justify-center">
+      <span aria-hidden className="invisible font-semibold">
+        {text}
+      </span>
+      <span className={cn("absolute inset-0 flex items-center justify-center", bold && "font-semibold")}>
+        {text}
+      </span>
+    </span>
+  );
+}
+
 export function ShopMultiSelect({
   options,
   selected,
@@ -30,7 +47,7 @@ export function ShopMultiSelect({
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
       <PillButton className={pillClassName} active={selected.length === 0} onClick={() => onChange([])}>
-        {allLabel}
+        <StableLabel text={allLabel} bold={selected.length === 0} />
       </PillButton>
       {options.map((o) => {
         const colorKey = shopColorKeyForOption(o.name, o.id, o.color);
@@ -43,7 +60,7 @@ export function ShopMultiSelect({
             onClick={() => onChange(toggleShopMulti(selected, o.id))}
           >
             {colorKey && <span className="shop-dot" aria-hidden="true" />}
-            {label(o)}
+            <StableLabel text={label(o)} bold={selected.includes(o.id)} />
           </PillButton>
         );
       })}
