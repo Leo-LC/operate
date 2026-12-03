@@ -46,3 +46,7 @@ supabase/.temp/
 
 # personal reference notes (keep local, never commit)
 features_guides/
+
+# agent tooling (local installs — .agents/skills is what opencode loads)
+.agents/
+.codex/
