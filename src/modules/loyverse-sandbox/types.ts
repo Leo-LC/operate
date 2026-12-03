@@ -37,6 +37,8 @@ export interface LoyversePaymentType {
 export interface LoyverseLineItem {
   item_id?: string;
   item_name?: string;
+  /** Nom du variant (modèle) quand l'article a des options, ex. "GTA White 800". */
+  variant_name?: string;
   quantity?: number;
   total_money?: number;
   unit_price?: number;

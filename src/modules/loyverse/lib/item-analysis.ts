@@ -30,7 +30,42 @@ export type ItemAggregate = {
   by_location: Record<string, number>;
 };
 
+/**
+ * Fusionne les buckets "par modèle (variant)" de toutes les lignes/périodes :
+ * { [item_name normalisé]: VariantBucket[] trié par m desc }. La clé est le nom
+ * normalisé pour que le client joigne les variants à l'article sans ambiguïté.
+ * q/m gardent le signe (REFUND).
+ */
+export function aggregateItemVariants(rows: VariantRow[]): Record<string, VariantBucket[]> {
+  const out: Record<string, VariantBucket[]> = {};
+  for (const row of rows) {
+    const byItem = row.variants_by_item ?? {};
+    for (const rawName of Object.keys(byItem)) {
+      const key = normalizeName(rawName);
+      const merged = new Map<string, VariantBucket>();
+      for (const b of out[key] ?? []) merged.set(b.v, { v: b.v, q: b.q, m: b.m });
+      for (const b of byItem[rawName] ?? []) {
+        if (!b?.v) continue;
+        const cur = merged.get(b.v) ?? { v: b.v, q: 0, m: 0 };
+        cur.q += b.q ?? 0;
+        cur.m += b.m ?? 0;
+        merged.set(b.v, cur);
+      }
+      out[key] = Array.from(merged.values()).sort((a, b) => b.m - a.m);
+    }
+  }
+  return out;
+}
+
 export type PriceBucket = { p: number; n: number; q: number; m: number };
+
+/** Bucket "modèle" (variant Loyverse) d'un article : v = variant_name, q/m signés. */
+export type VariantBucket = { v: string; q: number; m: number };
+
+/** rows incluant la colonne variants_by_item du sync. */
+export type VariantRow = {
+  variants_by_item?: Record<string, VariantBucket[]> | null;
+} & Record<string, unknown>;
 
 /** rows incluant la colonne prices_by_item du sync. */
 export type PriceRow = {

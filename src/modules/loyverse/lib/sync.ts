@@ -6,7 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { bangkokDates as getBangkokDates } from "@/lib/dates";
 import { aggregateReceipts, dateRangeForDay } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
 import { getLocationIdForStoreAsync } from "./store-mapping";
-import { normalizeName, type PriceBucket } from "./item-analysis";
+import { normalizeName, type PriceBucket, type VariantBucket } from "./item-analysis";
 import type { LoyverseReceipt, LoyverseStore } from "@/modules/loyverse-sandbox/types";
 import { LOYVERSE_SYNC_CONCURRENCY } from "../config";
 import type { SyncAllResult, SyncPerAccountResult, SyncPerStoreResult } from "../types";
@@ -192,11 +192,14 @@ function computeSalesAggregates(
   sales_by_category: { category_id: string | null; category_name: string; quantity: number; total_money: number }[];
   sales_by_item: { item_id: string | null; item_name: string; category_id: string | null; category_name: string | null; quantity: number; total_money: number }[];
   prices_by_item: Record<string, PriceBucket[]>;
+  variants_by_item: Record<string, VariantBucket[]>;
 } {
   const byCat = new Map<string, { category_id: string | null; category_name: string; quantity: number; total_money: number }>();
   const byItem = new Map<string, { item_id: string | null; item_name: string; category_id: string | null; category_name: string | null; quantity: number; total_money: number }>();
   // Prix tapés (merch prix libre etc.) : name normalisé → prix → { p, n, q, m }
   const pricesByNorm = new Map<string, { display: string; buckets: Map<number, PriceBucket> }>();
+  // Modèles (variants Loyverse) : name normalisé → variant → { v, q, m }
+  const variantsByNorm = new Map<string, { display: string; buckets: Map<string, VariantBucket> }>();
   for (const r of receipts) {
     const localDate = (r.receipt_date ?? r.created_at ?? "").slice(0, 10);
     if (localDate !== date) continue;
@@ -249,6 +252,22 @@ function computeSalesAggregates(
         bucket.q += qty * mult;
         bucket.m += total * mult;
         entry.buckets.set(p, bucket);
+
+        // Variant (modèle) : on agrège sous le même article normalisé.
+        const variantName = (line.variant_name ?? "").trim();
+        if (variantName) {
+          let ventry = variantsByNorm.get(normalizeName(rawName));
+          if (!ventry) {
+            ventry = { display: rawName, buckets: new Map() };
+            variantsByNorm.set(normalizeName(rawName), ventry);
+          } else if (countUppercase(rawName) > countUppercase(ventry.display)) {
+            ventry.display = rawName;
+          }
+          const vbucket = ventry.buckets.get(variantName) ?? { v: variantName, q: 0, m: 0 };
+          vbucket.q += qty * mult;
+          vbucket.m += total * mult;
+          ventry.buckets.set(variantName, vbucket);
+        }
       }
     }
   }
@@ -262,7 +281,11 @@ function computeSalesAggregates(
   for (const entry of Array.from(pricesByNorm.values())) {
     prices_by_item[entry.display] = Array.from(entry.buckets.values()).sort((a, b) => a.p - b.p) as PriceBucket[];
   }
-  return { sales_by_category, sales_by_item, prices_by_item };
+  const variants_by_item: Record<string, VariantBucket[]> = {};
+  for (const entry of Array.from(variantsByNorm.values())) {
+    variants_by_item[entry.display] = Array.from(entry.buckets.values()).sort((a, b) => b.m - a.m) as VariantBucket[];
+  }
+  return { sales_by_category, sales_by_item, prices_by_item, variants_by_item };
 }
 
 function countUppercase(name: string): number {
@@ -273,7 +296,7 @@ function countUppercase(name: string): number {
 
 async function upsertDailySales(
   supabase: ReturnType<typeof getSupabaseServerClient>,
-  row: { account_key: string; store_id: string; location_id: string | null; date: string; sales_by_category: unknown[]; sales_by_item: unknown[]; prices_by_item: Record<string, PriceBucket[]>; receipt_count: number },
+  row: { account_key: string; store_id: string; location_id: string | null; date: string; sales_by_category: unknown[]; sales_by_item: unknown[]; prices_by_item: Record<string, PriceBucket[]>; variants_by_item: Record<string, VariantBucket[]>; receipt_count: number },
 ) {
   const { error } = await supabase.from("loyverse_daily_sales").upsert(
     {
@@ -284,6 +307,7 @@ async function upsertDailySales(
       sales_by_category: row.sales_by_category as unknown as never,
       sales_by_item: row.sales_by_item as unknown as never,
       prices_by_item: row.prices_by_item as unknown as never,
+      variants_by_item: row.variants_by_item as unknown as never,
       receipt_count: row.receipt_count,
       fetched_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -361,7 +385,7 @@ async function syncStoreDate(
 
     // Dérivé sales by category/item + prix tapés — best-effort, ne fait pas échouer le snapshot
     try {
-      const { sales_by_category, sales_by_item, prices_by_item } = computeSalesAggregates(receipts, date, storeId, catalog.itemCategoryMap, catalog.categoryNames);
+      const { sales_by_category, sales_by_item, prices_by_item, variants_by_item } = computeSalesAggregates(receipts, date, storeId, catalog.itemCategoryMap, catalog.categoryNames);
       await upsertDailySales(supabase, {
         account_key: account.key,
         store_id: storeId,
@@ -370,6 +394,7 @@ async function syncStoreDate(
         sales_by_category,
         sales_by_item,
         prices_by_item,
+        variants_by_item,
         receipt_count: meta.receipt_count,
       });
     } catch {

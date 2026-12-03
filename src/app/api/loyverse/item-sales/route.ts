@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
-import { aggregateItemSales, aggregatePrices, dayCountInclusive, type RawSalesRow } from "@/modules/loyverse/lib/item-analysis";
+import { aggregateItemSales, aggregatePrices, aggregateItemVariants, dayCountInclusive, type RawSalesRow } from "@/modules/loyverse/lib/item-analysis";
 
 const MAX_SPAN_DAYS = 400;
 
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
   try {
     let query = supabase
       .from("loyverse_daily_sales")
-      .select("location_id, date, sales_by_item, prices_by_item")
+      .select("location_id, date, sales_by_item, prices_by_item, variants_by_item")
       .gte("date", from)
       .lte("date", to)
       .order("date", { ascending: true })
@@ -85,8 +85,9 @@ export async function GET(request: Request) {
 
     const result = aggregateItemSales((rows ?? []) as unknown as RawSalesRow[], from, to);
     const prices = aggregatePrices((rows ?? []) as unknown as RawSalesRow[]);
+    const variants = aggregateItemVariants((rows ?? []) as unknown as Parameters<typeof aggregateItemVariants>[0]);
 
-    return NextResponse.json({ from, to, ...result, prices, locations: locationMap });
+    return NextResponse.json({ from, to, ...result, prices, variants, locations: locationMap });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 500 });

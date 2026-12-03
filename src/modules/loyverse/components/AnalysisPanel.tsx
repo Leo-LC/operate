@@ -10,7 +10,7 @@ import { ShopMultiSelect } from "@/components/ui/filters";
 import { SearchIcon, SaveIcon, XIcon, Loader2Icon, ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { bangkokToday, previousMonth } from "@/lib/dates";
 import { capitalizeShop } from "@/lib/loyverse/dates";
-import { monthRange, searchMatch, NO_LOCATION_KEY, type ItemAggregate } from "../lib/item-analysis";
+import { monthRange, searchMatch, normalizeName, NO_LOCATION_KEY, type ItemAggregate } from "../lib/item-analysis";
 
 // ── Types (shape de GET /api/loyverse/item-sales) ─────────────────────────────
 
@@ -23,6 +23,8 @@ type ItemSalesData = {
   days_with_rows: string[];
   /** { item_name: [{ p, n, q, m }] } — détail par prix tapé (si backfill/sync fait). */
   prices: Record<string, { p: number; n: number; q: number; m: number }[]>;
+  /** { item_name_normalisé: [{ v, q, m }] } — détail par modèle (variant Loyverse). */
+  variants: Record<string, { v: string; q: number; m: number }[]>;
   locations: Record<string, string>;
 };
 
@@ -96,6 +98,8 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
   const [listOpen, setListOpen] = React.useState<boolean | null>(null);
   // Drill-down "prix tapés" par article (vue Par article)
   const [expandedPrices, setExpandedPrices] = React.useState<Set<string>>(new Set());
+  // Drill-down "modèles" (variants Loyverse) par article (vue Par article)
+  const [expandedVariants, setExpandedVariants] = React.useState<Set<string>>(new Set());
 
   // Groupes sauvegardés
   const [groups, setGroups] = React.useState<ItemGroup[]>([]);
@@ -705,6 +709,8 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                           .sort((a, b) => b[1] - a[1]);
                         const priceBuckets = data?.prices?.[it.item_name] ?? [];
                         const expanded = expandedPrices.has(it.item_name);
+                        const variantBuckets = data?.variants?.[normalizeName(it.item_name)] ?? [];
+                        const vExpanded = expandedVariants.has(it.item_name);
                         return (
                           <React.Fragment key={it.item_name}>
                             <tr className="border-b border-[var(--line-2)]">
@@ -743,6 +749,28 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                                       <ChevronDownIcon style={{ width: 10, height: 10, transform: expanded ? "rotate(180deg)" : undefined, transition: "transform 0.15s" }} />
                                     </button>
                                   )}
+                                  {variantBuckets.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedVariants((prev) => {
+                                          const next = new Set(prev);
+                                          if (next.has(it.item_name)) next.delete(it.item_name);
+                                          else next.add(it.item_name);
+                                          return next;
+                                        })
+                                      }
+                                      className={
+                                        vExpanded
+                                          ? "inline-flex items-center gap-0.5 rounded-[var(--r-pill)] bg-[var(--accent-soft)] px-1.5 text-[11px] font-medium text-[var(--accent)]"
+                                          : "inline-flex items-center gap-0.5 rounded-[var(--r-pill)] border border-[var(--line)] px-1.5 text-[11px] text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+                                      }
+                                      title="Detail by model (Loyverse variant)"
+                                    >
+                                      {variantBuckets.length > 1 ? `${variantBuckets.length} modèles` : "1 modèle"}{" "}
+                                      <ChevronDownIcon style={{ width: 10, height: 10, transform: vExpanded ? "rotate(180deg)" : undefined, transition: "transform 0.15s" }} />
+                                    </button>
+                                  )}
                                 </span>
                               </td>
                             </tr>
@@ -772,6 +800,36 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                                     </table>
                                   ) : (
                                     <p className="text-[11px] text-[var(--fg-4)]">No price detail yet for this item (30-day backfill in progress, or an old item).</p>
+                                  )}
+                                  {vExpanded && (
+                                    variantBuckets.length > 0 ? (
+                                      <div className="mt-2 border-t border-[var(--line-2)] pt-2">
+                                        <table className="w-full text-xs">
+                                          <thead>
+                                            <tr className="text-[10px] uppercase tracking-[0.07em] text-[var(--fg-4)]">
+                                              <th className="py-1 pr-3 text-left">Modèle</th>
+                                              <th className="py-1 pr-3 text-right">Units</th>
+                                              <th className="py-1 pr-3 text-right">CA (THB)</th>
+                                              <th className="py-1 text-right">Part article</th>
+                                            </tr>
+                                          </thead>
+                                          <tbody>
+                                            {variantBuckets.map((b) => (
+                                              <tr key={b.v} className="border-t border-[var(--line-2)]">
+                                                <td className="py-1 pr-3 text-[var(--fg)]">{b.v}</td>
+                                                <td className="py-1 pr-3 text-right font-mono tabular-nums">{fmtQty(b.q)}</td>
+                                                <td className="py-1 pr-3 text-right font-mono tabular-nums">฿{fmtMoney(b.m)}</td>
+                                                <td className="py-1 text-right font-mono tabular-nums text-[var(--fg-2)]">
+                                                  {it.total_money !== 0 ? `${fmtQty((b.m / it.total_money) * 100)}%` : "—"}
+                                                </td>
+                                              </tr>
+                                            ))}
+                                          </tbody>
+                                        </table>
+                                      </div>
+                                    ) : (
+                                      <p className="mt-2 text-[11px] text-[var(--fg-4)]">No model detail yet for this item (30-day backfill in progress, or an item without variants).</p>
+                                    )
                                   )}
                                 </td>
                               </tr>
