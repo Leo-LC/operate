@@ -13,6 +13,19 @@ export interface ActivityRow {
   visit_count: number;
 }
 
+/** Sub-page (direction tab, 2nd URL segment) rollup — one row per user × module × page × day. */
+export interface PageVisitRow {
+  id: string;
+  user_id: string | null;
+  user_email: string | null;
+  module_key: string;
+  page_key: string;
+  visited_on: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  visit_count: number;
+}
+
 function bangkokDate(offsetDays = 0): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
