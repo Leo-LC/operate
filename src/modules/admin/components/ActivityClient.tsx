@@ -65,6 +65,13 @@ function level(count: number): 0 | 1 | 2 | 3 | 4 {
 
 const OPACITIES = ["", "0.25", "0.45", "0.7", "1"];
 
+/** La section « Détail par utilisateur » ne suit que ces personnes.
+ *  La heatmap reste complète (tous les utilisateurs). */
+const DETAIL_EMAILS = new Set([
+  "christophe@capybaracoffeethailand.com",
+  "lyes@capybaracoffeethailand.com",
+]);
+
 type ModuleDetail = {
   module: string;
   visits: number;
@@ -205,6 +212,14 @@ export function ActivityClient({
       .sort((a, b) => (a.lastSeen ?? "") < (b.lastSeen ?? "") ? 1 : -1);
   }, [rows, pageRows]);
 
+  // Filtre de la section détail : seules les personnes listées dans
+  // DETAIL_EMAILS apparaissent (sélecteur + tableaux). La heatmap est
+  // calculée séparément à partir de `rows` et n'est pas affectée.
+  const detailUsers = useMemo(
+    () => details.filter((d) => DETAIL_EMAILS.has(d.email.toLowerCase())),
+    [details],
+  );
+
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
 
   const toggleUser = (key: string) =>
@@ -215,7 +230,7 @@ export function ActivityClient({
       return next;
     });
 
-  const visible = details.filter((d) => !hidden.has(d.key));
+  const visible = detailUsers.filter((d) => !hidden.has(d.key));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
@@ -366,9 +381,9 @@ export function ActivityClient({
           </span>
         </div>
 
-        {details.length === 0 ? (
+        {detailUsers.length === 0 ? (
           <div style={{ padding: 24, textAlign: "center", fontSize: 13, color: "var(--fg-4)" }}>
-            Aucune visite enregistrée sur cette période.
+            Aucune visite enregistrée pour les personnes suivies sur cette période.
           </div>
         ) : (
           <>
@@ -383,7 +398,7 @@ export function ActivityClient({
                 flexWrap: "wrap",
               }}
             >
-              {details.map((d) => (
+              {detailUsers.map((d) => (
                 <label
                   key={d.key}
                   title={d.email}
@@ -420,7 +435,7 @@ export function ActivityClient({
               </button>
               <button
                 type="button"
-                onClick={() => setHidden(new Set(details.map((d) => d.key)))}
+                onClick={() => setHidden(new Set(detailUsers.map((d) => d.key)))}
                 style={{ fontSize: 11, color: "var(--fg-3)", background: "none", border: "none", cursor: "pointer", padding: 0 }}
               >
                 Tout masquer
