@@ -10,6 +10,7 @@ import { fetchCatalogWithCache } from "@/lib/loyverse/catalog-cache";
 import { auditReceipts } from "@/modules/loyverse/lib/receipts-audit";
 import { resumeShop } from "@/modules/loyverse/lib/price-audit";
 import { toLoyverseReceipt, type StoredReceiptLine, type StoredReceiptRow } from "@/modules/loyverse/lib/receipts-store";
+import { fetchAllPages } from "@/lib/supabase-pages";
 import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
 
 const date = process.argv[2] ?? new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
@@ -19,25 +20,29 @@ async function main() {
   const accounts = await getAccountsAsync();
   const accountMap = new Map(accounts.map((a) => [a.key, a]));
 
-  const [headersRes, itemsRes] = await Promise.all([
-    supabase
-      .from("loyverse_receipts")
-      .select("account_key, store_id, date, receipt_number, type, cancelled_at, receipt_date, employee_id, total, payments, updated_at")
-      .eq("date", date)
-      .order("receipt_date", { ascending: true })
-      .limit(10000),
-    supabase
-      .from("loyverse_receipt_items")
-      .select("account_key, store_id, date, receipt_number, line_index, item_id, item_name, variant_name, quantity, unit_price, total_money")
-      .eq("date", date)
-      .order("line_index", { ascending: true })
-      .limit(20000),
+  // PostgREST plafonne à ~1000 lignes/requête : pagination obligatoire, sinon
+  // les lignes d'index élevé des reçus sont tronquées (faux non-conformes).
+  const [headers, items] = await Promise.all([
+    fetchAllPages((from, to) =>
+      supabase
+        .from("loyverse_receipts")
+        .select("account_key, store_id, date, receipt_number, type, cancelled_at, receipt_date, employee_id, total, payments, updated_at")
+        .eq("date", date)
+        .order("receipt_date", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("loyverse_receipt_items")
+        .select("account_key, store_id, date, receipt_number, line_index, item_id, item_name, variant_name, quantity, unit_price, total_money")
+        .eq("date", date)
+        .order("line_index", { ascending: true })
+        .range(from, to),
+    ),
   ]);
-  if (headersRes.error) throw new Error(headersRes.error.message);
-  if (itemsRes.error) throw new Error(itemsRes.error.message);
 
   const linesByReceipt = new Map<string, StoredReceiptLine[]>();
-  for (const it of (itemsRes.data ?? []) as unknown as (StoredReceiptLine & { account_key: string; store_id: string; date: string; receipt_number: string })[]) {
+  for (const it of items as unknown as (StoredReceiptLine & { account_key: string; store_id: string; date: string; receipt_number: string })[]) {
     const key = `${it.account_key}|${it.store_id}|${it.date}|${it.receipt_number}`;
     const arr = linesByReceipt.get(key) ?? [];
     arr.push({
@@ -53,7 +58,7 @@ async function main() {
 
   type Row = StoredReceiptRow & { updated_at: string };
   type HeaderRow = Omit<Row, "line_items" | "time" | "location_id">;
-  const rows: Row[] = ((headersRes.data ?? []) as unknown as HeaderRow[]).map((h) => ({
+  const rows: Row[] = (headers as unknown as HeaderRow[]).map((h) => ({
     ...h,
     total: Number(h.total ?? 0),
     time: "",

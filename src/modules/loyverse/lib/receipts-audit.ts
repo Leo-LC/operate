@@ -42,6 +42,8 @@ export interface AuditedReceipt {
   time: string;
   /** Instant ISO du reçu (receipt_date / created_at) — base du marquage « vu ». */
   receipt_date: string | null;
+  /** Store Loyverse d'origine (plusieurs stores par compte). */
+  store_id: string | null;
   type: "SALE" | "REFUND" | "CANCELLED";
   entries: number;
   drinks: number;
@@ -160,6 +162,7 @@ export function auditReceipt(
     receipt_number: receipt.receipt_number,
     time: bangkokTime(receipt.receipt_date ?? receipt.created_at),
     receipt_date: receipt.receipt_date ?? receipt.created_at ?? null,
+    store_id: receipt.store_id ?? null,
     type,
     entries: roundedEntries,
     drinks: roundedDrinks,

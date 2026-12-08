@@ -10,6 +10,7 @@ import { toLoyverseReceipt, type StoredReceiptLine, type StoredReceiptRow } from
 import { getSamuiLocationIds, isSamuiStore } from "@/modules/loyverse/lib/sync";
 import { getLocationIdForStoreAsync } from "@/modules/loyverse/lib/store-mapping";
 import { getCachedPriceAudit, setCachedPriceAudit } from "@/modules/loyverse/lib/price-audit-cache";
+import { fetchAllPages } from "@/lib/supabase-pages";
 
 // Contrôle prix par shop pour une journée (onglet "Price Check", owner-only).
 // Les reçus sont lus dans loyverse_receipts (stockés à chaque sync) — aucun
@@ -40,32 +41,34 @@ export async function GET(request: Request) {
 
   try {
     const supabase = getSupabaseServerClient();
-    const [headersRes, itemsRes, accounts, samuiIds] = await Promise.all([
-      supabase
-        .from("loyverse_receipts")
-        .select(
-          "account_key, store_id, date, receipt_number, type, cancelled_at, receipt_date, employee_id, total, payments, updated_at",
-        )
-        .eq("date", date)
-        .order("receipt_date", { ascending: true })
-        .limit(10000),
-      supabase
-        .from("loyverse_receipt_items")
-        .select(
-          "account_key, store_id, date, receipt_number, line_index, item_id, item_name, variant_name, quantity, unit_price, total_money",
-        )
-        .eq("date", date)
-        .order("line_index", { ascending: true })
-        .limit(20000),
+    const [headers, items, accounts, samuiIds] = await Promise.all([
+      fetchAllPages((from, to) =>
+        supabase
+          .from("loyverse_receipts")
+          .select(
+            "account_key, store_id, date, receipt_number, type, cancelled_at, receipt_date, employee_id, total, payments, updated_at",
+          )
+          .eq("date", date)
+          .order("receipt_date", { ascending: true })
+          .range(from, to),
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from("loyverse_receipt_items")
+          .select(
+            "account_key, store_id, date, receipt_number, line_index, item_id, item_name, variant_name, quantity, unit_price, total_money",
+          )
+          .eq("date", date)
+          .order("line_index", { ascending: true })
+          .range(from, to),
+      ),
       getAccountsAsync(),
       getSamuiLocationIds(supabase),
     ]);
-    if (headersRes.error) throw new Error(headersRes.error.message);
-    if (itemsRes.error) throw new Error(itemsRes.error.message);
 
     type HeaderRow = Omit<ReceiptRow, "line_items">;
-    const headers = (headersRes.data ?? []) as unknown as HeaderRow[];
-    const itemRows = (itemsRes.data ?? []) as unknown as (StoredReceiptLine & {
+    const headerRows = headers as unknown as HeaderRow[];
+    const itemRows = items as unknown as (StoredReceiptLine & {
       account_key: string;
       store_id: string;
       date: string;
@@ -87,7 +90,7 @@ export async function GET(request: Request) {
       linesByReceipt.set(key, arr);
     }
     // `total` est numeric côté PostgREST (revient en string) → number.
-    const rows: ReceiptRow[] = headers.map((h) => ({
+    const rows: ReceiptRow[] = headerRows.map((h) => ({
       ...h,
       total: Number(h.total ?? 0),
       receipt_type: h.type,

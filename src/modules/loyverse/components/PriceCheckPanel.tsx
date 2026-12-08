@@ -13,14 +13,14 @@ import { bangkokToday, addDays } from "@/lib/loyverse/dates";
 import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import {
   AlertTriangleIcon,
-  ChevronDownIcon,
   CircleCheckIcon,
   Loader2Icon,
   RefreshCwIcon,
   TicketIcon,
 } from "lucide-react";
-import type { AuditedLine, AuditedReceipt, TicketOption } from "@/modules/loyverse/lib/receipts-audit";
+import type { AuditedReceipt } from "@/modules/loyverse/lib/receipts-audit";
 import type { PriceAuditResponse, ShopPriceSummary } from "@/modules/loyverse/lib/price-audit";
+import { TicketDetailModal, type TicketRef } from "./TicketDetailModal";
 
 // ── Onglet "Price Check" (owner-only) ─────────────────────────────────────────
 // Une case par shop : chaque prix DISCOUNT doit avoir au moins une boisson
@@ -43,79 +43,6 @@ function fmtDayFr(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return date;
   return d.toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
-}
-
-function bucketLabel(bucket: string): string {
-  switch (bucket) {
-    case "drinks":
-      return "Boisson";
-    case "ticket":
-      return "Entrée";
-    case "snack":
-      return "Animal Food";
-    case "goodies":
-      return "Merch";
-    case "surcharge":
-      return "Frais";
-    default:
-      return "Non classé";
-  }
-}
-
-function bucketColor(bucket: string): string {
-  switch (bucket) {
-    case "drinks":
-      return "var(--info)";
-    case "ticket":
-      return "var(--bronze, var(--accent))";
-    case "snack":
-      return "var(--warn)";
-    case "goodies":
-      return "var(--fg-3)";
-    case "surcharge":
-      return "var(--fg-4)";
-    default:
-      return "var(--fg-4)";
-  }
-}
-
-function optionBadge(option: TicketOption | undefined): string {
-  switch (option) {
-    case "discount":
-      return "bg-[var(--accent-soft)] text-[var(--accent)]";
-    case "full":
-      return "bg-[var(--surface-2)] text-[var(--fg-3)] border border-[var(--line)]";
-    default:
-      return "bg-[var(--warn-soft)] text-[var(--warn)]";
-  }
-}
-
-function optionBadgeLabel(option: TicketOption | undefined): string {
-  switch (option) {
-    case "discount":
-      return "Discount";
-    case "full":
-      return "Full";
-    default:
-      return "Option ?";
-  }
-}
-
-/** "Boissons 12 ↔ DISCOUNT 12 ✓" — un des deux contrôles du ticket. */
-function CheckPair({ label, actual, expected, ok }: { label: string; actual: number; expected: number; ok: boolean }) {
-  return (
-    <span className="flex items-center gap-1">
-      <span className="text-[var(--fg-4)]">{label}</span>
-      <span className={cn("mono font-semibold tabular-nums", ok ? "text-[var(--fg-2)]" : "text-[var(--bad)]")}>
-        {actual} ↔ {expected}
-      </span>
-      {ok ? (
-        <CircleCheckIcon className="size-3 text-[var(--good)]" />
-      ) : (
-        <AlertTriangleIcon className="size-3 text-[var(--bad)]" />
-      )}
-    </span>
-  );
 }
 
 /** Cellule géante du contrôle : "12 / 12 ✓". */
@@ -233,8 +160,28 @@ export function PriceCheckPanel({ canSync = true }: Props) {
   const [syncError, setSyncError] = React.useState<string | null>(null);
   const [drawerKey, setDrawerKey] = React.useState<string | null>(null);
   const [onlyFlagged, setOnlyFlagged] = React.useState(false);
-  const [expanded, setExpanded] = React.useState<Set<string>>(new Set());
   const [seen, setSeen] = React.useState<SeenMap>({});
+  /** Ticket brut ouvert (TicketDetailModal — même vue que Sales › Shifts). */
+  const [detailTicket, setDetailTicket] = React.useState<TicketRef | null>(null);
+  const [paymentMap, setPaymentMap] = React.useState<Map<string, string>>(new Map());
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch("/api/loyverse/payment-types", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (cancelled) return;
+        const m = new Map<string, string>();
+        for (const pt of (j.payment_types as { id: string; name?: string; type?: string }[]) ?? []) {
+          m.set(pt.id, pt.name ?? pt.type ?? pt.id);
+        }
+        setPaymentMap(m);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const loadData = React.useCallback(async (d: string) => {
     setLoading(true);
@@ -302,14 +249,6 @@ export function PriceCheckPanel({ canSync = true }: Props) {
 
   const openReceipts = (shop: ShopPriceSummary) =>
     onlyFlagged ? shop.receipts.filter((r) => r.type === "SALE" && r.entries > 0 && !r.option_ok) : shop.receipts;
-
-  const toggleExpanded = (key: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
 
   return (
     <div className="flex flex-col gap-4">
@@ -403,7 +342,7 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                 onClick={() => {
                   setDrawerKey(shop.account_key);
                   setOnlyFlagged(false);
-                  setExpanded(new Set());
+                  setDetailTicket(null);
                 }}
                 className="cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99]"
               >
@@ -510,26 +449,31 @@ export function PriceCheckPanel({ canSync = true }: Props) {
         ) : (
           <div className="flex flex-col gap-1.5">
             {openReceipts(drawerShop).map((r, idx) => {
-              const expKey = `${r.receipt_number}-${idx}`;
-              const open = expanded.has(expKey);
+              const rowKey = `${r.receipt_number}-${idx}`;
               const flagged = r.type === "SALE" && r.entries > 0 && !r.option_ok;
-              const rNoDrink = Math.max(r.entries - r.drinks, 0);
               return (
                 <div
-                  key={expKey}
+                  key={rowKey}
                   className={cn(
                     "overflow-hidden rounded-[var(--r-sm)] border",
                     flagged ? "border-[var(--bad-soft)] bg-[var(--bad-soft)]" : "border-[var(--line)]"
                   )}
                 >
+                  {/* Clic → ticket brut intégral (TicketDetailModal, identique
+                      à Sales › Shifts › Tickets) : lignes, variantes, paiements. */}
                   <button
                     type="button"
-                    onClick={() => toggleExpanded(expKey)}
+                    onClick={() =>
+                      r.store_id &&
+                      setDetailTicket({
+                        account_key: drawerShop.account_key,
+                        store_id: r.store_id,
+                        date,
+                        receipt_number: r.receipt_number,
+                      })
+                    }
                     className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-[var(--row-hover)]"
                   >
-                    <ChevronDownIcon
-                      className={cn("size-3.5 shrink-0 text-[var(--fg-4)] transition-transform", open && "rotate-180")}
-                    />
                     <span className="mono w-[44px] shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">{r.time}</span>
                     {flagged && <AlertTriangleIcon className="size-3.5 shrink-0 text-[var(--bad)]" />}
                     {drawerSeen && isNewReceipt(r, drawerSeen) && (
@@ -550,65 +494,20 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                       {fmtTHBShort(r.total)}
                     </span>
                   </button>
-                  {open && (
-                    <div className="flex flex-col gap-1 border-t border-[var(--line)] bg-[var(--surface)] px-3 py-2">
-                      {r.type === "SALE" && r.entries > 0 && (
-                        <div className="mb-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--r-sm)] bg-[var(--surface-2)] px-2 py-1.5 text-[10px]">
-                          <CheckPair label="Boissons" actual={r.drinks} expected={r.discount} ok={r.drinks >= r.discount} />
-                          <CheckPair label="Sans boisson" actual={rNoDrink} expected={r.full} ok={rNoDrink === r.full} />
-                          {r.unknown_option > 0 && (
-                            <span className="text-[var(--warn)]">{r.unknown_option} option(s) inconnue(s)</span>
-                          )}
-                        </div>
-                      )}
-                      {r.lines.map((l: AuditedLine, i) => (
-                        <div key={`${expKey}-${i}`} className="flex items-center gap-2 text-[11px]">
-                          <span className="min-w-0 flex-1 truncate text-[var(--fg-2)]">{l.item_name}</span>
-                          {l.bucket === "ticket" && l.option_label && (
-                            <span
-                              className="mono max-w-[120px] shrink-0 truncate text-[9px] text-[var(--fg-4)]"
-                              title={l.option_label}
-                            >
-                              {l.option_label}
-                            </span>
-                          )}
-                          {l.bucket === "ticket" && (
-                            <span
-                              className={cn(
-                                "shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide",
-                                optionBadge(l.option)
-                              )}
-                              title={l.option_label}
-                            >
-                              {optionBadgeLabel(l.option)}
-                            </span>
-                          )}
-                          {/* Ligne ticket : le badge Discount/Full parle de lui-même. */}
-                          {l.bucket !== "ticket" && (
-                            <span
-                              className="shrink-0 text-[10px] font-medium uppercase tracking-wide"
-                              style={{ color: bucketColor(l.bucket) }}
-                            >
-                              {bucketLabel(l.bucket)}
-                              {l.exempt ? " · exempté" : ""}
-                            </span>
-                          )}
-                          <span className="mono w-[36px] shrink-0 text-right tabular-nums text-[var(--fg-3)]">
-                            ×{l.quantity}
-                          </span>
-                          <span className="mono w-[64px] shrink-0 text-right tabular-nums text-[var(--fg-2)]">
-                            {fmtTHBShort(l.total)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               );
             })}
           </div>
         )}
       </Drawer>
+
+      {/* Ticket brut — lecture pure du stocké (loyverse_receipts + items). */}
+      <TicketDetailModal
+        ticket={detailTicket}
+        shopLabel={drawerShop?.label ?? ""}
+        paymentMap={paymentMap}
+        onClose={() => setDetailTicket(null)}
+      />
     </div>
   );
 }
