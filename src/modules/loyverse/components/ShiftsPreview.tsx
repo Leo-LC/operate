@@ -15,6 +15,7 @@ import { reconcilePayments } from "@/modules/loyverse/lib/ticket-reconciliation"
 import { buildTicketsCsv, buildReconciliationCsv, buildShiftSummaryCsv, downloadCsv, shiftFilename } from "@/modules/loyverse/lib/shift-export";
 import type { TicketRow } from "@/modules/loyverse/lib/ticket-reconciliation";
 import { ShiftTicketsSection } from "./ShiftTicketsSection";
+import { TicketDetailModal } from "./TicketDetailModal";
 
 function fmtDateTime(v: string | null | undefined): string {
   if (!v) return "—";
@@ -287,6 +288,8 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
   const [ticketsError, setTicketsError] = React.useState<string | null>(null);
   const [paymentFilter, setPaymentFilter] = React.useState<string | null>(null);
   const [ticketsRefresh, setTicketsRefresh] = React.useState(0);
+  // Ticket ouvert en détail (modale papier).
+  const [detailTicket, setDetailTicket] = React.useState<TicketRow | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -514,6 +517,7 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
           </CardContent>
         </Card>
       ) : (
+        <>
         <Card shopName={selectedShop?.name ?? selectedStore}>
           <CardHeader className="pb-3">
             <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
@@ -584,10 +588,19 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
                 onPaymentFilterChange={setPaymentFilter}
                 onSync={handleSync}
                 syncing={syncing}
+                onOpenTicket={setDetailTicket}
               />
             </CollapsibleSection>
           </CardContent>
         </Card>
+
+        <TicketDetailModal
+          ticket={detailTicket}
+          shopLabel={shopLabel || (selectedShop?.name ?? detailTicket?.account_key ?? "")}
+          paymentMap={paymentMap}
+          onClose={() => setDetailTicket(null)}
+        />
+      </>
       )}
     </div>
   );

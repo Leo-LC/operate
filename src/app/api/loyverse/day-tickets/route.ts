@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 
     let q = supabase
       .from("loyverse_receipts")
-      .select("receipt_number, time, type, total, payments, store_id, location_id, account_key, fetched_at")
+      .select("receipt_number, time, type, total, payments, store_id, location_id, account_key, date, fetched_at")
       .eq("date", date)
       .order("time", { ascending: true })
       .order("receipt_number", { ascending: true });

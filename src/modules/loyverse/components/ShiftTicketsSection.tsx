@@ -82,6 +82,7 @@ export function ShiftTicketsSection({
   onPaymentFilterChange,
   onSync,
   syncing,
+  onOpenTicket,
 }: {
   date: string;
   tickets: TicketRow[];
@@ -93,6 +94,8 @@ export function ShiftTicketsSection({
   onPaymentFilterChange: (id: string | null) => void;
   onSync: () => void;
   syncing: boolean;
+  /** Row click → ticket detail modal. */
+  onOpenTicket?: (ticket: TicketRow) => void;
 }) {
   // Payment types present in the day's tickets, biggest total first.
   const paymentTypes = React.useMemo(() => {
@@ -204,9 +207,26 @@ export function ShiftTicketsSection({
           </thead>
           <tbody>
             {sorted.map((t) => (
-              <tr key={`${t.receipt_number}-${t.time}`} className="border-t border-[var(--line)] first:border-t-0">
+              <tr
+                key={`${t.receipt_number}-${t.time}`}
+                className={`border-t border-[var(--line)] first:border-t-0 ${onOpenTicket ? "cursor-pointer transition-colors hover:bg-[var(--row-hover)]" : ""}`}
+                onClick={onOpenTicket ? () => onOpenTicket(t) : undefined}
+              >
                 <td className="px-2 py-1.5 font-mono tabular-nums text-[var(--fg-3)]">{t.time}</td>
-                <td className="px-2 py-1.5 font-mono">{t.receipt_number}</td>
+                <td className="px-2 py-1.5 font-mono">
+                  {onOpenTicket ? (
+                    <button
+                      type="button"
+                      className="rounded-[var(--r-sm)] underline decoration-[var(--line-strong)] decoration-dotted underline-offset-2 outline-none transition-colors hover:decoration-[var(--accent)] hover:text-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      onClick={(e) => { e.stopPropagation(); onOpenTicket(t); }}
+                      aria-label={`Ouvrir le ticket ${t.receipt_number}`}
+                    >
+                      {t.receipt_number}
+                    </button>
+                  ) : (
+                    t.receipt_number
+                  )}
+                </td>
                 <td className="px-2 py-1.5">
                   <Pill
                     size="sm"
@@ -242,6 +262,12 @@ export function ShiftTicketsSection({
           </tbody>
         </table>
       </div>
+
+      {onOpenTicket && (
+        <p className="px-1 text-[11px] text-[var(--fg-4)]">
+          Clique sur un ticket pour l’ouvrir en détail.
+        </p>
+      )}
 
       {/* Reconciliation — all payment types, gap first. */}
       <div className="flex flex-col gap-1.5">
