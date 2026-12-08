@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Pill, type PillTone } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { DateInput } from "@/components/ui/date-input";
+import { DateNavGroup } from "@/components/ui/filters";
 import { Drawer } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
-import { bangkokToday } from "@/lib/dates";
+import { bangkokToday, addDays } from "@/lib/loyverse/dates";
 import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import {
   AlertTriangleIcon,
@@ -175,13 +176,6 @@ function loadSeen(): SeenMap {
   }
 }
 
-function shiftDate(d: string, days: number): string {
-  const t = new Date(`${d}T00:00:00Z`);
-  if (Number.isNaN(t.getTime())) return d;
-  t.setUTCDate(t.getUTCDate() + days);
-  return t.toISOString().slice(0, 10);
-}
-
 function fmtClock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
@@ -334,24 +328,18 @@ export function PriceCheckPanel({ canSync = true }: Props) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => setDate(shiftDate(date, -1))} aria-label="Jour précédent">
-            <ChevronLeftIcon />
-          </Button>
-          <DateInput
-            value={date}
-            onChange={(e) => setDate((e.target as HTMLInputElement).value || bangkokToday())}
-            className="w-[130px]"
-            aria-label="Date contrôlée"
-          />
-          <Button
-            variant="outline"
-            size="icon"
-            disabled={date >= bangkokToday()}
-            onClick={() => setDate(shiftDate(date, 1))}
-            aria-label="Jour suivant"
+          <DateNavGroup
+            onPrev={() => setDate((d) => addDays(d, -1))}
+            onNext={() => setDate((d) => addDays(d, 1))}
+            nextDisabled={date >= bangkokToday()}
           >
-            <ChevronRightIcon />
-          </Button>
+            <DateInput
+              value={date}
+              onChange={(e) => setDate((e.target as HTMLInputElement).value || bangkokToday())}
+              className="w-[130px]"
+              aria-label="Date contrôlée"
+            />
+          </DateNavGroup>
           {canSync && (
             <Button onClick={handleSync} disabled={syncing || loading} size="default" className="ml-1">
               <RefreshCwIcon className={cn("size-3.5", syncing && "animate-spin")} />
