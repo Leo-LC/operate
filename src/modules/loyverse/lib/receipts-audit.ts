@@ -42,6 +42,8 @@ export interface AuditedReceipt {
   receipt_number: string;
   /** HH:mm in Bangkok time. */
   time: string;
+  /** Instant ISO du reçu (receipt_date / created_at) — base du marquage « vu ». */
+  receipt_date: string | null;
   type: "SALE" | "REFUND" | "CANCELLED";
   entries: number;
   drinks: number;
@@ -154,6 +156,7 @@ export function auditReceipt(
   return {
     receipt_number: receipt.receipt_number,
     time: bangkokTime(receipt.receipt_date ?? receipt.created_at),
+    receipt_date: receipt.receipt_date ?? receipt.created_at ?? null,
     type,
     entries: roundedEntries,
     drinks: roundedDrinks,
