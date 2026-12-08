@@ -219,20 +219,38 @@ describe("auditReceipts — contrôle prix FULL / DISCOUNT", () => {
     expect(audited).toMatchObject({ entries: 2, drinks: 1, full: 2, discount: 0, option_ok: false });
   });
 
-  it("flags more drinks than discount tickets", () => {
+  it("accepts more drinks than discount tickets (customer bonus)", () => {
     const [audited] = auditReceipts(
       [
         mkReceipt({
           line_items: [
             { item_id: "item-ticket", item_name: "Adult", variant_name: DISCOUNT, quantity: 2, total_money: 800 },
-            { item_id: "item-drink", item_name: "Latte", quantity: 3, total_money: 390 },
+            { item_id: "item-drink", item_name: "Latte", quantity: 2, total_money: 260 },
+            { item_id: "item-drink", item_name: "Water", quantity: 1, total_money: 40 },
           ],
         }),
       ],
       map,
       cats,
     );
-    expect(audited).toMatchObject({ entries: 2, drinks: 3, discount: 2, option_ok: false });
+    expect(audited).toMatchObject({ entries: 2, drinks: 3, discount: 2, full: 0, option_ok: true });
+  });
+
+  it("flags an extra drink when a full-price ticket is present (full with drink)", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: FULL, quantity: 1, total_money: 500 },
+            { item_id: "item-ticket", item_name: "Kid", variant_name: DISCOUNT, quantity: 1, total_money: 200 },
+            { item_id: "item-drink", item_name: "Latte", quantity: 2, total_money: 260 },
+          ],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 2, drinks: 2, discount: 1, full: 1, option_ok: false });
   });
 
   it("flags ticket lines without a recognized option (old POS)", () => {
