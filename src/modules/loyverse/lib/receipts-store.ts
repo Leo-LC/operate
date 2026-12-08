@@ -72,7 +72,12 @@ export function projectReceipt(
   if (!receipt.receipt_number) return null;
   if (receipt.store_id && receipt.store_id !== storeId) return null;
   const receiptDate = receipt.receipt_date ?? receipt.created_at ?? null;
-  const localDate = (receiptDate ?? "").slice(0, 10);
+  // Date locale Bangkok du reçu — pas le slice ISO (UTC) : un reçu entre
+  // minuit et 7h Bangkok tombe sur le jour UTC précédent et serait sinon
+  // rejeté (voire perdu, hors range du jour précédent).
+  const localDate = receiptDate
+    ? new Date(receiptDate).toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" })
+    : "";
   if (localDate !== date) return null;
 
   const lines: StoredReceiptLine[] = (receipt.line_items ?? []).map((l) => {

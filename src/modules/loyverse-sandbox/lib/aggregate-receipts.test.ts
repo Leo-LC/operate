@@ -202,6 +202,18 @@ describe("snacks → Animal food rename (Sept 2026)", () => {
     expect(resolveSalesBucket(null, null, "A.Snack 100")).toBe("snack");
   });
 
+  it("resolves drink-ish item names to drinks even without a catalog category", () => {
+    // Rapprochement entrées(discount) ↔ boissons : tout ce qui se boit compte,
+    // même si l'item n'est plus dans le catalogue (item_id inconnu → nom seul).
+    expect(resolveSalesBucket(null, null, "Smoothie")).toBe("drinks");
+    expect(resolveSalesBucket(null, null, "Ice Cream 2 Scoops")).toBe("drinks");
+    expect(resolveSalesBucket(null, null, "ICECREAM 1 SCOOP")).toBe("drinks");
+    expect(resolveSalesBucket(null, null, "Mango Juice")).toBe("drinks");
+    expect(resolveSalesBucket(null, null, "Italian Soda")).toBe("drinks");
+    expect(resolveSalesBucket(null, null, "Fresh Coconut")).toBe("drinks");
+    expect(resolveSalesBucket(null, null, "Latte")).toBe("drinks");
+  });
+
   it("matches Samui snack items legacy ('A Snacks') and renamed ('Animal food')", () => {
     expect(isSamuiSnackItem("A Snacks")).toBe(true);
     expect(isSamuiSnackItem("Animal food")).toBe(true);

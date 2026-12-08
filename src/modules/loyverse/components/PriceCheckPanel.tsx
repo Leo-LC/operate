@@ -564,6 +564,14 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                       {r.lines.map((l: AuditedLine, i) => (
                         <div key={`${expKey}-${i}`} className="flex items-center gap-2 text-[11px]">
                           <span className="min-w-0 flex-1 truncate text-[var(--fg-2)]">{l.item_name}</span>
+                          {l.bucket === "ticket" && l.option_label && (
+                            <span
+                              className="mono max-w-[120px] shrink-0 truncate text-[9px] text-[var(--fg-4)]"
+                              title={l.option_label}
+                            >
+                              {l.option_label}
+                            </span>
+                          )}
                           {l.bucket === "ticket" && (
                             <span
                               className={cn(

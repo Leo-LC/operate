@@ -104,8 +104,12 @@ export function auditReceipt(
     const categoryId = line.item_id ? itemCategoryMap.get(line.item_id) ?? null : null;
     const categoryName = categoryId ? categoryNames.get(categoryId) ?? null : null;
     // Line-level overrides first (virtual re-entry of mis-typed POS lines),
-    // then the standard resolvers.
-    const localDate = (receipt.receipt_date ?? receipt.created_at ?? "").slice(0, 10);
+    // then the standard resolvers. Date locale Bangkok (même convention que
+    // les règles d'override) — pas le slice ISO/UTC.
+    const receiptDateISO = receipt.receipt_date ?? receipt.created_at ?? "";
+    const localDate = receiptDateISO
+      ? new Date(receiptDateISO).toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" })
+      : "";
     const bucket =
       lineBucketOverride(receipt, line, receipt.store_id ?? "", localDate) ??
       (opts?.isSamui
