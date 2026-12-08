@@ -254,6 +254,7 @@ function CollapsibleSection({ title, icon, defaultOpen = true, children }: { tit
     <div className="flex flex-col gap-2">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left text-xs font-semibold text-[var(--fg-3)] hover:bg-[var(--bg-2)]"
       >
