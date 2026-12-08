@@ -33,7 +33,12 @@ import {
 } from "@/modules/challenges/labels";
 import { TeamLocationDashboard } from "./TeamLocationDashboard";
 import { shortLocationName } from "@/modules/challenges/team-metrics";
-import { normalizeLocationKey } from "@/modules/challenges/constants";
+import {
+  normalizeLocationKey,
+  newRulesApply,
+  runningCostsApply,
+  nextSnackTier,
+} from "@/modules/challenges/constants";
 import {
   type ViewMode,
   VIEW_MODE_STORAGE_KEY,
@@ -413,15 +418,26 @@ function KpiRow({
   );
 }
 
-const CHALLENGE_RULES: { label: string; target: string; bonus: string }[] = [
-  { label: "Sales target", target: "Per shop (unlocks gated bonuses)", bonus: "—" },
-  { label: "Merchandise", target: "≥ 7% → 8% → 9% of sales", bonus: "1,500 → 3,000 → 5,000 ฿ × sales target (≥ 75% → 100% · 50–75% → 50% · < 50% → none, from Nov 2026)" },
-  { label: "Animal Food", target: "≥ 0.45 / visitor", bonus: "1,250 ฿" },
-  { label: "Spend per visit", target: "≥ 190 ฿", bonus: "1,250 ฿" },
-  { label: "Running costs", target: "< 9.5% of sales", bonus: "1,250 ฿" },
-  { label: "Review count", target: "≥ 4% of visitors", bonus: "625 ฿" },
-  { label: "Review rating", target: "+0.1★ vs Google · min 10 reviews/mo", bonus: "625 ฿" },
-];
+/** Rules shown in the Challenge rules modal — month-aware (Dec 2026: tiered snacks, no running costs). */
+function challengeRulesFor(month: string): { label: string; target: string; bonus: string }[] {
+  const rules: { label: string; target: string; bonus: string }[] = [
+    { label: "Sales target", target: "Per shop (unlocks gated bonuses)", bonus: "—" },
+    { label: "Merchandise", target: "≥ 7% → 8% → 9% of sales", bonus: "1,500 → 3,000 → 5,000 ฿ × sales target (≥ 75% → 100% · 50–75% → 50% · < 50% → none, from Nov 2026)" },
+    newRulesApply(month)
+      ? { label: "Animal Food", target: "45 / 55 / 65 snacks per 100 visitors", bonus: "1,000 → 1,750 → 2,500 ฿" }
+      : { label: "Animal Food", target: "≥ 0.45 / visitor", bonus: "1,250 ฿" },
+    { label: "Spend per visit", target: "≥ 190 ฿", bonus: "1,250 ฿" },
+  ];
+  // Running costs only exist before Dec 2026.
+  if (runningCostsApply(month)) {
+    rules.push({ label: "Running costs", target: "< 9.5% of sales", bonus: "1,250 ฿" });
+  }
+  rules.push(
+    { label: "Review count", target: "≥ 4% of visitors", bonus: "625 ฿" },
+    { label: "Review rating", target: "+0.1★ vs Google · min 10 reviews/mo", bonus: "625 ฿" },
+  );
+  return rules;
+}
 
 const STATUS_MEANINGS: { status: string; meaning: string }[] = [
   { status: "✓ Achieved", meaning: "Target met — bonus paid." },
@@ -451,7 +467,8 @@ function buildMerchCaNote(loc: LocationOverview): string | undefined {
   return `CA at ${pctTarget}% of target (≥ 75%) → merch bonus ×1 (full ${fmt(plannedBonus, 0)} ฿)`;
 }
 
-function ChallengeRulesModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ChallengeRulesModal({ open, onClose, month }: { open: boolean; onClose: () => void; month: string }) {
+  const rules = challengeRulesFor(month);
   return (
     <Modal
       open={open}
@@ -475,7 +492,7 @@ function ChallengeRulesModal({ open, onClose }: { open: boolean; onClose: () => 
               </tr>
             </thead>
             <tbody>
-              {CHALLENGE_RULES.map((r) => (
+              {rules.map((r) => (
                 <tr key={r.label} className="border-b border-[var(--line)] last:border-b-0">
                   <td className="px-3 py-2 text-[13px] text-[var(--fg)]">{r.label}</td>
                   <td className="px-3 py-2 text-[13px] text-[var(--fg-3)]">{r.target}</td>
@@ -726,10 +743,15 @@ function DisplayAdjustModal({
   onChanged: () => void;
   onClose: () => void;
 }) {
+  // Running costs can't be adjusted from Dec 2026 (challenge dropped).
+  const visibleFields = ADJUST_FIELDS.filter(
+    (f) => f.key !== "opex_ratio" || runningCostsApply(month),
+  );
+
   // Drafts in user units, seeded from the CURRENTLY DISPLAYED values.
   const [drafts, setDrafts] = useState<Record<DisplayOverrideKey, string>>(() => {
     const init = {} as Record<DisplayOverrideKey, string>;
-    for (const f of ADJUST_FIELDS) init[f.key] = f.toInput(displayLoc);
+    for (const f of visibleFields) init[f.key] = f.toInput(displayLoc);
     return init;
   });
   const [saving, setSaving] = useState(false);
@@ -742,7 +764,6 @@ function DisplayAdjustModal({
     });
     if (!res.ok) throw new Error(await res.text());
   }
-
   async function revertField(key: DisplayOverrideKey) {
     const res = await fetch("/api/challenges/overrides", {
       method: "DELETE",
@@ -755,7 +776,7 @@ function DisplayAdjustModal({
   async function handleSave() {
     setSaving(true);
     try {
-      for (const f of ADJUST_FIELDS) {
+      for (const f of visibleFields) {
         const draft = (drafts[f.key] ?? "").trim();
         const currentDisplay = f.toInput(displayLoc);
         if (draft === currentDisplay) continue; // unchanged
@@ -832,7 +853,7 @@ function DisplayAdjustModal({
       }
     >
       <div className="flex flex-col">
-        {ADJUST_FIELDS.map((f) => {
+        {visibleFields.map((f) => {
           const adj = adjusted[f.key];
           return (
             <div key={f.key} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-center gap-2 border-b border-[var(--line)] py-2.5 last:border-b-0">
@@ -943,16 +964,18 @@ function LocationCard({
   // Explain the CA multiplier under the merch row: % of target reached + applied rate.
   const merchCaNote = buildMerchCaNote(loc);
 
-  // 6 gated/ungated challenges counted for the "X / 6 achieved" summary.
+  // Gated/ungated challenges counted for the "X / N achieved" summary
+  // (running costs only exist before Dec 2026).
   const challengeStates: (boolean | null)[] = [
     merchPass,
     loc.snacks.passes,
     loc.panierMoyen.passes,
-    loc.opex.passes,
+    ...(runningCostsApply(month) ? [loc.opex.passes] : []),
     loc.reviews.volumePass,
     loc.reviews.ratingPass,
   ];
   const achievedCount = challengeStates.filter((s) => s === true).length;
+  const challengeCount = challengeStates.length;
 
   function rowState(passes: boolean | null, lockedOut: boolean): KpiStatus {
     if (passes === null) return "nodata";
@@ -966,6 +989,31 @@ function LocationCard({
   const opex = rowState(loc.opex.passes, revenueLocked);
   const revVolume = rowState(loc.reviews.volumePass, revenueLocked);
   const revRating = rowState(loc.reviews.ratingPass, revenueLocked);
+
+  // Snack row: tiers from Dec 2026 (45 / 55 / 65 per 100 visitors), flat before.
+  const snacksContext = buildSnacksContext(loc, month);
+  const newSnackRules = newRulesApply(month);
+  const snacksPer100 =
+    loc.entryCount !== null && loc.entryCount > 0 && loc.snacksSold !== null
+      ? Math.round((loc.snacksSold / loc.entryCount) * 100)
+      : null;
+  const snacksTarget = newSnackRules ? "≥ 45/100" : "≥ 0.45";
+  const snacksValue = newSnackRules
+    ? snacksPer100 !== null
+      ? `${snacksPer100}/100`
+      : "—"
+    : loc.snacks.ratio !== null
+      ? loc.snacks.ratio.toFixed(2)
+      : "—";
+  // Next snack tier under the row (new rules only): what the next palier pays.
+  const snacksNote = (() => {
+    if (!newSnackRules || loc.snacks.ratio === null || loc.entryCount === null || loc.entryCount <= 0) return undefined;
+    const next = nextSnackTier(loc.snacks.tier);
+    if (!next) return "Top tier reached — ฿2,500.";
+    return loc.snacks.tier === 0
+      ? `Next: ${Math.round(next.threshold * 100)}/100 → ฿${fmt(next.bonus, 0)}`
+      : `฿${fmt(loc.snacks.plannedBonus, 0)} · next ${Math.round(next.threshold * 100)}/100 → ฿${fmt(next.bonus, 0)}`;
+  })();
 
   const ratingTargetLabel =
     loc.reviews.currentRating > 0 && loc.reviews.ratingTarget > 0
@@ -1064,7 +1112,7 @@ function LocationCard({
 
       {/* Completion summary — neutral, compact, with breathing room below */}
       <p className="mb-2 mt-3 text-xs text-[var(--fg-4)]">
-        {loading ? "—" : `${achievedCount} / 6 challenges achieved`}
+        {loading ? "—" : `${achievedCount} / ${challengeCount} challenges achieved`}
       </p>
 
       {/* KPI list — current vs target columns, single status per row */}
@@ -1086,10 +1134,11 @@ function LocationCard({
         />
         <KpiRow
           label={isTeam ? TEAM_CHALLENGE_LABELS.snacks : CHALLENGE_LABELS.snacks}
-          value={isTeam ? buildSnacksContext(loc).value : (loc.snacks.ratio !== null ? loc.snacks.ratio.toFixed(2) : "—")}
-          target="≥ 0.45"
+          value={isTeam ? snacksContext.value : snacksValue}
+          target={snacksTarget}
           targetMet={loc.snacks.passes === true}
           status={snacks}
+          note={snacksNote}
           loading={loading}
         />
         <KpiRow
@@ -1100,14 +1149,16 @@ function LocationCard({
           status={panier}
           loading={loading}
         />
-        <KpiRow
-          label={isTeam ? TEAM_CHALLENGE_LABELS.runningCostsPct : CHALLENGE_LABELS.runningCostsPct}
-          value={isTeam ? buildOpexContext(loc).value : pct(loc.opex.ratio)}
-          target="< 9.5%"
-          targetMet={loc.opex.passes === true}
-          status={opex}
-          loading={loading}
-        />
+        {runningCostsApply(month) && (
+          <KpiRow
+            label={isTeam ? TEAM_CHALLENGE_LABELS.runningCostsPct : CHALLENGE_LABELS.runningCostsPct}
+            value={isTeam ? buildOpexContext(loc).value : pct(loc.opex.ratio)}
+            target="< 9.5%"
+            targetMet={loc.opex.passes === true}
+            status={opex}
+            loading={loading}
+          />
+        )}
         <KpiRow
           label={isTeam ? TEAM_CHALLENGE_LABELS.reviewCount : CHALLENGE_LABELS.reviewCount}
           value={isTeam ? buildReviewVolumeContext(loc).value : (loc.reviews.volumeRatio !== null ? pct(loc.reviews.volumeRatio) : `${loc.reviews.count} reviews`)}
@@ -1500,7 +1551,7 @@ export function ChallengesOverview({
       )}
 
       {rulesOpen && (
-        <ChallengeRulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
+        <ChallengeRulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} month={month} />
       )}
     </div>
   );

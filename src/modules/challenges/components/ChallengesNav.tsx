@@ -12,7 +12,6 @@ const BASE_TABS = [
 
 const OWNER_TABS = [
   ...BASE_TABS,
-  { label: "Labo", href: "/challenges/labo", visibilityKey: "tab:challenges.labo" },
   { label: "Methodology", href: "/challenges/methodology", visibilityKey: "tab:challenges.methodology" },
 ] as const;
 
@@ -20,7 +19,6 @@ const SECTION_LABELS: Record<string, string> = {
   "/challenges/overview": "Overview",
   "/challenges/reviews": "Reviews",
   "/challenges/spotlight": "Spotlight",
-  "/challenges/labo": "Labo",
   "/challenges/methodology": "Methodology",
 };
 

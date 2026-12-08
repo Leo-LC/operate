@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { sortTickets, type TicketSortKey } from "./ShiftTicketsSection";
-import type { TicketRow } from "../lib/receipt-tickets";
+import type { TicketRow } from "../lib/ticket-reconciliation";
 
 function ticket(partial: Partial<TicketRow>): TicketRow {
   return {

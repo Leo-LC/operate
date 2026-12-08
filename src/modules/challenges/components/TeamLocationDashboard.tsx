@@ -3,23 +3,16 @@
 import { Leaf } from "lucide-react";
 import type { LocationOverview } from "@/modules/challenges/overview-data";
 import {
-  SNACKS_BONUS,
-  PANIER_BONUS,
-  OPEX_BONUS,
-  REVIEWS_VOLUME_BONUS,
-  REVIEWS_RATING_BONUS,
-} from "@/modules/challenges/constants";
-import { buildTeamMetrics, shortLocationName, type TeamMetricRow } from "@/modules/challenges/team-metrics";
+  buildTeamMetrics,
+  buildTeamRowStates,
+  shortLocationName,
+  type TeamMetricRow,
+  type TeamRowState,
+} from "@/modules/challenges/team-metrics";
 
 type TeamRowStatus = "earned" | "waiting" | "missed" | "nodata";
 
-interface RowState {
-  passes: boolean | null;
-  locked: boolean;
-  earned: number;
-  waiting: number;
-  max: number;
-}
+type RowState = TeamRowState;
 
 function fmt(n: number | null, decimals = 0): string {
   if (n === null) return "—";
@@ -114,12 +107,12 @@ function AdviceCard({ metric, state }: { metric: TeamMetricRow; state: RowState 
 
 function MetricTableRow({ metric, state }: { metric: TeamMetricRow; state: RowState }) {
   const status = rowStatus(state);
-  const merchHalved = metric.id === "merch" && status === "earned" && state.earned > 0 && state.earned < state.max;
+  const merchHalved = status === "earned" && state.earned > 0 && state.planned > 0 && state.earned < state.planned;
   const progressLine =
     status === "earned"
       ? merchHalved
         ? "Target hit — bonus halved (sales target 50–75% reached)."
-        : "Target hit — bonus paid."
+        : (metric.gapSecondary ?? "Target hit — bonus paid.")
       : status === "waiting"
         ? "Target hit — paid once sales target is reached."
         : status === "missed"
@@ -186,31 +179,11 @@ export function TeamLocationDashboard({
 
   const { amount, threshold, unlocked, ratio } = loc.revenue;
   const totalBonus = loc.totalBonus;
-  const revenueLocked = threshold !== null && unlocked === false;
   const monthKey = month ?? `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
 
-  const merchTier = loc.merchandising.tier;
-  const merchPass = merchTier > 0 ? true : loc.merchandising.ratio !== null ? false : null;
-  // Merch bonus is scaled by the sales target (Nov 2026+): locked at 0× when CA < 50% of target.
-  const merchLocked = merchPass === true && loc.merchandising.caMultiplier === 0;
-
-  // Same model as the Team PDF: "earned" = target hit AND payable
-  // (sales ≥ 75% of target — or the old rule before Nov 2026). "waiting" = target hit
-  // but the CA multiplier holds the bonus.
-  const states: RowState[] = [
-    {
-      passes: merchPass,
-      locked: merchLocked,
-      earned: loc.merchandising.bonus,
-      waiting: merchLocked ? loc.merchandising.plannedBonus : 0,
-      max: 5000,
-    },
-    { passes: loc.snacks.passes, locked: revenueLocked, earned: loc.snacks.bonus, waiting: loc.snacks.passes === true && revenueLocked ? SNACKS_BONUS : 0, max: SNACKS_BONUS },
-    { passes: loc.panierMoyen.passes, locked: revenueLocked, earned: loc.panierMoyen.bonus, waiting: loc.panierMoyen.passes === true && revenueLocked ? PANIER_BONUS : 0, max: PANIER_BONUS },
-    { passes: loc.opex.passes, locked: revenueLocked, earned: loc.opex.bonus, waiting: loc.opex.passes === true && revenueLocked ? OPEX_BONUS : 0, max: OPEX_BONUS },
-    { passes: loc.reviews.volumePass, locked: revenueLocked, earned: loc.reviews.volumeBonus, waiting: loc.reviews.volumePass === true && revenueLocked ? REVIEWS_VOLUME_BONUS : 0, max: REVIEWS_VOLUME_BONUS },
-    { passes: loc.reviews.ratingPass, locked: revenueLocked, earned: loc.reviews.ratingBonus, waiting: loc.reviews.ratingPass === true && revenueLocked ? REVIEWS_RATING_BONUS : 0, max: REVIEWS_RATING_BONUS },
-  ];
+  // Same model as the Team PDF: "earned" = target hit AND payable, "waiting" =
+  // target hit but the gate (sales target / merch CA multiplier) holds the bonus.
+  const states: RowState[] = buildTeamRowStates(loc, monthKey);
 
   const earnedCount = states.filter((s) => rowStatus(s) === "earned").length;
   const waitingCount = states.filter((s) => rowStatus(s) === "waiting").length;
@@ -295,7 +268,9 @@ export function TeamLocationDashboard({
         <div className="flex flex-col justify-center rounded-[var(--r-sm)] border border-[var(--line)] border-t-2 border-t-[var(--good)] bg-[var(--good-soft)]/40 px-4 py-3">
           <p className="text-[9px] font-semibold uppercase tracking-wide text-[var(--fg-4)]">2 · Bonus earned</p>
           <p className="font-mono text-xl font-bold tabular-nums text-[var(--fg)]">฿{fmt(totalBonus, 0)}</p>
-          <p className="mt-0.5 text-[10px] text-[var(--fg-3)]">{earnedCount} of 6 challenges earned and paid.</p>
+          <p className="mt-0.5 text-[10px] text-[var(--fg-3)]">
+            {earnedCount} of {states.length} challenges earned and paid.
+          </p>
         </div>
 
         <div className="flex flex-col justify-center rounded-[var(--r-sm)] border border-[var(--line)] border-t-2 border-t-[var(--warn)] bg-[var(--warn-soft)]/40 px-4 py-3">

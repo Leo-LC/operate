@@ -6,12 +6,26 @@ import {
   OPEX_THRESHOLD_DEFAULT,
   REVIEWS_VOLUME_THRESHOLD,
   REVIEWS_MIN_COUNT,
+  runningCostsApply,
+  newRulesApply,
 } from "@/modules/challenges/constants";
 import { buildTeamMetrics, shortLocationName, type TeamMetricRow } from "@/modules/challenges/team-metrics";
 
-const EXECUTION_METRIC_COUNT = 6;
 const MIN_SCORABLE_FOR_SPOTLIGHT = 3;
 const MIN_SCORABLE_FOR_IMPROVED = 2;
+
+/** Scorable challenge keys — running costs only before Dec 2026. */
+const SCORABLE_KEYS_OLD = ["merch", "snacks", "spend", "opex", "reviewVolume", "reviewRating"] as const;
+const SCORABLE_KEYS_NEW = ["merch", "snacks", "spend", "reviewVolume", "reviewRating"] as const;
+
+function scorableKeys(month?: string): readonly string[] {
+  return runningCostsApply(month) ? SCORABLE_KEYS_OLD : SCORABLE_KEYS_NEW;
+}
+
+/** How many targets a shop can hit for `month` (6 before Dec 2026, 5 after). */
+export function executionMetricCount(month?: string): number {
+  return scorableKeys(month).length;
+}
 
 export type RecognitionKind =
   | "revenue"
@@ -127,23 +141,23 @@ function metricPasses(loc: LocationOverview, key: string): boolean | null {
   }
 }
 
-export function countScorableMetrics(loc: LocationOverview): number {
-  const keys = ["merch", "snacks", "spend", "opex", "reviewVolume", "reviewRating"];
+export function countScorableMetrics(loc: LocationOverview, month?: string): number {
+  const keys = scorableKeys(month);
   return keys.filter((k) => metricPasses(loc, k) !== null).length;
 }
 
-export function computeExecutionScore(loc: LocationOverview): number {
+export function computeExecutionScore(loc: LocationOverview, month?: string): number {
   let score = 0;
   if (loc.merchandising.tier >= 1) score++;
   if (loc.snacks.passes === true) score++;
   if (loc.panierMoyen.passes === true) score++;
-  if (loc.opex.passes === true) score++;
+  if (runningCostsApply(month) && loc.opex.passes === true) score++;
   if (loc.reviews.volumePass === true) score++;
   if (loc.reviews.ratingPass === true) score++;
   return score;
 }
 
-function computeMarginSum(loc: LocationOverview): number {
+function computeMarginSum(loc: LocationOverview, month?: string): number {
   let sum = 0;
 
   if (loc.merchandising.ratio !== null) {
@@ -155,7 +169,7 @@ function computeMarginSum(loc: LocationOverview): number {
   if (loc.panierMoyen.value !== null) {
     sum += Math.max(0, (loc.panierMoyen.value - PANIER_THRESHOLD) / PANIER_THRESHOLD);
   }
-  if (loc.opex.ratio !== null) {
+  if (runningCostsApply(month) && loc.opex.ratio !== null) {
     sum += Math.max(0, OPEX_THRESHOLD_DEFAULT - loc.opex.ratio);
   }
   if (loc.reviews.volumeRatio !== null) {
@@ -168,10 +182,10 @@ function computeMarginSum(loc: LocationOverview): number {
   return sum;
 }
 
-function compareLocations(a: LocationOverview, b: LocationOverview): number {
-  const scoreDiff = computeExecutionScore(b) - computeExecutionScore(a);
+function compareLocations(a: LocationOverview, b: LocationOverview, month?: string): number {
+  const scoreDiff = computeExecutionScore(b, month) - computeExecutionScore(a, month);
   if (scoreDiff !== 0) return scoreDiff;
-  const marginDiff = computeMarginSum(b) - computeMarginSum(a);
+  const marginDiff = computeMarginSum(b, month) - computeMarginSum(a, month);
   if (marginDiff !== 0) return marginDiff;
   return shortLocationName(a.locationTitle).localeCompare(shortLocationName(b.locationTitle));
 }
@@ -255,14 +269,15 @@ function buildSpendVisual(loc: LocationOverview): RecognitionVisual {
   };
 }
 
-function buildCompletionVisual(loc: LocationOverview): RecognitionVisual {
-  const score = computeExecutionScore(loc);
+function buildCompletionVisual(loc: LocationOverview, month?: string): RecognitionVisual {
+  const score = computeExecutionScore(loc, month);
+  const total = executionMetricCount(month);
   return {
     type: "ring",
     primary: `${score}`,
-    secondary: `of ${EXECUTION_METRIC_COUNT} targets hit`,
-    progress: (score / EXECUTION_METRIC_COUNT) * 100,
-    tone: score >= EXECUTION_METRIC_COUNT - 1 ? "good" : "bronze",
+    secondary: `of ${total} targets hit`,
+    progress: (score / total) * 100,
+    tone: score >= total - 1 ? "good" : "bronze",
   };
 }
 
@@ -312,10 +327,14 @@ function parsePer100Value(
   return { value: displayNum, hint: `${unit} every 100 visitors` };
 }
 
-function enrichSpotlightMetricRow(metric: TeamMetricRow): SpotlightMetricRow {
+function enrichSpotlightMetricRow(metric: TeamMetricRow, month?: string): SpotlightMetricRow {
   const snacksPer100 = Math.round(SNACKS_THRESHOLD * 100);
   const reviewsPer100 = Math.round(REVIEWS_VOLUME_THRESHOLD * 100);
   const opexTargetPct = (OPEX_THRESHOLD_DEFAULT * 100).toFixed(1);
+  // Snack tiers from Dec 2026: 45 → 1,000 · 55 → 1,750 · 65 → 2,500 ฿.
+  const snackTarget = newRulesApply(month)
+    ? `Target: ${snacksPer100}/100 → ฿1,000 (up to ฿2,500)`
+    : `Target: ${snacksPer100} animal food every 100 visitors`;
 
   switch (metric.id) {
     case "merch":
@@ -334,7 +353,7 @@ function enrichSpotlightMetricRow(metric: TeamMetricRow): SpotlightMetricRow {
         label: metric.label,
         value: parsed.value,
         valueHint: parsed.hint,
-        target: `Target: ${snacksPer100} animal food every 100 visitors`,
+        target: snackTarget,
         passes: metric.currentPasses,
       };
     }
@@ -387,34 +406,34 @@ function enrichSpotlightMetricRow(metric: TeamMetricRow): SpotlightMetricRow {
   }
 }
 
-export function pickFeaturedShop(locations: LocationOverview[]): FeaturedShopSpotlight {
-  const eligible = locations.filter((loc) => countScorableMetrics(loc) >= MIN_SCORABLE_FOR_SPOTLIGHT);
+export function pickFeaturedShop(locations: LocationOverview[], month?: string): FeaturedShopSpotlight {
+  const eligible = locations.filter((loc) => countScorableMetrics(loc, month) >= MIN_SCORABLE_FOR_SPOTLIGHT);
   if (eligible.length === 0) {
     return { available: false };
   }
 
-  const sorted = [...eligible].sort(compareLocations);
+  const sorted = [...eligible].sort((a, b) => compareLocations(a, b, month));
   const featured = sorted[0];
-  const narrative = buildSpotlightNarrative(featured);
+  const narrative = buildSpotlightNarrative(featured, month);
 
   return {
     available: true,
     locationId: featured.locationId,
     locationTitle: shortLocationName(featured.locationTitle),
-    executionScore: computeExecutionScore(featured),
-    executionTotal: EXECUTION_METRIC_COUNT,
+    executionScore: computeExecutionScore(featured, month),
+    executionTotal: executionMetricCount(month),
     ...narrative,
   };
 }
 
-export function buildSpotlightNarrative(loc: LocationOverview): Pick<
+export function buildSpotlightNarrative(loc: LocationOverview, month?: string): Pick<
   FeaturedShopSpotlight,
   "summaryStats" | "metricBreakdown" | "tips" | "achievements" | "standoutMetrics" | "practices" | "learnings"
 > {
-  const teamMetrics = buildTeamMetrics(loc);
+  const teamMetrics = buildTeamMetrics(loc, month);
   const passed = teamMetrics.filter((m) => m.currentPasses === true);
 
-  const metricBreakdown: SpotlightMetricRow[] = teamMetrics.map(enrichSpotlightMetricRow);
+  const metricBreakdown: SpotlightMetricRow[] = teamMetrics.map((m) => enrichSpotlightMetricRow(m, month));
 
   const achievements = passed.map((m) => `${m.label}: ${m.current} (target ${m.target})`);
 
@@ -461,7 +480,7 @@ export function buildSpotlightNarrative(loc: LocationOverview): Pick<
       margin: loc.reviews.avgRating - loc.reviews.ratingTarget,
     });
   }
-  if (loc.opex.ratio !== null) {
+  if (runningCostsApply(month) && loc.opex.ratio !== null) {
     margins.push({
       id: "opex",
       label: "Running costs",
@@ -493,6 +512,8 @@ export function buildSpotlightNarrative(loc: LocationOverview): Pick<
 export function pickMetricLeaders(
   current: LocationOverview[],
   prior: LocationOverview[] | null,
+  month?: string,
+  priorMonth?: string,
 ): MetricRecognition[] {
   const priorById = new Map((prior ?? []).map((loc) => [loc.locationId, loc]));
 
@@ -531,7 +552,12 @@ export function pickMetricLeaders(
     current.filter((loc) => loc.entryCount !== null && loc.entryCount > 0 && loc.snacks.ratio !== null),
     (loc) => loc.snacks.ratio!,
     (loc) => `${Math.round(loc.snacks.ratio! * 100)}/100 visits`,
-    (loc) => `${fmt(loc.snacksSold ?? 0, 0)} animal food · ${fmt(loc.entryCount ?? 0, 0)} visitors`,
+    (loc) =>
+      `${fmt(loc.snacksSold ?? 0, 0)} animal food · ${fmt(loc.entryCount ?? 0, 0)} visitors` +
+      // Snack tiers from Dec 2026 — surface the bonus the tier pays.
+      (newRulesApply(month) && loc.snacks.plannedBonus > 0
+        ? ` · ฿${fmt(loc.snacks.plannedBonus, 0)}`
+        : ""),
     buildSnacksVisual,
   );
 
@@ -563,11 +589,11 @@ export function pickMetricLeaders(
   );
 
   const completionLeader = pickLeader(
-    current.filter((loc) => countScorableMetrics(loc) >= MIN_SCORABLE_FOR_IMPROVED),
-    (loc) => computeExecutionScore(loc),
-    (loc) => `${computeExecutionScore(loc)}/${EXECUTION_METRIC_COUNT} targets met`,
+    current.filter((loc) => countScorableMetrics(loc, month) >= MIN_SCORABLE_FOR_IMPROVED),
+    (loc) => computeExecutionScore(loc, month),
+    (loc) => `${computeExecutionScore(loc, month)}/${executionMetricCount(month)} targets met`,
     undefined,
-    buildCompletionVisual,
+    (loc) => buildCompletionVisual(loc, month),
   );
 
   let improvedLeader: Omit<MetricRecognition, "kind"> | null = null;
@@ -578,10 +604,16 @@ export function pickMetricLeaders(
       .map((loc) => {
         const prev = priorById.get(loc.locationId);
         if (!prev) return null;
-        if (countScorableMetrics(prev) < MIN_SCORABLE_FOR_IMPROVED) return null;
-        if (countScorableMetrics(loc) < MIN_SCORABLE_FOR_IMPROVED) return null;
-        const delta = computeExecutionScore(loc) - computeExecutionScore(prev);
-        return { loc, delta, prevScore: computeExecutionScore(prev), currScore: computeExecutionScore(loc) };
+        if (countScorableMetrics(prev, priorMonth) < MIN_SCORABLE_FOR_IMPROVED) return null;
+        if (countScorableMetrics(loc, month) < MIN_SCORABLE_FOR_IMPROVED) return null;
+        // Each month is scored under its own rules (6 targets before Dec 2026, 5 after).
+        const delta = computeExecutionScore(loc, month) - computeExecutionScore(prev, priorMonth);
+        return {
+          loc,
+          delta,
+          prevScore: computeExecutionScore(prev, priorMonth),
+          currScore: computeExecutionScore(loc, month),
+        };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null && x.delta > 0);
 
@@ -597,19 +629,19 @@ export function pickMetricLeaders(
         locationId: best.loc.locationId,
         locationTitle: shortLocationName(best.loc.locationTitle),
         value: `+${best.delta} target${best.delta === 1 ? "" : "s"} vs last month`,
-        sub: `${best.prevScore} → ${best.currScore} of ${EXECUTION_METRIC_COUNT} targets met`,
+        sub: `${best.prevScore} → ${best.currScore} of ${executionMetricCount(month)} targets met`,
         visual: {
           type: "delta",
           delta: `+${best.delta}`,
           from: best.prevScore,
           to: best.currScore,
-          total: EXECUTION_METRIC_COUNT,
+          total: executionMetricCount(month),
         },
       };
     } else {
       const hasPriorData = current.some((loc) => {
         const prev = priorById.get(loc.locationId);
-        return prev && countScorableMetrics(prev) >= MIN_SCORABLE_FOR_IMPROVED;
+        return prev && countScorableMetrics(prev, priorMonth) >= MIN_SCORABLE_FOR_IMPROVED;
       });
       priorMonthAvailable = hasPriorData;
     }
@@ -708,11 +740,12 @@ export function buildSpotlightResponse(
   current: LocationOverview[],
   prior: LocationOverview[] | null,
 ): SpotlightResponse {
-  const featured = pickFeaturedShop(current);
-  const recognitions = pickMetricLeaders(current, prior);
+  const priorMonth = addMonths(month, -1);
+  const featured = pickFeaturedShop(current, month);
+  const recognitions = pickMetricLeaders(current, prior, month, priorMonth);
   const priorMonthAvailable =
     prior !== null &&
-    prior.some((loc) => countScorableMetrics(loc) >= MIN_SCORABLE_FOR_IMPROVED);
+    prior.some((loc) => countScorableMetrics(loc, priorMonth) >= MIN_SCORABLE_FOR_IMPROVED);
 
   return {
     month,

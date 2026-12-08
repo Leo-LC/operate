@@ -18,7 +18,7 @@ function baseLoc(): LocationOverview {
     snacksSold: 400,
     revenue: { amount: 1_200_000, threshold: 1_200_000, unlocked: true, ratio: 1 },
     merchandising: { ratio: 0.05, tier: 0, plannedBonus: 0, caMultiplier: 1, caScaled: true, bonus: 0 },
-    snacks: { ratio: 0.4, passes: false, bonus: 0 },
+    snacks: { tier: 0, ratio: 0.4, passes: false, plannedBonus: 0, bonus: 0 },
     panierMoyen: { value: 1000, passes: true, bonus: 1250 },
     opex: { ratio: 100_000 / 1_200_000, passes: true, threshold: 0.095, bonus: 1250 },
     reviews: {
@@ -125,6 +125,47 @@ describe("applyDisplayOverrides", () => {
     } as DisplayOverrideInput);
     // merch tier 1 (1500) + snacks pass (1250) + panier (1250) + opex (1250) + reviews (625+625)
     expect(loc.totalBonus).toBe(1500 + 1250 + 1250 + 1250 + 625 + 625);
+  });
+
+  it("from Dec 2026 snacks pay per tier (45/55/65 per 100 visitors)", () => {
+    const { loc } = applyDisplayOverrides(baseLoc(), {
+      snacks_ratio: 0.5,
+    } as DisplayOverrideInput, "2026-12");
+    expect(loc.snacks.tier).toBe(1);
+    expect(loc.snacks.plannedBonus).toBe(1000);
+    expect(loc.snacks.bonus).toBe(1000);
+
+    const t2 = applyDisplayOverrides(baseLoc(), { snacks_ratio: 0.56 } as DisplayOverrideInput, "2026-12").loc;
+    expect(t2.snacks.tier).toBe(2);
+    expect(t2.snacks.plannedBonus).toBe(1750);
+
+    const t3 = applyDisplayOverrides(baseLoc(), { snacks_ratio: 0.7 } as DisplayOverrideInput, "2026-12").loc;
+    expect(t3.snacks.tier).toBe(3);
+    expect(t3.snacks.plannedBonus).toBe(2500);
+    expect(t3.snacks.bonus).toBe(2500);
+  });
+
+  it("from Dec 2026 the running-costs challenge is dropped (no pass, no bonus)", () => {
+    // A leftover opex_ratio override only patches the ratio, never pays.
+    const { loc } = applyDisplayOverrides(baseLoc(), { opex_ratio: 0.05 } as DisplayOverrideInput, "2026-12");
+    expect(loc.opex.ratio).toBeCloseTo(0.05);
+    expect(loc.opex.passes).toBeNull();
+    expect(loc.opex.bonus).toBe(0);
+  });
+
+  it("before Dec 2026 the running-costs challenge still pays", () => {
+    const { loc } = applyDisplayOverrides(baseLoc(), { opex_ratio: 0.08 } as DisplayOverrideInput, "2026-11");
+    expect(loc.opex.passes).toBe(true);
+    expect(loc.opex.bonus).toBe(1250);
+  });
+
+  it("before Dec 2026 snacks keep the flat 1,250 ฿ bonus", () => {
+    const { loc } = applyDisplayOverrides(baseLoc(), {
+      snacks_ratio: 0.5,
+    } as DisplayOverrideInput, "2026-11");
+    expect(loc.snacks.passes).toBe(true);
+    expect(loc.snacks.plannedBonus).toBe(1250);
+    expect(loc.snacks.bonus).toBe(1250);
   });
 });
 

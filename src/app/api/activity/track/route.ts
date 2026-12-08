@@ -39,9 +39,14 @@ export async function POST(request: Request) {
   if (!session?.user) return Response.json({ ok: false }, { status: 401 });
 
   let moduleKey: string | null = null;
+  let pageKey: string | null = null;
   try {
-    const body = (await request.json()) as { module_key?: unknown };
+    const body = (await request.json()) as { module_key?: unknown; page_key?: unknown };
     if (typeof body.module_key === "string") moduleKey = body.module_key;
+    // Optional sub-page granularity (direction tab, second URL segment, …).
+    if (typeof body.page_key === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(body.page_key)) {
+      pageKey = body.page_key;
+    }
   } catch {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
@@ -88,6 +93,37 @@ export async function POST(request: Request) {
       module_key: moduleKey,
       visited_on: visitedOn,
     });
+  }
+
+  // Sub-page rollup (direction tabs, second URL segment, …): same one-row-per-day
+  // pattern on (user, module, page, day).
+  if (pageKey) {
+    const { data: existingPage } = await supabase
+      .from("page_visits")
+      .select("id, visit_count")
+      .eq("user_id", userId)
+      .eq("module_key", moduleKey)
+      .eq("page_key", pageKey)
+      .eq("visited_on", visitedOn)
+      .maybeSingle();
+
+    if (existingPage) {
+      const row = existingPage as { id: string; visit_count: number };
+      await supabase
+        .from("page_visits")
+        .update({
+          last_seen_at: new Date().toISOString(),
+          visit_count: (row.visit_count ?? 1) + 1,
+        })
+        .eq("id", row.id);
+    } else {
+      await supabase.from("page_visits").insert({
+        user_id: userId,
+        module_key: moduleKey,
+        page_key: pageKey,
+        visited_on: visitedOn,
+      });
+    }
   }
 
   return Response.json({ ok: true, tracked: true });

@@ -6,8 +6,8 @@ import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { bangkokDates as getBangkokDates } from "@/lib/dates";
 import { aggregateReceipts, dateRangeForDay } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
 import { getLocationIdForStoreAsync } from "./store-mapping";
+import { projectReceipt, upsertReceiptRows, type StoredReceiptRow } from "./receipts-store";
 import { normalizeName, type PriceBucket, type VariantBucket } from "./item-analysis";
-import { toTicketRows, type TicketRow } from "./receipt-tickets";
 import type { LoyverseReceipt, LoyverseStore } from "@/modules/loyverse-sandbox/types";
 import { LOYVERSE_SYNC_CONCURRENCY } from "../config";
 import type { SyncAllResult, SyncPerAccountResult, SyncPerStoreResult } from "../types";
@@ -44,20 +44,23 @@ async function getMissingDatesForBackfill(): Promise<string[]> {
   const supabase = getSupabaseServerClient();
   const last30 = getBangkokDates(30);
   try {
-    const [snapRes, shiftsRes, salesRes] = await Promise.all([
+    const [snapRes, shiftsRes, salesRes, itemsRes] = await Promise.all([
       supabase.from("loyverse_daily_snapshots").select("date").gte("date", last30[last30.length - 1]).lte("date", last30[0]),
       supabase.from("loyverse_shifts_raw").select("date").gte("date", last30[last30.length - 1]).lte("date", last30[0]),
       // prices_by_item vide = enrichissement "prix tapés" absent → date à re-fetcher
       supabase.from("loyverse_daily_sales").select("date, prices_by_item").gte("date", last30[last30.length - 1]).lte("date", last30[0]),
+      // lignes de tickets absentes (onglet Price Check) → date à re-fetcher
+      supabase.from("loyverse_receipt_items").select("date").gte("date", last30[last30.length - 1]).lte("date", last30[0]),
     ]);
     const existingSnap = new Set((snapRes.data ?? []).map((r) => r.date as string));
     const existingShifts = new Set((shiftsRes.data ?? []).map((r) => r.date as string));
+    const existingItems = new Set((itemsRes.data ?? []).map((r) => r.date as string));
     const existingSales = new Set(
       (salesRes.data ?? [])
         .filter((r) => r.prices_by_item && Object.keys(r.prices_by_item).length > 0)
         .map((r) => r.date as string),
     );
-    const missing = last30.filter((d) => !existingSnap.has(d) || !existingShifts.has(d) || !existingSales.has(d));
+    const missing = last30.filter((d) => !existingSnap.has(d) || !existingShifts.has(d) || !existingSales.has(d) || !existingItems.has(d));
     const mustInclude = getBangkokDates(2);
     for (const d of mustInclude) if (!missing.includes(d)) missing.push(d);
     return Array.from(new Set(missing)).sort().reverse().slice(0, 30);
@@ -318,32 +321,6 @@ async function upsertDailySales(
   if (error) throw error;
 }
 
-/**
- * Persist the day's slim tickets (headers + payments, no line_items).
- * Delete-then-insert per store/date: a ticket edited or deleted on the POS
- * must not linger and skew the tickets-vs-payments reconciliation.
- */
-async function upsertTickets(
-  supabase: ReturnType<typeof getSupabaseServerClient>,
-  rows: TicketRow[],
-): Promise<void> {
-  if (rows.length === 0) return;
-  const { account_key, store_id, date } = rows[0];
-  const del = await supabase
-    .from("loyverse_receipts")
-    .delete()
-    .eq("account_key", account_key)
-    .eq("store_id", store_id)
-    .eq("date", date);
-  if (del.error) throw del.error;
-  const now = new Date().toISOString();
-  const { error } = await supabase.from("loyverse_receipts").upsert(
-    rows.map((r) => ({ ...r, fetched_at: now, updated_at: now })),
-    { onConflict: "account_key,store_id,date,receipt_number" },
-  );
-  if (error) throw error;
-}
-
 async function syncStoreDate(
   account: Account,
   storeId: string,
@@ -428,14 +405,15 @@ async function syncStoreDate(
       // ignore — snapshot reste prioritaire
     }
 
-    // Tickets (en-têtes + paiements) — best-effort, comme les agrégats ci-dessus
+    // Reçus stockés (onglet Price Check + rapprochement tickets/paiements) —
+    // best-effort, même garde-fou que daily_sales : le snapshot reste prioritaire.
     try {
-      await upsertTickets(
-        supabase,
-        toTicketRows(receipts, { account_key: account.key, store_id: storeId, location_id, date }),
-      );
+      const rows = receipts
+        .map((r) => projectReceipt(r, account.key, storeId, date, location_id))
+        .filter((r): r is StoredReceiptRow => r !== null);
+      await upsertReceiptRows(supabase, rows, location_id);
     } catch {
-      // ignore — snapshot reste prioritaire
+      // ignore
     }
 
     return {
@@ -529,7 +507,7 @@ async function syncAccount(
       const isManualExplicitDates = triggeredBy === "manual" && dates.length <= 5;
       if (!isManualExplicitDates && !opts?.force) {
         try {
-          const [snapRes, shiftsRes, salesRes] = await Promise.all([
+          const [snapRes, shiftsRes, salesRes, receiptsRes] = await Promise.all([
             supabase
               .from("loyverse_daily_snapshots")
               .select("date")
@@ -549,9 +527,17 @@ async function syncAccount(
               .eq("account_key", account.key)
               .eq("store_id", store.id)
               .in("date", dates),
+            // reçus non stockés (onglet Price Check) → date à re-fetcher
+            supabase
+              .from("loyverse_receipts")
+              .select("date")
+              .eq("account_key", account.key)
+              .eq("store_id", store.id)
+              .in("date", dates),
           ]);
           const existingSnapSet = new Set((snapRes.data ?? []).map((r) => r.date as string));
           const existingShiftSet = new Set((shiftsRes.data ?? []).map((r) => r.date as string));
+          const existingReceiptSet = new Set((receiptsRes.data ?? []).map((r) => r.date as string));
           const existingSalesSet = new Set(
             (salesRes.data ?? [])
               .filter((r) => r.prices_by_item && Object.keys(r.prices_by_item).length > 0)
@@ -569,7 +555,7 @@ async function syncAccount(
           } else {
             datesForStore = dates.filter((d) => {
               if (d === bangkokToday) return true;
-              return !existingSnapSet.has(d) || !existingShiftSet.has(d) || !existingSalesSet.has(d);
+              return !existingSnapSet.has(d) || !existingShiftSet.has(d) || !existingSalesSet.has(d) || !existingReceiptSet.has(d);
             });
             if (datesForStore.length === 0) datesForStore = [bangkokToday];
           }

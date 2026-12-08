@@ -9,7 +9,7 @@ import { Pill } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { KpiStat } from "@/components/ui/kpi-stat";
 import { cn } from "@/lib/utils";
-import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon, PieChartIcon, StoreIcon, type LucideIcon } from "lucide-react";
+import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon, PieChartIcon, StoreIcon, TicketIcon, type LucideIcon } from "lucide-react";
 import { DateRangePicker, ShopMultiSelect, DateNavGroup } from "@/components/ui/filters";
 import { ControlledTabs, type ControlledTab } from "@/components/ui/module-tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
@@ -21,6 +21,7 @@ import { bangkokToday, parseDay, capitalizeShop, addDays } from "@/lib/loyverse/
 import { groupStoresByLocation, type GroupedStore } from "@/modules/loyverse/lib/group-stores";
 import { EntriesDrinksModal } from "./EntriesDrinksModal";
 import { AnalysisPanel } from "./AnalysisPanel";
+import { PriceCheckPanel } from "./PriceCheckPanel";
 import { ShiftsPreview } from "./ShiftsPreview";
 import { bangkokYesterday } from "@/lib/dates";
 
@@ -297,9 +298,12 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
     () => [
       { value: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
       ...(isOwner
-        ? [{ value: "analysis", label: "Analysis", icon: BarChart3Icon, visibilityKey: "tab:loyverse.analysis" }]
+        ? [
+            { value: "analysis", label: "Analysis", icon: BarChart3Icon, visibilityKey: "tab:loyverse.analysis" },
+            { value: "shifts", label: "Shifts (veille)", icon: ClockIcon, visibilityKey: "tab:loyverse.shifts" },
+            { value: "price-check", label: "Price Check", icon: TicketIcon, visibilityKey: "tab:loyverse.price-check" },
+          ]
         : []),
-      { value: "shifts", label: "Shifts (veille)", icon: ClockIcon, visibilityKey: "tab:loyverse.shifts" },
     ],
     [isOwner],
   );
@@ -916,7 +920,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
             </li>
             <li>
               <span aria-current="page">
-                {activeTab === "analysis" ? "Analysis" : activeTab === "shifts" ? "Shifts (veille)" : "Dashboard"}
+                {activeTab === "analysis" ? "Analysis" : activeTab === "price-check" ? "Price Check" : activeTab === "shifts" ? "Shifts (veille)" : "Dashboard"}
               </span>
             </li>
           </ol>
@@ -925,6 +929,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       </header>
       {activeTab === "analysis" && <AnalysisPanel key={`ana-${canSync}`} canSync={canSync} />}
       {activeTab === "shifts" && <ShiftsPreview initialDate={bangkokYesterday()} />}
+      {activeTab === "price-check" && <PriceCheckPanel key={`pc-${canSync}`} canSync={canSync} />}
       {activeTab === "dashboard" && (<>
       {/* Static action row — deliberately OUTSIDE the sticky bar: the status
           and the sync buttons never pin and never animate, they just scroll

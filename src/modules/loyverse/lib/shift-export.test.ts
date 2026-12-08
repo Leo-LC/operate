@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { csvCell, toCsv, buildTicketsCsv, buildReconciliationCsv, buildShiftSummaryCsv, shiftFilename } from "./shift-export";
-import type { TicketRow } from "./receipt-tickets";
+import type { TicketRow } from "./ticket-reconciliation";
 import type { ReconciliationRow } from "./ticket-reconciliation";
 
 function ticket(partial: Partial<TicketRow>): TicketRow {

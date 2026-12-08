@@ -9,8 +9,10 @@ doesn't run.
 
 Source of truth for numbers:
 
-- `constants.ts` — every threshold and bonus (merch tiers, animal food 0.45, panier 190,
-  opex 9.5%, review volume 4%, review min count 10, revenue thresholds per shop).
+- `constants.ts` — every threshold and bonus, and the rules versioning:
+  `CHALLENGES_RULE_START_MONTH` gates the Dec 2026 rules (tiered animal food,
+  running costs dropped). Earlier months keep the old rules via
+  `newRulesApply(month)` / `runningCostsApply(month)`.
 - `overview-data.ts` — the real computation (reads `daily_entries`, `challenge_counters`,
   `reviews_cache`, `location_gbp_ratings`, `locations`).
 - `settings.ts` — revenue threshold overrides editable on the Overview page.
@@ -21,6 +23,10 @@ duplicates the merch tiers; prefer `constants.ts`).
 
 Rules to keep accurate:
 
+- Rules are month-gated: Dec 2026+ uses `SNACKS_TIERS` (45/55/65 per 100 visitors →
+  1,000/1,750/2,500 ฿) and has **no running-costs challenge** (opex passes/bonus stay null/0,
+  hidden from cards, team views, exports and the adjust modal). Before Dec 2026: flat animal
+  food 0.45/visitor → 1,250 ฿ and running costs (< 9.5% of sales → 1,250 ฿) still apply.
 - Revenue = `sales_drinks_net + sales_ticket_net + sales_snack_net + sales_goodies_net +
   sales_card_surcharge`. The `sales_*_net` fields are already VAT-inclusive — do **not**
   add `vat_7`.
@@ -28,9 +34,12 @@ Rules to keep accurate:
   which is then scaled by sales-target achievement: from Nov 2026
   (`MERCH_CA_RULE_START_MONTH` in `constants.ts`) CA < 50% of target → no bonus,
   50–75% → half, ≥ 75% → full (`merchCaMultiplier`). Animal Food, Spend per visit,
-  Running costs, Review count and Review rating are only awarded
-  when the shop clears its sales target. Display label is "Animal Food" (POS rename, Sept 2026);
-  DB columns stay `snacks_sold` / `sales_snack_net`.
+  Review count and Review rating are only awarded when the shop clears its sales target
+  (Running costs too, for pre-Dec 2026 months). Display label is "Animal Food"
+  (POS rename, Sept 2026); DB columns stay `snacks_sold` / `sales_snack_net`.
+  `loc.snacks.tier` (0–3) carries the reached tier; `plannedBonus` is the tier bonus
+  before the sales-target gate.
+- The Labo tab (drinks-rate) was removed in Dec 2026 — do not reintroduce it.
 - `entry_count` / `snacks_sold` come from `challenge_counters` — one monthly row per
   shop, recomputed from `loyverse_daily_snapshots` at every sync (100% Loyverse, force=true;
   the daily cron refreshes current + previous month). Manual override = owner only

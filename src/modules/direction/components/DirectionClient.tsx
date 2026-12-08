@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LayoutDashboardIcon, LayersIcon, CalculatorIcon, BarChart3Icon, PlugIcon, CalendarClockIcon, VaultIcon } from "lucide-react";
 import { ControlledTabs, type ControlledTab } from "@/components/ui/module-tabs";
 import { TableScrollAffordance } from "@/components/ui/table-scroll-affordance";
 import { useUiVisibility } from "@/components/visibility";
+import { trackVisit } from "@/lib/track-visit";
 import { LoyverseDashboard } from "@/modules/loyverse/components/LoyverseDashboard";
 import { DirectionOverview } from "./DirectionOverview";
 import { DirectionCashSafes } from "./DirectionCashSafes";
@@ -65,6 +66,15 @@ export function DirectionClient({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSeeHidden, isVisible, canSeeCoffre]);
+
+  // Onglets ouverts réellement (Admin › Activity, détail par utilisateur) :
+  // l'onglet n'est jamais dans l'URL, on le signale donc ici à chaque changement.
+  const trackedTab = useRef<TabKey | null>(null);
+  useEffect(() => {
+    if (trackedTab.current === active) return;
+    trackedTab.current = active;
+    trackVisit("direction", active);
+  }, [active]);
 
   const controlledTabs: ControlledTab[] = existingTabs.map((tab) => ({
     value: tab.value,

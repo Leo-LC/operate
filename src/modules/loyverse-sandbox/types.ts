@@ -37,10 +37,12 @@ export interface LoyversePaymentType {
 export interface LoyverseLineItem {
   item_id?: string;
   item_name?: string;
-  /** Nom du variant (modèle) quand l'article a des options, ex. "GTA White 800". */
+  /** Nom du variant (modèle) quand l'article a des options, ex. "GTA White 800", "FULL PRICE(no drink)". */
   variant_name?: string;
   quantity?: number;
   total_money?: number;
+  /** Prix unitaire tel que renvoyé par /receipts (champ `price` côté API). */
+  price?: number;
   unit_price?: number;
 }
 
@@ -61,6 +63,8 @@ export interface LoyverseReceipt {
   total_tax?: number;
   surcharge?: number;
   cancelled_at?: string | null;
+  /** Employé ayant encaissé (monitoring équipes). */
+  employee_id?: string | null;
   line_items?: LoyverseLineItem[];
   payments?: LoyversePayment[];
 }

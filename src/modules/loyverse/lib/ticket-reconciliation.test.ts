@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { sumTicketPayments, reconcilePayments } from "./ticket-reconciliation";
-import type { TicketRow } from "./receipt-tickets";
+import type { TicketRow } from "./ticket-reconciliation";
 
 function ticket(partial: Partial<TicketRow>): TicketRow {
   return {

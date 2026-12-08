@@ -1,19 +1,24 @@
 import type { LocationOverview } from "@/modules/challenges/overview-data";
 import {
   CHALLENGE_LABELS,
-  LEGEND_ITEMS,
   TEAM_CHALLENGE_LABELS,
-  TEAM_LEGEND_ITEMS,
+  legendItemsFor,
 } from "./labels";
 import {
-  SNACKS_BONUS,
   PANIER_BONUS,
   OPEX_BONUS,
   REVIEWS_VOLUME_BONUS,
   REVIEWS_RATING_BONUS,
+  newRulesApply,
+  runningCostsApply,
 } from "./constants";
 import type { MetricContext } from "./metric-context";
-import { buildTeamMetrics, shortLocationName } from "./team-metrics";
+import {
+  buildTeamMetrics,
+  buildTeamRowStates,
+  shortLocationName,
+  type TeamRowState,
+} from "./team-metrics";
 import {
   buildRevenueContext,
   buildMerchContext,
@@ -123,7 +128,12 @@ function salesTargetCell(loc: LocationOverview, teamMode?: boolean): string {
   return `${amountStr} / ${thresholdStr} ฿`;
 }
 
-function buildSummaryRows(locations: LocationOverview[], teamMode?: boolean, adjustedIds?: Set<string>): string {
+function buildSummaryRows(
+  locations: LocationOverview[],
+  teamMode: boolean | undefined,
+  adjustedIds: Set<string> | undefined,
+  month: string,
+): string {
   return locations
     .map((loc, idx) => {
       const revenueLocked = loc.revenue.threshold !== null && loc.revenue.unlocked === false;
@@ -143,9 +153,9 @@ function buildSummaryRows(locations: LocationOverview[], teamMode?: boolean, adj
         <td>${salesTargetCell(loc, teamMode)}</td>
         <td class="bonus-total">${loc.totalBonus > 0 ? `<span class="pass">${loc.totalBonus.toLocaleString()} ฿</span>` : '<span class="muted">0 ฿</span>'}</td>
         <td>${metricSummaryCell(merchPasses, pct(loc.merchandising.ratio), loc.merchandising.bonus, merchLocked, loc.merchandising.plannedBonus, teamMode, teamMode ? buildMerchContext(loc) : undefined)}${merchCaNote}</td>
-        <td>${metricSummaryCell(loc.snacks.passes, loc.snacks.ratio !== null ? loc.snacks.ratio.toFixed(2) : "—", loc.snacks.bonus, revenueLocked, SNACKS_BONUS, teamMode, teamMode ? buildSnacksContext(loc) : undefined)}</td>
+        <td>${metricSummaryCell(loc.snacks.passes, newRulesApply(month) && loc.snacks.ratio !== null ? `${Math.round(loc.snacks.ratio * 100)}/100` : loc.snacks.ratio !== null ? loc.snacks.ratio.toFixed(2) : "—", loc.snacks.bonus, revenueLocked, loc.snacks.plannedBonus, teamMode, teamMode ? buildSnacksContext(loc, month) : undefined)}</td>
         <td>${metricSummaryCell(loc.panierMoyen.passes, loc.panierMoyen.value !== null ? `${fmt(loc.panierMoyen.value, 0)} ฿` : "—", loc.panierMoyen.bonus, revenueLocked, PANIER_BONUS, teamMode, teamMode ? buildPanierContext(loc) : undefined)}</td>
-        <td>${metricSummaryCell(loc.opex.passes, pct(loc.opex.ratio), loc.opex.bonus, revenueLocked, OPEX_BONUS, teamMode, teamMode ? buildOpexContext(loc) : undefined)}</td>
+        ${runningCostsApply(month) ? `<td>${metricSummaryCell(loc.opex.passes, pct(loc.opex.ratio), loc.opex.bonus, revenueLocked, OPEX_BONUS, teamMode, teamMode ? buildOpexContext(loc) : undefined)}</td>` : ""}
         <td>${metricSummaryCell(loc.reviews.volumePass, loc.reviews.volumeRatio !== null ? pct(loc.reviews.volumeRatio) : `${loc.reviews.count} reviews`, loc.reviews.volumeBonus, revenueLocked, REVIEWS_VOLUME_BONUS, teamMode, teamMode ? buildReviewVolumeContext(loc) : undefined)}</td>
         <td>${metricSummaryCell(loc.reviews.ratingPass, loc.reviews.count > 0 ? loc.reviews.avgRating.toFixed(1) : "—", loc.reviews.ratingBonus, revenueLocked, REVIEWS_RATING_BONUS, teamMode, teamMode ? buildReviewRatingContext(loc) : undefined)}</td>
       </tr>`;
@@ -163,7 +173,7 @@ interface MetricDetail {
   potentialBonus: number;
 }
 
-function buildMetricDetails(loc: LocationOverview, teamMode?: boolean): MetricDetail[] {
+function buildMetricDetails(loc: LocationOverview, teamMode: boolean | undefined, month: string): MetricDetail[] {
   const revenueLocked = loc.revenue.threshold !== null && loc.revenue.unlocked === false;
   const merchPasses = loc.merchandising.tier > 0 ? true : loc.merchandising.ratio !== null ? false : null;
   const merchLocked = merchPasses === true && loc.merchandising.caMultiplier === 0;
@@ -174,13 +184,13 @@ function buildMetricDetails(loc: LocationOverview, teamMode?: boolean): MetricDe
     loc.merchandising.caScaled && loc.revenue.ratio !== null
       ? ` · CA ${Math.round(loc.revenue.ratio * 100)}% of target → ×${loc.merchandising.caMultiplier === 0.5 ? "½" : loc.merchandising.caMultiplier}`
       : "";
-  const snacksCtx = buildSnacksContext(loc);
+  const snacksCtx = buildSnacksContext(loc, month);
   const panierCtx = buildPanierContext(loc);
   const opexCtx = buildOpexContext(loc);
   const reviewVolCtx = buildReviewVolumeContext(loc);
   const reviewRatingCtx = buildReviewRatingContext(loc);
 
-  return [
+  const details: MetricDetail[] = [
     {
       label: teamMode ? TEAM_CHALLENGE_LABELS.productsPct : CHALLENGE_LABELS.productsPct,
       value: teamMode ? merchCtx.value : pct(loc.merchandising.ratio),
@@ -192,12 +202,23 @@ function buildMetricDetails(loc: LocationOverview, teamMode?: boolean): MetricDe
     },
     {
       label: teamMode ? TEAM_CHALLENGE_LABELS.snacks : CHALLENGE_LABELS.snacks,
-      value: teamMode ? snacksCtx.value : loc.snacks.ratio !== null ? loc.snacks.ratio.toFixed(2) : "—",
-      target: teamMode ? (snacksCtx.hint ?? "≥ 0.45") : "≥ 0.45",
+      // From Dec 2026 the display is per 100 visitors (45 / 55 / 65 tiers).
+      value: teamMode
+        ? snacksCtx.value
+        : newRulesApply(month) && loc.snacks.ratio !== null
+          ? `${Math.round(loc.snacks.ratio * 100)}/100`
+          : loc.snacks.ratio !== null
+            ? loc.snacks.ratio.toFixed(2)
+            : "—",
+      target: teamMode
+        ? (snacksCtx.hint ?? (newRulesApply(month) ? "45/100 → ฿1,000" : "≥ 0.45"))
+        : newRulesApply(month)
+          ? "45 / 55 / 65 per 100 visitors"
+          : "≥ 0.45",
       passes: loc.snacks.passes,
       bonus: loc.snacks.bonus,
       locked: revenueLocked,
-      potentialBonus: SNACKS_BONUS,
+      potentialBonus: loc.snacks.plannedBonus,
     },
     {
       label: teamMode ? TEAM_CHALLENGE_LABELS.spendPerVisit : CHALLENGE_LABELS.spendPerVisit,
@@ -208,7 +229,11 @@ function buildMetricDetails(loc: LocationOverview, teamMode?: boolean): MetricDe
       locked: revenueLocked,
       potentialBonus: PANIER_BONUS,
     },
-    {
+  ];
+
+  // Running costs only exist before Dec 2026.
+  if (runningCostsApply(month)) {
+    details.push({
       label: teamMode ? TEAM_CHALLENGE_LABELS.runningCostsPct : CHALLENGE_LABELS.runningCostsPct,
       value: teamMode ? opexCtx.value : pct(loc.opex.ratio),
       target: teamMode ? (opexCtx.hint ?? "< 9.5%") : "< 9.5%",
@@ -216,7 +241,10 @@ function buildMetricDetails(loc: LocationOverview, teamMode?: boolean): MetricDe
       bonus: loc.opex.bonus,
       locked: revenueLocked,
       potentialBonus: OPEX_BONUS,
-    },
+    });
+  }
+
+  details.push(
     {
       label: teamMode ? TEAM_CHALLENGE_LABELS.reviewCount : CHALLENGE_LABELS.reviewCount,
       value: teamMode ? reviewVolCtx.value : loc.reviews.volumeRatio !== null ? pct(loc.reviews.volumeRatio) : `${loc.reviews.count} reviews`,
@@ -239,10 +267,12 @@ function buildMetricDetails(loc: LocationOverview, teamMode?: boolean): MetricDe
       locked: revenueLocked,
       potentialBonus: REVIEWS_RATING_BONUS,
     },
-  ];
+  );
+
+  return details;
 }
 
-function buildLocationBlock(loc: LocationOverview, teamMode?: boolean, adjustedIds?: Set<string>): string {
+function buildLocationBlock(loc: LocationOverview, teamMode: boolean | undefined, adjustedIds: Set<string> | undefined, month: string): string {
   const { amount, threshold, unlocked } = loc.revenue;
   const name = escHtml(shortName(loc.locationTitle));
   const totalBonusCls = loc.totalBonus > 0 ? "pass" : "muted";
@@ -276,7 +306,7 @@ function buildLocationBlock(loc: LocationOverview, teamMode?: boolean, adjustedI
   const metricHeader = teamMode ? "Challenge" : "Metric";
   const valueHeader = teamMode ? "Progress" : "Value";
 
-  const metricRows = buildMetricDetails(loc, teamMode)
+  const metricRows = buildMetricDetails(loc, teamMode, month)
     .map((m) => {
       const bonusHtml = bonusCell(m.passes, m.bonus, m.locked, m.potentialBonus, teamMode);
       return `<tr>
@@ -304,8 +334,8 @@ function buildLocationBlock(loc: LocationOverview, teamMode?: boolean, adjustedI
   </div>`;
 }
 
-function buildLegend(teamMode?: boolean): string {
-  const items = teamMode ? TEAM_LEGEND_ITEMS : LEGEND_ITEMS;
+function buildLegend(teamMode: boolean | undefined, month: string): string {
+  const items = legendItemsFor(month, teamMode);
   return items
     .map(
       (item) =>
@@ -450,14 +480,10 @@ function salesTargetLabel(
   return { label: "In progress", cls: "muted" };
 }
 
-/** Best possible merch bonus (tier 3) — the "up to" ceiling in team views. */
-const MERCH_MAX_BONUS = 5000;
-
 function buildTeamDashboardBlock(loc: LocationOverview, month: string): string {
   const name = escHtml(shortLocationName(loc.locationTitle));
   const { amount, threshold, unlocked, ratio } = loc.revenue;
   const salesReached = unlocked === true;
-  const revenueLocked = threshold !== null && unlocked === false;
   const pctOfTarget = threshold !== null && ratio !== null ? Math.round(ratio * 100) : null;
   // Simplified palette: green = reached, dark grey = still in progress. No red, no bronze.
   const barColor = salesReached ? "#15803d" : "#374151";
@@ -465,24 +491,12 @@ function buildTeamDashboardBlock(loc: LocationOverview, month: string): string {
   const salesStatus = salesTargetLabel(!!unlocked, ratio, month, amount, threshold);
   const metrics = buildTeamMetrics(loc, month);
 
-  const merchTier = loc.merchandising.tier;
-  const merchPass = merchTier > 0 ? true : loc.merchandising.ratio !== null ? false : null;
-  // Merch bonus is scaled by the sales target (Nov 2026+): 0× → "waiting", ½× → paid at half.
-  const merchLocked = merchPass === true && loc.merchandising.caMultiplier === 0;
-  const merchBonus = loc.merchandising.bonus;
+  // Per-challenge state, same order as the metrics: "earned" = target hit AND
+  // payable (sales reached, or merch CA multiplier ≥ 50%). "waiting" = target
+  // hit BUT the gate holds the bonus back.
+  const states: TeamRowState[] = buildTeamRowStates(loc, month);
 
-  // Per-challenge state: "earned" = target hit AND payable (sales reached, or merch ≥ 75% of target).
-  // "waiting" = target hit BUT the CA multiplier holds the bonus (sales target missed).
-  const states: { passes: boolean | null; locked: boolean; earned: number; waiting: number; max: number }[] = [
-    { passes: merchPass, locked: merchLocked, earned: merchBonus, waiting: merchLocked ? loc.merchandising.plannedBonus : 0, max: MERCH_MAX_BONUS },
-    { passes: loc.snacks.passes, locked: revenueLocked, earned: loc.snacks.bonus, waiting: loc.snacks.passes === true && revenueLocked ? SNACKS_BONUS : 0, max: SNACKS_BONUS },
-    { passes: loc.panierMoyen.passes, locked: revenueLocked, earned: loc.panierMoyen.bonus, waiting: loc.panierMoyen.passes === true && revenueLocked ? PANIER_BONUS : 0, max: PANIER_BONUS },
-    { passes: loc.opex.passes, locked: revenueLocked, earned: loc.opex.bonus, waiting: loc.opex.passes === true && revenueLocked ? OPEX_BONUS : 0, max: OPEX_BONUS },
-    { passes: loc.reviews.volumePass, locked: revenueLocked, earned: loc.reviews.volumeBonus, waiting: loc.reviews.volumePass === true && revenueLocked ? REVIEWS_VOLUME_BONUS : 0, max: REVIEWS_VOLUME_BONUS },
-    { passes: loc.reviews.ratingPass, locked: revenueLocked, earned: loc.reviews.ratingBonus, waiting: loc.reviews.ratingPass === true && revenueLocked ? REVIEWS_RATING_BONUS : 0, max: REVIEWS_RATING_BONUS },
-  ];
-
-  function rowStatus(s: (typeof states)[number]): TeamRowStatus {
+  function rowStatus(s: TeamRowState): TeamRowStatus {
     if (s.passes === null) return "nodata";
     if (s.passes === true) return s.locked ? "waiting" : "earned";
     return "missed";
@@ -508,15 +522,16 @@ function buildTeamDashboardBlock(loc: LocationOverview, month: string): string {
             ? `<span class="bonus-waiting">฿${fmt(s.waiting, 0)} to unlock</span>`
             : `<span class="bonus-max">up to ฿${fmt(s.max, 0)}</span>`;
       // Plain-language progress line under the numbers: what is missing, or confirmation.
+      const halved = s.earned > 0 && s.planned > 0 && s.earned < s.planned;
       const progressLine =
         status === "earned"
-          ? i === 0 && s.earned > 0 && s.earned < loc.merchandising.plannedBonus
+          ? halved
             ? "Target hit — bonus halved (sales target 50–75% reached)."
-            : "Target hit — bonus paid."
+            : (m.gapSecondary ?? "Target hit — bonus paid.")
           : status === "waiting"
             ? "Target hit — paid once sales target is reached."
             : status === "missed"
-              ? escHtml(m.gapSecondary ?? m.gapPrimary)
+              ? (m.gapSecondary ?? m.gapPrimary)
               : "Waiting for data.";
       return `<tr>
         <td><div class="metric-name">${m.letter}. ${escHtml(m.label)}</div><div class="metric-sub">${escHtml(m.subtitle)}</div></td>
@@ -567,7 +582,7 @@ function buildTeamDashboardBlock(loc: LocationOverview, month: string): string {
       <div class="kpi-card earned">
         <div class="kpi-label">2 · Bonus earned</div>
         <div class="kpi-value small">฿${fmt(loc.totalBonus, 0)}</div>
-        <div class="kpi-sub">${earnedCount} of 6 challenges earned and paid.</div>
+        <div class="kpi-sub">${earnedCount} of ${states.length} challenges earned and paid.</div>
       </div>
       <div class="kpi-card waiting">
         <div class="kpi-label">3 · Would have been extra</div>
@@ -652,7 +667,8 @@ export function buildOverviewPrintHtml(
     labels.productsPct,
     labels.snacks,
     labels.spendPerVisit,
-    labels.runningCostsPct,
+    // Running costs only exist before Dec 2026.
+    ...(runningCostsApply(month) ? [labels.runningCostsPct] : []),
     labels.reviewCount,
     labels.reviewRating,
   ]
@@ -661,7 +677,7 @@ export function buildOverviewPrintHtml(
 
   const locationBlocks = summaryOnly
     ? ""
-    : locations.map((loc) => buildLocationBlock(loc, teamMode, adjustedIds)).join("");
+    : locations.map((loc) => buildLocationBlock(loc, teamMode, adjustedIds, month)).join("");
 
   const headerTag = teamMode ? "Team — Performance" : "Internal — Performance";
   const summaryTableCls = summaryOnly ? "" : ' class="summary-table"';
@@ -678,10 +694,10 @@ export function buildOverviewPrintHtml(
 <div class="content">
   <table${summaryTableCls}>
     <thead><tr>${summaryHeaders}</tr></thead>
-    <tbody>${buildSummaryRows(locations, teamMode, adjustedIds)}</tbody>
+    <tbody>${buildSummaryRows(locations, teamMode, adjustedIds, month)}</tbody>
   </table>
   ${locationBlocks}
-  <div class="legend">${buildLegend(teamMode)}</div>
+  <div class="legend">${buildLegend(teamMode, month)}</div>
 </div>
 <script>window.onload=function(){window.print();}<\/script>
 </body></html>`;

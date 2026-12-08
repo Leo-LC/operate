@@ -8,8 +8,26 @@
  * bleue" investigation.
  */
 
-import type { TicketRow } from "./receipt-tickets";
 import type { PaymentLine } from "./shift-summary";
+
+/**
+ * Slim ticket header as read from the `loyverse_receipts` table (written by
+ * the sync via `receipts-store.ts`). `type` carries the sign semantics:
+ * cancelled receipts are excluded from totals, refunds count negative.
+ */
+export type TicketRow = {
+  account_key: string;
+  store_id: string;
+  location_id: string | null;
+  date: string;
+  receipt_number: string;
+  /** HH:mm in Bangkok time. */
+  time: string;
+  type: "SALE" | "REFUND" | "CANCELLED";
+  /** Absolute receipt total (THB). */
+  total: number;
+  payments: { payment_type_id?: string; name?: string; type?: string; money_amount?: number }[];
+};
 
 export type ReconciliationRow = {
   id: string;

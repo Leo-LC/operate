@@ -13,7 +13,7 @@ import { fmtNum, isZeroDiff, summarizeCashControl, summarizeCashMovements, summa
 import { detectDayShiftAnomalies } from "@/modules/loyverse/lib/shift-anomalies";
 import { reconcilePayments } from "@/modules/loyverse/lib/ticket-reconciliation";
 import { buildTicketsCsv, buildReconciliationCsv, buildShiftSummaryCsv, downloadCsv, shiftFilename } from "@/modules/loyverse/lib/shift-export";
-import type { TicketRow } from "@/modules/loyverse/lib/receipt-tickets";
+import type { TicketRow } from "@/modules/loyverse/lib/ticket-reconciliation";
 import { ShiftTicketsSection } from "./ShiftTicketsSection";
 
 function fmtDateTime(v: string | null | undefined): string {

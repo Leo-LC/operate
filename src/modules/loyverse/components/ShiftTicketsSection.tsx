@@ -6,7 +6,7 @@ import { Pill } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { fmtNum, type PaymentLine } from "@/modules/loyverse/lib/shift-summary";
 import { reconcilePayments } from "@/modules/loyverse/lib/ticket-reconciliation";
-import type { TicketRow } from "@/modules/loyverse/lib/receipt-tickets";
+import type { TicketRow } from "@/modules/loyverse/lib/ticket-reconciliation";
 
 /** Sortable columns of the tickets table. */
 export type TicketSortKey = "time" | "receipt" | "type" | "payment" | "total";

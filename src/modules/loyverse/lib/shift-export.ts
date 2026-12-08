@@ -6,7 +6,7 @@
  * separate so the builders stay unit-testable.
  */
 
-import type { TicketRow } from "./receipt-tickets";
+import type { TicketRow } from "./ticket-reconciliation";
 import type { ReconciliationRow } from "./ticket-reconciliation";
 import type { SalesSummary, PaymentLine, CashControl, CashMovementLine } from "./shift-summary";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditReceipts } from "./receipts-audit";
+import { auditReceipts, resolveTicketOption } from "./receipts-audit";
 import { isFreeKidEntry } from "@/modules/loyverse-sandbox/mapping-config";
 import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
 
@@ -134,5 +134,174 @@ describe("auditReceipts", () => {
     const audited = auditReceipts(receipts, map, cats);
     expect(audited[0]!.receipt_number).toBe("EARLY");
     expect(audited[1]!.receipt_number).toBe("LATE");
+  });
+});
+
+describe("resolveTicketOption", () => {
+  it("reads the POS price option from the variant label", () => {
+    expect(resolveTicketOption("FULL PRICE(no drink)")).toBe("full");
+    expect(resolveTicketOption("DISCOUNT(buy drink)")).toBe("discount");
+    expect(resolveTicketOption(" full price ")).toBe("full");
+    expect(resolveTicketOption(null)).toBe("unknown");
+    expect(resolveTicketOption(undefined)).toBe("unknown");
+    expect(resolveTicketOption("")).toBe("unknown");
+    expect(resolveTicketOption("Watermelon")).toBe("unknown");
+  });
+});
+
+describe("auditReceipts — contrôle prix FULL / DISCOUNT", () => {
+  const FULL = "FULL PRICE(no drink)";
+  const DISCOUNT = "DISCOUNT(buy drink)";
+
+  it("accepts a discount ticket with its drink", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: DISCOUNT, quantity: 2, total_money: 800 },
+            { item_id: "item-drink", item_name: "Latte", quantity: 2, total_money: 260 },
+          ],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 2, drinks: 2, discount: 2, full: 0, unknown_option: 0, option_ok: true });
+    expect(audited!.lines[0]).toMatchObject({ option: "discount", option_label: DISCOUNT });
+  });
+
+  it("accepts full-price tickets with no drink (legacy suspicious, but correct)", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: FULL, quantity: 2, total_money: 1000 },
+          ],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 2, drinks: 0, full: 2, discount: 0, option_ok: true });
+    expect(audited!.suspicious).toBe(true); // règle historique conservée
+  });
+
+  it("accepts a mixed receipt: 1 full + 1 discount + 1 drink", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: FULL, quantity: 1, total_money: 500 },
+            { item_id: "item-ticket", item_name: "Kid", variant_name: DISCOUNT, quantity: 1, total_money: 200 },
+            { item_id: "item-drink", item_name: "Latte", quantity: 1, total_money: 130 },
+          ],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 2, drinks: 1, full: 1, discount: 1, option_ok: true });
+  });
+
+  it("flags a drink sold on a full-price ticket (discount not applied)", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: FULL, quantity: 2, total_money: 1000 },
+            { item_id: "item-drink", item_name: "Latte", quantity: 1, total_money: 130 },
+          ],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 2, drinks: 1, full: 2, discount: 0, option_ok: false });
+  });
+
+  it("flags more drinks than discount tickets", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: DISCOUNT, quantity: 2, total_money: 800 },
+            { item_id: "item-drink", item_name: "Latte", quantity: 3, total_money: 390 },
+          ],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 2, drinks: 3, discount: 2, option_ok: false });
+  });
+
+  it("flags ticket lines without a recognized option (old POS)", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [{ item_id: "item-ticket", item_name: "Adult", quantity: 1, total_money: 500 }],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 1, unknown_option: 1, option_ok: false });
+  });
+
+  it("does not check receipts without entries (coffee only)", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [{ item_id: "item-drink", item_name: "Latte", quantity: 1, total_money: 130 }],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 0, drinks: 1, option_ok: true });
+  });
+
+  it("exempts Kid Free from the option counters", () => {
+    const [audited] = auditReceipts(
+      [
+        mkReceipt({
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: DISCOUNT, quantity: 1, total_money: 400 },
+            { item_id: "item-ticket", item_name: "Kid Free", quantity: 1, total_money: 0 },
+            { item_id: "item-drink", item_name: "Latte", quantity: 1, total_money: 130 },
+          ],
+        }),
+      ],
+      map,
+      cats,
+    );
+    expect(audited).toMatchObject({ entries: 1, drinks: 1, discount: 1, unknown_option: 0, option_ok: true });
+    expect(audited!.lines.find((l) => l.item_name === "Kid Free")).toMatchObject({ exempt: true });
+  });
+
+  it("never checks refunds and cancelled receipts", () => {
+    const audited = auditReceipts(
+      [
+        mkReceipt({
+          receipt_type: "REFUND",
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: FULL, quantity: 1, total_money: -500 },
+          ],
+        }),
+        mkReceipt({
+          cancelled_at: "2026-11-29T05:00:00.000Z",
+          line_items: [
+            { item_id: "item-ticket", item_name: "Adult", variant_name: DISCOUNT, quantity: 1, total_money: 400 },
+          ],
+        }),
+      ],
+      map,
+      cats,
+    );
+    for (const r of audited) {
+      expect(r.option_ok).toBe(true);
+      expect(r.full).toBe(0);
+      expect(r.discount).toBe(0);
+    }
   });
 });
