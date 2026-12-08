@@ -473,78 +473,129 @@ export function ActivityClient({
                   gap: 0,
                 }}
               >
-                {visible.map((d) => (
-                  <div
-                    key={d.key}
-                    style={{
-                      padding: "14px 16px",
-                      borderTop: "1px solid var(--line-2)",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                      minWidth: 0,
-                    }}
-                  >
-                    {/* en-tête personne + total cumulé */}
+                {visible.map((d, idx) => {
+                  const visits = flattenVisits(d.modules);
+                  return (
                     <div
+                      key={d.key}
                       style={{
+                        padding: "14px 16px",
+                        borderTop: "1px solid var(--line-2)",
+                        /* séparateur vertical entre les colonnes d'utilisateurs */
+                        borderLeft: idx > 0 ? "1px solid var(--line)" : undefined,
                         display: "flex",
-                        alignItems: "baseline",
-                        justifyContent: "space-between",
+                        flexDirection: "column",
                         gap: 10,
+                        minWidth: 0,
                       }}
                     >
-                      <strong style={{ fontSize: 13, color: "var(--fg)" }}>{shortName(d.email)}</strong>
-                      <span style={{ fontSize: 11, color: "var(--fg-4)" }} className="mono">
-                        {d.totalVisits} visites
-                      </span>
-                    </div>
+                      {/* en-tête personne + total cumulé */}
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "baseline",
+                          justifyContent: "space-between",
+                          gap: 10,
+                        }}
+                      >
+                        <strong style={{ fontSize: 13, color: "var(--fg)" }}>{shortName(d.email)}</strong>
+                        <span style={{ fontSize: 11, color: "var(--fg-4)" }} className="mono">
+                          {d.totalVisits} visites
+                        </span>
+                      </div>
 
-                    {flattenVisits(d.modules).length === 0 ? (
-                      <span style={{ fontSize: 12, color: "var(--fg-4)" }}>Aucune visite détaillée.</span>
-                    ) : (
-                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                        <thead>
-                          <tr style={{ color: "var(--fg-4)", fontSize: 11, textAlign: "left" }}>
-                            <th style={{ fontWeight: 500, paddingBottom: 4 }}>Dernière visite</th>
-                            <th style={{ fontWeight: 500, paddingBottom: 4 }}>Page visitée</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {flattenVisits(d.modules).map((row) => (
-                            <tr key={`${d.key}:${row.label}`}>
-                              <td
-                                style={{ padding: "4px 12px 4px 0", color: "var(--fg-3)", whiteSpace: "nowrap" }}
-                                className="mono"
+                      {visits.length === 0 ? (
+                        <span style={{ fontSize: 12, color: "var(--fg-4)" }}>Aucune visite détaillée.</span>
+                      ) : (
+                        <table
+                          style={{
+                            width: "100%",
+                            borderCollapse: "collapse",
+                            fontSize: 12,
+                            border: "1px solid var(--line)",
+                          }}
+                        >
+                          <thead>
+                            <tr>
+                              <th
+                                style={{
+                                  fontWeight: 600,
+                                  fontSize: 11,
+                                  color: "var(--fg-4)",
+                                  background: "var(--bg-2)",
+                                  textAlign: "left",
+                                  padding: "6px 10px",
+                                  borderBottom: "1px solid var(--line)",
+                                }}
                               >
-                                {bangkokDateTime(row.last)}
-                              </td>
-                              <td style={{ padding: "4px 0", color: "var(--fg-3)" }}>
-                                <span
+                                Dernière visite
+                              </th>
+                              <th
+                                style={{
+                                  fontWeight: 600,
+                                  fontSize: 11,
+                                  color: "var(--fg-4)",
+                                  background: "var(--bg-2)",
+                                  textAlign: "left",
+                                  padding: "6px 10px",
+                                  borderBottom: "1px solid var(--line)",
+                                  borderLeft: "1px solid var(--line)",
+                                }}
+                              >
+                                Page visitée
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {visits.map((row, rowIdx) => (
+                              <tr key={`${d.key}:${row.label}`}>
+                                <td
                                   style={{
-                                    background: "var(--bg-2)",
-                                    border: "1px solid var(--line)",
-                                    borderRadius: "var(--r-sm)",
-                                    padding: "0 6px",
-                                    fontSize: 11,
+                                    padding: "6px 10px",
+                                    color: "var(--fg-3)",
+                                    whiteSpace: "nowrap",
+                                    borderBottom:
+                                      rowIdx === visits.length - 1 ? "none" : "1px solid var(--line-2)",
                                   }}
-                                >
-                                  {row.label}
-                                </span>
-                                <span
-                                  style={{ marginLeft: 6, fontSize: 11, color: "var(--fg-4)" }}
                                   className="mono"
                                 >
-                                  ×{row.visits}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-                  </div>
-                ))}
+                                  {bangkokDateTime(row.last)}
+                                </td>
+                                <td
+                                  style={{
+                                    padding: "6px 10px",
+                                    color: "var(--fg-3)",
+                                    borderLeft: "1px solid var(--line-2)",
+                                    borderBottom:
+                                      rowIdx === visits.length - 1 ? "none" : "1px solid var(--line-2)",
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      background: "var(--bg-2)",
+                                      border: "1px solid var(--line)",
+                                      borderRadius: "var(--r-sm)",
+                                      padding: "0 6px",
+                                      fontSize: 11,
+                                    }}
+                                  >
+                                    {row.label}
+                                  </span>
+                                  <span
+                                    style={{ marginLeft: 6, fontSize: 11, color: "var(--fg-4)" }}
+                                    className="mono"
+                                  >
+                                    ×{row.visits}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </>
