@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ActivityRow, PageVisitRow } from "@/app/api/admin/activity/route";
 import { bangkokDates } from "@/lib/dates";
 
@@ -53,6 +53,24 @@ function pageLabel(moduleKey: string, pageKey: string): string {
     return DIRECTION_TAB_LABELS[pageKey];
   }
   return humanize(pageKey);
+}
+
+type VisitRow = { label: string; visits: number; last: string };
+
+/** Aplatit module → pages en une liste de visites triée de la plus récente
+ *  à la plus ancienne. Un module sans page détaillée garde son nom. */
+function flattenVisits(modules: ModuleDetail[]): VisitRow[] {
+  const out: VisitRow[] = [];
+  for (const m of modules) {
+    if (m.pages.length === 0) {
+      out.push({ label: humanize(m.module), visits: m.visits, last: m.last });
+    } else {
+      for (const p of m.pages) {
+        out.push({ label: pageLabel(m.module, p.page), visits: p.visits, last: p.last });
+      }
+    }
+  }
+  return out.sort((a, b) => (a.last < b.last ? 1 : -1));
 }
 
 function level(count: number): 0 | 1 | 2 | 3 | 4 {
@@ -447,7 +465,14 @@ export function ActivityClient({
                 Personne n’est affichée — cochez une personne ci-dessus.
               </div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column" }}>
+              /* Côte à côte quand la place le permet, empilé sur petit écran. */
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+                  gap: 0,
+                }}
+              >
                 {visible.map((d) => (
                   <div
                     key={d.key}
@@ -456,75 +481,64 @@ export function ActivityClient({
                       borderTop: "1px solid var(--line-2)",
                       display: "flex",
                       flexDirection: "column",
-                      gap: 10,
+                      gap: 8,
+                      minWidth: 0,
                     }}
                   >
-                    {/* en-tête personne */}
-                    <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+                    {/* en-tête personne + total cumulé */}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "baseline",
+                        justifyContent: "space-between",
+                        gap: 10,
+                      }}
+                    >
                       <strong style={{ fontSize: 13, color: "var(--fg)" }}>{shortName(d.email)}</strong>
-                      <span style={{ fontSize: 11, color: "var(--fg-4)" }}>
-                        {d.activeDays} jour{d.activeDays > 1 ? "s" : ""} actif{d.activeDays > 1 ? "s" : ""} · {d.totalVisits} visite{d.totalVisits > 1 ? "s" : ""} de module{d.totalVisits > 1 ? "s" : ""} · dernière visite{" "}
-                        {d.lastSeen ? (
-                          <span className="mono">{bangkokDateTime(d.lastSeen)}</span>
-                        ) : (
-                          "—"
-                        )}
+                      <span style={{ fontSize: 11, color: "var(--fg-4)" }} className="mono">
+                        {d.totalVisits} visites
                       </span>
                     </div>
 
-                    {d.modules.length === 0 ? (
+                    {flattenVisits(d.modules).length === 0 ? (
                       <span style={{ fontSize: 12, color: "var(--fg-4)" }}>Aucune visite détaillée.</span>
                     ) : (
                       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                         <thead>
                           <tr style={{ color: "var(--fg-4)", fontSize: 11, textAlign: "left" }}>
-                            <th style={{ fontWeight: 500, paddingBottom: 4 }}>Module</th>
-                            <th style={{ fontWeight: 500, paddingBottom: 4 }}>Table / page</th>
-                            <th style={{ fontWeight: 500, paddingBottom: 4, textAlign: "right" }}>Visites</th>
-                            <th style={{ fontWeight: 500, paddingBottom: 4, textAlign: "right" }}>Dernière visite</th>
+                            <th style={{ fontWeight: 500, paddingBottom: 4 }}>Dernière visite</th>
+                            <th style={{ fontWeight: 500, paddingBottom: 4 }}>Page visitée</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {d.modules.map((m) => (
-                            <Fragment key={`${d.key}:${m.module}`}>
-                              <tr>
-                                <td style={{ padding: "4px 0", color: "var(--fg)", fontWeight: 600 }}>
-                                  {humanize(m.module)}
-                                </td>
-                                <td style={{ padding: "4px 0", color: "var(--fg-4)" }}>—</td>
-                                <td style={{ padding: "4px 0", textAlign: "right", color: "var(--fg)" }} className="mono">
-                                  {m.visits}
-                                </td>
-                                <td style={{ padding: "4px 0", textAlign: "right", color: "var(--fg-3)" }} className="mono">
-                                  {bangkokDateTime(m.last)}
-                                </td>
-                              </tr>
-                              {m.pages.map((p) => (
-                                <tr key={`${d.key}:${m.module}:${p.page}`}>
-                                  <td />
-                                  <td style={{ padding: "2px 0 4px", color: "var(--fg-3)" }}>
-                                    <span
-                                      style={{
-                                        background: "var(--bg-2)",
-                                        border: "1px solid var(--line)",
-                                        borderRadius: "var(--r-sm)",
-                                        padding: "0 6px",
-                                        fontSize: 11,
-                                      }}
-                                      className="mono"
-                                    >
-                                      {pageLabel(m.module, p.page)}
-                                    </span>
-                                  </td>
-                                  <td style={{ padding: "2px 0 4px", textAlign: "right", color: "var(--fg)" }} className="mono">
-                                    {p.visits}
-                                  </td>
-                                  <td style={{ padding: "2px 0 4px", textAlign: "right", color: "var(--fg-3)" }} className="mono">
-                                    {bangkokDateTime(p.last)}
-                                  </td>
-                                </tr>
-                              ))}
-                            </Fragment>
+                          {flattenVisits(d.modules).map((row) => (
+                            <tr key={`${d.key}:${row.label}`}>
+                              <td
+                                style={{ padding: "4px 12px 4px 0", color: "var(--fg-3)", whiteSpace: "nowrap" }}
+                                className="mono"
+                              >
+                                {bangkokDateTime(row.last)}
+                              </td>
+                              <td style={{ padding: "4px 0", color: "var(--fg-3)" }}>
+                                <span
+                                  style={{
+                                    background: "var(--bg-2)",
+                                    border: "1px solid var(--line)",
+                                    borderRadius: "var(--r-sm)",
+                                    padding: "0 6px",
+                                    fontSize: 11,
+                                  }}
+                                >
+                                  {row.label}
+                                </span>
+                                <span
+                                  style={{ marginLeft: 6, fontSize: 11, color: "var(--fg-4)" }}
+                                  className="mono"
+                                >
+                                  ×{row.visits}
+                                </span>
+                              </td>
+                            </tr>
                           ))}
                         </tbody>
                       </table>
