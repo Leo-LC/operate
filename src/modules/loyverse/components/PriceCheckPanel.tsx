@@ -40,13 +40,6 @@ function fmtDayFr(date: string): string {
   return d.toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 }
 
-function fmtTimeFr(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
-}
-
 function bucketLabel(bucket: string): string {
   switch (bucket) {
     case "drinks":
@@ -211,12 +204,6 @@ export function PriceCheckPanel({ canSync = true }: Props) {
 
   const shops = data?.shops ?? [];
   const totalReceipts = shops.reduce((s, sh) => s + sh.receipt_count, 0);
-  const totalChecked = shops.reduce((s, sh) => s + sh.checked, 0);
-  const totalFlagged = shops.reduce((s, sh) => s + sh.flagged, 0);
-  const lastStoredAt = shops.reduce<string | null>(
-    (acc, sh) => (acc === null || (sh.stored_at ?? "") > acc ? sh.stored_at : acc),
-    null,
-  );
   const drawerShop = shops.find((s) => s.account_key === drawerKey) ?? null;
 
   const openReceipts = (shop: ShopPriceSummary) =>
@@ -240,9 +227,6 @@ export function PriceCheckPanel({ canSync = true }: Props) {
               <TicketIcon className="size-4 text-[var(--accent)]" />
               Contrôle prix
             </span>
-            <span className="text-[11px] font-normal text-[var(--fg-4)]">
-              Boissons ↔ DISCOUNT · Sans boisson ↔ FULL PRICE — un ticket, une option
-            </span>
           </CardTitle>
           <CardDescription>
             Chaque ticket doit avoir autant de boissons que de prix « DISCOUNT(buy drink) » et autant de tickets sans
@@ -256,25 +240,6 @@ export function PriceCheckPanel({ canSync = true }: Props) {
             className="w-[130px]"
             aria-label="Date contrôlée"
           />
-          {!loading && !error && (
-            <span className="text-xs text-[var(--fg-4)]" role="status">
-              {totalReceipts > 0 ? (
-                <>
-                  ✓ {totalReceipts} reçu{totalReceipts > 1 ? "s" : ""} stocké{totalReceipts > 1 ? "s" : ""}
-                  {totalChecked > 0 && ` · ${totalChecked} contrôlé${totalChecked > 1 ? "s" : ""}`}
-                  {totalFlagged > 0 && (
-                    <span className="text-[var(--bad)]">
-                      {" "}
-                      · {totalFlagged} non conforme{totalFlagged > 1 ? "s" : ""}
-                    </span>
-                  )}
-                  {lastStoredAt && ` · maj ${fmtTimeFr(lastStoredAt)}`}
-                </>
-              ) : (
-                "Aucun ticket stocké pour cette date"
-              )}
-            </span>
-          )}
           <div className="ml-auto flex items-center gap-2">
             {syncError && <span className="max-w-[280px] truncate text-xs text-[var(--bad)]">{syncError}</span>}
             {canSync && (
@@ -317,8 +282,6 @@ export function PriceCheckPanel({ canSync = true }: Props) {
           {shops.map((shop) => {
             const status = shopStatus(shop);
             const noDrink = Math.max(shop.entries - shop.drinks, 0);
-            const optionTotal = shop.full + shop.discount;
-            const discountRate = optionTotal > 0 ? Math.round((shop.discount / optionTotal) * 100) : null;
             return (
               <Card
                 key={shop.account_key}
@@ -349,32 +312,9 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                 </div>
 
                 <div className="grid grid-cols-2 divide-x divide-[var(--line)] border-b border-[var(--line)]">
-                  <CheckCell label="Boissons ↔ Discount" actual={shop.drinks} expected={shop.discount} empty={shop.checked === 0} />
-                  <CheckCell label="Sans boisson ↔ Full" actual={noDrink} expected={shop.full} empty={shop.checked === 0} />
+                  <CheckCell label="1 Drink = Discount price" actual={shop.drinks} expected={shop.discount} empty={shop.checked === 0} />
+                  <CheckCell label="No drink = Full price" actual={noDrink} expected={shop.full} empty={shop.checked === 0} />
                 </div>
-
-                <CardContent className="space-y-1.5 px-4 pb-3 pt-2.5">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[11px]">
-                    <span className="text-[var(--fg-4)]">
-                      <span className="mono font-semibold text-[var(--fg-2)]">{shop.receipt_count}</span> tickets
-                    </span>
-                    <span className="text-[var(--fg-4)]">
-                      <span className="mono font-semibold text-[var(--fg-2)]">{shop.checked}</span> contrôlés
-                    </span>
-                    {discountRate !== null && (
-                      <span className="text-[var(--fg-4)]">
-                        DISCOUNT <span className="mono font-semibold text-[var(--accent)]">{discountRate}%</span>
-                      </span>
-                    )}
-                  </div>
-                  {shop.unknown > 0 && (
-                    <p className="flex items-center gap-1 text-[11px] text-[var(--warn)]">
-                      <AlertTriangleIcon className="size-3 shrink-0" />
-                      {shop.unknown} ligne{shop.unknown > 1 ? "s" : ""} ticket sans option reconnue
-                    </p>
-                  )}
-                  <p className="text-[10px] text-[var(--fg-4)]">Dernière maj {fmtTimeFr(shop.stored_at)} · cliquer pour les tickets</p>
-                </CardContent>
               </Card>
             );
           })}
@@ -475,13 +415,16 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                               {optionBadgeLabel(l.option)}
                             </span>
                           )}
-                          <span
-                            className="shrink-0 text-[10px] font-medium uppercase tracking-wide"
-                            style={{ color: bucketColor(l.bucket) }}
-                          >
-                            {bucketLabel(l.bucket)}
-                            {l.exempt ? " · exempté" : ""}
-                          </span>
+                          {/* Ligne ticket : le badge Discount/Full parle de lui-même. */}
+                          {l.bucket !== "ticket" && (
+                            <span
+                              className="shrink-0 text-[10px] font-medium uppercase tracking-wide"
+                              style={{ color: bucketColor(l.bucket) }}
+                            >
+                              {bucketLabel(l.bucket)}
+                              {l.exempt ? " · exempté" : ""}
+                            </span>
+                          )}
                           <span className="mono w-[36px] shrink-0 text-right tabular-nums text-[var(--fg-3)]">
                             ×{l.quantity}
                           </span>
