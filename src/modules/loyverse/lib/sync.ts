@@ -7,6 +7,7 @@ import { bangkokDates as getBangkokDates } from "@/lib/dates";
 import { aggregateReceipts, dateRangeForDay } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
 import { getLocationIdForStoreAsync } from "./store-mapping";
 import { projectReceipt, upsertReceiptRows, type StoredReceiptRow } from "./receipts-store";
+import { invalidatePriceAuditCache } from "./price-audit-cache";
 import { normalizeName, type PriceBucket, type VariantBucket } from "./item-analysis";
 import type { LoyverseReceipt, LoyverseStore } from "@/modules/loyverse-sandbox/types";
 import { LOYVERSE_SYNC_CONCURRENCY } from "../config";
@@ -412,6 +413,9 @@ async function syncStoreDate(
         .map((r) => projectReceipt(r, account.key, storeId, date, location_id))
         .filter((r): r is StoredReceiptRow => r !== null);
       await upsertReceiptRows(supabase, rows, location_id);
+      // Les reçus de la date viennent d'être réécrits : le cache du Price Check
+      // ne doit plus servir l'ancienne réponse.
+      invalidatePriceAuditCache(date);
     } catch {
       // ignore
     }

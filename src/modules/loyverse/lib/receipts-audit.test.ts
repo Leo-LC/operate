@@ -68,11 +68,11 @@ describe("auditReceipts", () => {
     expect(first.receipt_number).toBe("R-1");
     expect(first.entries).toBe(2);
     expect(first.drinks).toBe(1);
-    expect(first.suspicious).toBe(true);
+    expect(first.unknown_option).toBe(2); // tickets sans variante (ancien POS)
+    expect(first.option_ok).toBe(false);
     expect(first.time).toBe("11:07");
-    expect(second.suspicious).toBe(false);
     expect(second.entries).toBe(1);
-    expect(second.excess).toBe(true); // 1 entrée, 3 boissons
+    expect(second.option_ok).toBe(false); // sans variante, même avec bonus de boissons
   });
 
   it("keeps the line items for the expandable detail", () => {
@@ -98,7 +98,7 @@ describe("auditReceipts", () => {
       mkReceipt({
         receipt_number: "R-KIDS",
         line_items: [
-          { item_id: "item-ticket", item_name: "Adult", quantity: 1, total_money: 400 },
+          { item_id: "item-ticket", item_name: "Adult", variant_name: "DISCOUNT(buy drink)", quantity: 1, total_money: 400 },
           { item_id: "item-ticket", item_name: "Kid Free", quantity: 1, total_money: 0 },
           { item_id: "item-drink", item_name: "Latte", quantity: 1, total_money: 130 },
         ],
@@ -107,11 +107,12 @@ describe("auditReceipts", () => {
     const [audited] = auditReceipts(receipts, map, cats);
     expect(audited.entries).toBe(1); // Kid Free n'est pas compté
     expect(audited.drinks).toBe(1);
-    expect(audited.suspicious).toBe(false);
+    expect(audited.unknown_option).toBe(0);
+    expect(audited.option_ok).toBe(true);
     expect(audited.lines.find((l) => l.item_name === "Kid Free")?.exempt).toBe(true);
   });
 
-  it("marks refunds and cancelled receipts, never suspicious", () => {
+  it("does not count refunds or cancelled receipts", () => {
     const receipts = [
       mkReceipt({ receipt_number: "R-REF", receipt_type: "REFUND", line_items: [{ item_id: "item-drink", quantity: 5 }] }),
       mkReceipt({ receipt_number: "R-CANC", cancelled_at: "2026-11-29T05:00:00.000Z", line_items: [{ item_id: "item-drink", quantity: 5 }] }),
@@ -120,10 +121,10 @@ describe("auditReceipts", () => {
     const refund = audited.find((r) => r.receipt_number === "R-REF")!;
     const cancelled = audited.find((r) => r.receipt_number === "R-CANC")!;
     expect(refund.type).toBe("REFUND");
-    expect(refund.suspicious).toBe(false);
+    expect(refund.option_ok).toBe(true);
     expect(refund.drinks).toBe(0);
     expect(cancelled.type).toBe("CANCELLED");
-    expect(cancelled.suspicious).toBe(false);
+    expect(cancelled.option_ok).toBe(true);
   });
 
   it("sorts by time ascending", () => {
@@ -170,7 +171,7 @@ describe("auditReceipts — contrôle prix FULL / DISCOUNT", () => {
     expect(audited!.lines[0]).toMatchObject({ option: "discount", option_label: DISCOUNT });
   });
 
-  it("accepts full-price tickets with no drink (legacy suspicious, but correct)", () => {
+  it("accepts full-price tickets with no drink (correct under the new POS)", () => {
     const [audited] = auditReceipts(
       [
         mkReceipt({
@@ -183,7 +184,6 @@ describe("auditReceipts — contrôle prix FULL / DISCOUNT", () => {
       cats,
     );
     expect(audited).toMatchObject({ entries: 2, drinks: 0, full: 2, discount: 0, option_ok: true });
-    expect(audited!.suspicious).toBe(true); // règle historique conservée
   });
 
   it("accepts a mixed receipt: 1 full + 1 discount + 1 drink", () => {

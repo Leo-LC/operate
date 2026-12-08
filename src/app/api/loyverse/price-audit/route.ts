@@ -5,10 +5,11 @@ import { getSupabaseServerClient } from "@/lib/supabase-server";
 import type { LoyverseReceipt, LoyverseStore } from "@/modules/loyverse-sandbox/types";
 import { requireLoyverseOwner } from "@/modules/loyverse/lib/guard";
 import { auditReceipts } from "@/modules/loyverse/lib/receipts-audit";
-import { resumeShop, type ShopPriceSummary } from "@/modules/loyverse/lib/price-audit";
+import { resumeShop, type PriceAuditResponse, type ShopPriceSummary } from "@/modules/loyverse/lib/price-audit";
 import { toLoyverseReceipt, type StoredReceiptLine, type StoredReceiptRow } from "@/modules/loyverse/lib/receipts-store";
 import { getSamuiLocationIds, isSamuiStore } from "@/modules/loyverse/lib/sync";
 import { getLocationIdForStoreAsync } from "@/modules/loyverse/lib/store-mapping";
+import { getCachedPriceAudit, setCachedPriceAudit } from "@/modules/loyverse/lib/price-audit-cache";
 
 // Contrôle prix par shop pour une journée (onglet "Price Check", owner-only).
 // Les reçus sont lus dans loyverse_receipts (stockés à chaque sync) — aucun
@@ -27,6 +28,14 @@ export async function GET(request: Request) {
   const date = url.searchParams.get("date") ?? "";
   if (!DATE_RE.test(date)) {
     return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+  }
+
+  // Cache : la réponse d'une date ne change que quand la sync réécrit les
+  // reçus (invalidation dans syncStoreDate). `fresh=1` la contourne.
+  const fresh = url.searchParams.get("fresh") === "1";
+  if (!fresh) {
+    const cached = getCachedPriceAudit(date);
+    if (cached) return NextResponse.json(cached);
   }
 
   try {
@@ -143,7 +152,9 @@ export async function GET(request: Request) {
       shops.push(resumeShop(key, label, audited, storedAt));
     }
 
-    return NextResponse.json({ date, shops });
+    const payload: PriceAuditResponse = { date, shops };
+    setCachedPriceAudit(date, payload);
+    return NextResponse.json(payload);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 500 });
