@@ -113,8 +113,7 @@ export function projectReceipt(
 }
 
 /** Reconstruit un reçu "brut" (shape Loyverse) à partir d'une ligne stockée. */
-export function toLoyverseReceipt(row: StoredReceiptRow): LoyverseReceipt {
-  return {
+export function toLoyverseReceipt(row: StoredReceiptRow): LoyverseReceipt {  return {
     receipt_number: row.receipt_number,
     receipt_type: row.type === "REFUND" ? "REFUND" : "SALE",
     receipt_date: row.receipt_date ?? undefined,
@@ -133,6 +132,124 @@ export function toLoyverseReceipt(row: StoredReceiptRow): LoyverseReceipt {
       total_money: l.total_money,
     })),
   };
+}
+
+// ── Lecture ──────────────────────────────────────────────────────────────────
+
+export interface StoredReceiptQuery {
+  /** Un seul compte (receipts-audit, sandbox) — sinon tous. */
+  accountKey?: string;
+  storeIds?: string[];
+  /** Dates Bangkok (YYYY-MM-DD), 1..n. */
+  dates: string[];
+}
+
+/** DB header shape (loyverse_receipts row, sans les colonnes techniques). */
+interface StoredHeaderRow {
+  account_key: string;
+  store_id: string;
+  location_id: string | null;
+  date: string;
+  receipt_number: string;
+  time: string;
+  type: StoredReceiptRow["type"];
+  total: number;
+  payments: StoredReceiptRow["payments"];
+  employee_id: string | null;
+  receipt_date: string | null;
+  cancelled_at: string | null;
+}
+
+interface StoredLineRow {
+  account_key: string;
+  store_id: string;
+  date: string;
+  receipt_number: string;
+  line_index: number;
+  item_id: string | null;
+  item_name: string;
+  variant_name: string | null;
+  quantity: number;
+  unit_price: number;
+  total_money: number;
+}
+
+/**
+ * Assemble headers + lignes en StoredReceiptRow[]. Pur : testable sans DB.
+ * Les lignes d'un ticket absent du lot d'en-têtes sont ignorées (jamais observé —
+ * les deux tables sont écrites dans le même run).
+ */
+export function groupStoredReceipts(headers: StoredHeaderRow[], lines: StoredLineRow[]): StoredReceiptRow[] {
+  const linesByKey = new Map<string, StoredLineRow[]>();
+  for (const l of lines) {
+    const key = `${l.account_key}|${l.store_id}|${l.date}|${l.receipt_number}`;
+    const arr = linesByKey.get(key);
+    if (arr) arr.push(l);
+    else linesByKey.set(key, [l]);
+  }
+  return headers.map((h) => {
+    const key = `${h.account_key}|${h.store_id}|${h.date}|${h.receipt_number}`;
+    const ls = (linesByKey.get(key) ?? [])
+      .sort((a, b) => a.line_index - b.line_index)
+      .map((l) => ({
+        item_id: l.item_id,
+        item_name: l.item_name,
+        variant_name: l.variant_name,
+        quantity: l.quantity,
+        unit_price: l.unit_price,
+        total_money: l.total_money,
+      }));
+    return {
+      account_key: h.account_key,
+      store_id: h.store_id,
+      location_id: h.location_id,
+      date: h.date,
+      receipt_number: h.receipt_number,
+      time: h.time,
+      type: h.type,
+      total: h.total,
+      payments: h.payments,
+      employee_id: h.employee_id,
+      receipt_date: h.receipt_date,
+      cancelled_at: h.cancelled_at,
+      line_items: ls,
+    };
+  });
+}
+
+/**
+ * Lit les tickets stockés (headers + lignes) — LA source unique des reçus côté
+ * lecture. Tout ce qui auditait ou agrégeait en re-fetchant Loyverse lit ici :
+ * day-tickets, ticket-detail, receipts-audit, hourly, sandbox, preview.
+ * Dates déjà filtrées côté SQL : les reçus limitrophes du fetch Loyverse
+ * n'existent pas en base.
+ */
+export async function readStoredReceipts(
+  supabase: SupabaseClient,
+  q: StoredReceiptQuery,
+): Promise<StoredReceiptRow[]> {
+  if (q.dates.length === 0) return [];
+
+  let hq = supabase
+    .from("loyverse_receipts")
+    .select("account_key, store_id, location_id, date, receipt_number, time, type, total, payments, employee_id, receipt_date, cancelled_at")
+    .in("date", q.dates);
+  if (q.accountKey) hq = hq.eq("account_key", q.accountKey);
+  if (q.storeIds && q.storeIds.length > 0) hq = hq.in("store_id", q.storeIds);
+  const { data: headers, error: hErr } = await hq;
+  if (hErr) throw new Error(`loyverse_receipts read: ${hErr.message}`);
+  if (!headers || headers.length === 0) return [];
+
+  let lq = supabase
+    .from("loyverse_receipt_items")
+    .select("account_key, store_id, date, receipt_number, line_index, item_id, item_name, variant_name, quantity, unit_price, total_money")
+    .in("date", q.dates);
+  if (q.accountKey) lq = lq.eq("account_key", q.accountKey);
+  if (q.storeIds && q.storeIds.length > 0) lq = lq.in("store_id", q.storeIds);
+  const { data: lines, error: lErr } = await lq;
+  if (lErr) throw new Error(`loyverse_receipt_items read: ${lErr.message}`);
+
+  return groupStoredReceipts((headers ?? []) as StoredHeaderRow[], (lines ?? []) as StoredLineRow[]);
 }
 
 const CHUNK_SIZE = 150;

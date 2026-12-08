@@ -1,8 +1,5 @@
-import { getAccountsAsync, isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
+import { isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
-import { loyverseFetchAll } from "@/lib/loyverse/client";
-import { dateRangeForDay } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
-import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 
 export async function GET(request: Request) {
@@ -15,7 +12,6 @@ export async function GET(request: Request) {
   const fromParam = url.searchParams.get("from");
   const toParam = url.searchParams.get("to");
   const storeId = url.searchParams.get("store_id");
-  const accountKey = url.searchParams.get("account_key");
 
   // Legacy single-day: ?date=YYYY-MM-DD — ou plage: ?from=..&to=..
   let dates: string[];
@@ -60,42 +56,34 @@ export async function GET(request: Request) {
     }
   }
 
-  const accounts = await getAccountsAsync();
-  const account = accountKey ? accounts.find((a) => a.key === accountKey) : accounts[0];
-  if (!account) return Response.json({ error: "Account not found" }, { status: 404 });
-
   try {
     // Bucket by hour (Bangkok hour) — shops open 9am–9pm.
     // Sur plage: on cumule tous les jours (le client divise par le nb de jours pour la moyenne).
+    // Lecture de la base (loyverse_receipts, écrit par la sync) — `time` est
+    // déjà l'heure Bangkok HH:mm ; plus aucun fetch Loyverse par affichage.
     const OPEN_FROM = 9;
     const OPEN_TO = 21;
     const byHour = new Map<number, { revenue: number; count: number }>();
     for (let h = OPEN_FROM; h <= OPEN_TO; h++) byHour.set(h, { revenue: 0, count: 0 });
 
-    for (const day of dates) {
-      const range = dateRangeForDay(day);
-      const receipts = await loyverseFetchAll<LoyverseReceipt>(account, "/receipts", "receipts", {
-        store_id: storeId,
-        created_at_min: range.created_at_min,
-        created_at_max: range.created_at_max,
-      });
+    const supabase = getSupabaseServerClient();
+    const { data: rows, error } = await supabase
+      .from("loyverse_receipts")
+      .select("time, total, type")
+      .eq("store_id", storeId)
+      .in("date", dates);
+    if (error) throw error;
 
-      for (const r of receipts) {
-        if (r.cancelled_at) continue;
-        const raw = r.receipt_date ?? r.created_at ?? "";
-        if (!raw) continue;
-        // Parse receipt date as ISO, convert to Bangkok hour
-        const d = new Date(raw);
-        if (isNaN(d.getTime())) continue;
-        // Convert to Bangkok hour: UTC +7
-        const bangkokHour = (d.getUTCHours() + 7) % 24;
-        if (bangkokHour < OPEN_FROM || bangkokHour > OPEN_TO) continue;
-        const total = (r as unknown as { total_money?: number }).total_money ?? 0;
-        const entry = byHour.get(bangkokHour);
-        if (!entry) continue;
-        entry.revenue += total;
-        entry.count += 1;
-      }
+    for (const r of rows ?? []) {
+      if (r.type === "CANCELLED") continue;
+      // time = "HH:mm" Bangkok (calculé à la sync)
+      const hour = parseInt((r.time ?? "").slice(0, 2), 10);
+      if (!Number.isFinite(hour) || hour < OPEN_FROM || hour > OPEN_TO) continue;
+      const total = r.type === "REFUND" ? -(r.total ?? 0) : (r.total ?? 0);
+      const entry = byHour.get(hour);
+      if (!entry) continue;
+      entry.revenue += total;
+      entry.count += 1;
     }
 
     const hourly = Array.from(byHour.entries()).map(([hour, v]) => ({ hour, revenue: v.revenue, count: v.count }));

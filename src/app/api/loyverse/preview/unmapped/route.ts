@@ -1,11 +1,9 @@
 import { getAccountsAsync } from "@/lib/loyverse/accounts-server";
 import { fetchCatalogWithCache } from "@/lib/loyverse/catalog-cache";
-import { loyverseFetchAll } from "@/lib/loyverse/client";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { requireLoyverseOwner } from "@/modules/loyverse/lib/guard";
-import { dateRangeForDay } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
 import { resolvePaymentBucket, resolveSalesBucket } from "@/modules/loyverse-sandbox/mapping-config";
-import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
+import { readStoredReceipts, toLoyverseReceipt } from "@/modules/loyverse/lib/receipts-store";
 import { bangkokToday } from "@/lib/dates";
 
 export async function GET(request: Request) {
@@ -18,33 +16,16 @@ export async function GET(request: Request) {
 
   const supabase = getSupabaseServerClient();
 
-  // Determine which stores to inspect: from snapshots for date, or all stores of default account if no snapshots
+  // Stores à inspecter : ceux des snapshots pour la date (ils ont leurs
+  // tickets stockés par la même sync). Pas de snapshot → rien à inspecter :
+  // la lecture vient exclusivement de la base, plus aucun fetch live.
   const { data: snapshots } = await supabase.from("loyverse_daily_snapshots").select("account_key, store_id, location_id").eq("date", date);
   const storeEntries: { account_key: string; store_id: string; location_id: string | null }[] =
     (snapshots ?? [])
       .filter((s) => !storeFilter || s.store_id === storeFilter)
       .map((s) => ({ account_key: s.account_key as string, store_id: s.store_id as string, location_id: s.location_id as string | null }));
 
-  // If no snapshots, fallback to default account stores (still show frequencies live)
-  const fallbackAccounts: typeof storeEntries = [];
-  if (storeEntries.length === 0 && !storeFilter) {
-    const accounts = await getAccountsAsync();
-    for (const acc of accounts.slice(0, 1)) {
-      // fetch stores live for fallback
-      const { fetchCatalogWithCache: _unused } = await import("@/lib/loyverse/catalog-cache");
-      void _unused;
-      const { loyverseFetch } = await import("@/lib/loyverse/client");
-      try {
-        const data = await loyverseFetch<{ stores: { id: string }[] }>(acc, "/stores", { limit: 50 });
-        for (const s of data.stores ?? []) {
-          fallbackAccounts.push({ account_key: acc.key, store_id: s.id, location_id: null });
-        }
-      } catch {
-        // ignore
-      }
-    }
-  }
-  const toInspect = storeEntries.length > 0 ? storeEntries : fallbackAccounts;
+  const toInspect = storeEntries;
 
   if (toInspect.length === 0) {
     return Response.json({ date, per_store: [], top_unmapped_items: [], top_unmapped_payments: [] });
@@ -80,15 +61,11 @@ export async function GET(request: Request) {
     } catch {
       continue;
     }
-    const range = dateRangeForDay(date);
 
     for (const entry of entries) {
       try {
-        const receipts = await loyverseFetchAll<LoyverseReceipt>(account, "/receipts", "receipts", {
-          store_id: entry.store_id,
-          created_at_min: range.created_at_min,
-          created_at_max: range.created_at_max,
-        });
+        const rows = await readStoredReceipts(supabase, { accountKey, storeIds: [entry.store_id], dates: [date] });
+        const receipts = rows.map(toLoyverseReceipt);
 
         const itemFreq = new Map<string, number>();
         const itemMeta = new Map<string, { name: string | null; category: string | null }>();

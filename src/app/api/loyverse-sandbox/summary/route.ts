@@ -1,16 +1,15 @@
 import { getDefaultAccountAsync } from "@/lib/loyverse/accounts-server";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { fetchCatalogWithCache } from "@/lib/loyverse/catalog-cache";
-import { loyverseFetchAll, LoyverseApiError } from "@/lib/loyverse/client";
+import { LoyverseApiError } from "@/lib/loyverse/client";
 import { requireLoyverseSandboxOwner } from "@/modules/loyverse-sandbox/lib/guard";
 import {
   aggregateReceipts,
   buildFieldDiffs,
   computeCoverage,
-  dateRangeForDay,
 } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
 import { getLocationIdForStore } from "@/modules/loyverse-sandbox/store-mapping";
-import type { LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
+import { readStoredReceipts, toLoyverseReceipt } from "@/modules/loyverse/lib/receipts-store";
 
 export async function GET(request: Request) {
   const guard = await requireLoyverseSandboxOwner();
@@ -30,7 +29,6 @@ export async function GET(request: Request) {
   }
 
   try {
-    const range = dateRangeForDay(date);
     const locationIdEarly = getLocationIdForStore(storeId);
     const supabaseEarly = getSupabaseServerClient();
     let isSamuiEarly = false;
@@ -39,14 +37,11 @@ export async function GET(request: Request) {
       const samuiIds = new Set((samuiLocs ?? []).map((r) => (r as { id: string }).id));
       if (locationIdEarly && samuiIds.has(locationIdEarly)) isSamuiEarly = true;
     } catch {}
-    const [receipts, catalog] = await Promise.all([
-      loyverseFetchAll<LoyverseReceipt>(account, "/receipts", "receipts", {
-        store_id: storeId,
-        created_at_min: range.created_at_min,
-        created_at_max: range.created_at_max,
-      }),
+    const [rows, catalog] = await Promise.all([
+      readStoredReceipts(getSupabaseServerClient(), { accountKey: account.key, storeIds: [storeId], dates: [date] }),
       fetchCatalogWithCache(account),
     ]);
+    const receipts = rows.map(toLoyverseReceipt);
 
     const { itemCategoryMap, categoryNames } = catalog;
     const { proposed, challenges, meta } = aggregateReceipts(

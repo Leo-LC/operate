@@ -1,16 +1,16 @@
 import { getDefaultAccountAsync } from "@/lib/loyverse/accounts-server";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { fetchCatalogWithCache } from "@/lib/loyverse/catalog-cache";
-import { loyverseFetchAll, LoyverseApiError } from "@/lib/loyverse/client";
+import { LoyverseApiError } from "@/lib/loyverse/client";
 import { requireLoyverseSandboxOwner } from "@/modules/loyverse-sandbox/lib/guard";
 import {
   aggregateReceipts,
   computeCoverage,
-  dateRangeForDay,
   lastNDates,
 } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
 import { getLocationIdForStore } from "@/modules/loyverse-sandbox/store-mapping";
-import type { DemoReportResult, LoyverseReceipt } from "@/modules/loyverse-sandbox/types";
+import type { DemoReportResult } from "@/modules/loyverse-sandbox/types";
+import { readStoredReceipts, toLoyverseReceipt } from "@/modules/loyverse/lib/receipts-store";
 
 export async function GET(request: Request) {
   const guard = await requireLoyverseSandboxOwner();
@@ -31,19 +31,12 @@ export async function GET(request: Request) {
 
   try {
     const dates = lastNDates(days);
-    const minDate = dates[dates.length - 1];
-    const maxDate = dates[0];
-    const rangeStart = dateRangeForDay(minDate).created_at_min;
-    const rangeEnd = dateRangeForDay(maxDate).created_at_max;
 
-    const [receipts, catalog] = await Promise.all([
-      loyverseFetchAll<LoyverseReceipt>(account, "/receipts", "receipts", {
-        store_id: storeId,
-        created_at_min: rangeStart,
-        created_at_max: rangeEnd,
-      }),
+    const [rows, catalog] = await Promise.all([
+      readStoredReceipts(getSupabaseServerClient(), { accountKey: account.key, storeIds: [storeId], dates }),
       fetchCatalogWithCache(account),
     ]);
+    const receipts = rows.map(toLoyverseReceipt);
 
     const { itemCategoryMap, categoryNames } = catalog;
     const coverage = computeCoverage();
