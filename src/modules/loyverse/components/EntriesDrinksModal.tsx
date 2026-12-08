@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { ImageDownIcon, FileTextIcon, ArrowLeftIcon, Loader2Icon, HistoryIcon, AlertTriangleIcon, ChevronDownIcon, CircleCheckIcon } from "lucide-react";
+import { ImageDownIcon, FileTextIcon, ArrowLeftIcon, Loader2Icon, HistoryIcon, AlertTriangleIcon, ChevronDownIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   Bar,
@@ -483,7 +483,11 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
             <div className="flex items-center justify-between gap-3">
               <span className="text-[11px] tabular-nums text-[var(--fg-4)]">
                 {(() => {
-                  const suspiciousCount = auditReceipts.filter((r) => r.suspicious).length;
+                  // Contrôle prix (nouveaux tickets FULL/DISCOUNT) : un ticket
+                  // est erroné si boissons ≠ prix DISCOUNT ou sans-boisson ≠
+                  // prix FULL PRICE. L'ancienne règle "drinks < entries" marquait
+                  // à tort les groupes FULL PRICE sans boisson.
+                  const suspiciousCount = auditReceipts.filter((r) => r.type === "SALE" && r.entries > 0 && !r.option_ok).length;
                   return `${auditReceipts.length} ticket${auditReceipts.length > 1 ? "s" : ""}${suspiciousCount > 0 ? ` · ${suspiciousCount} erroné${suspiciousCount > 1 ? "s" : ""}` : ""}`;
                 })()}
               </span>
@@ -504,17 +508,16 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
           <p className="py-6 text-center text-sm text-[var(--fg-4)]">Aucun ticket ce jour-là.</p>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {(onlySuspicious ? auditReceipts.filter((r) => r.suspicious) : auditReceipts).map((r) => {
+            {(onlySuspicious ? auditReceipts.filter((r) => r.type === "SALE" && r.entries > 0 && !r.option_ok) : auditReceipts).map((r) => {
               const open = expandedReceipts.has(r.receipt_number);
+              const flagged = r.type === "SALE" && r.entries > 0 && !r.option_ok;
               return (
                 <div
                   key={r.receipt_number}
                   className={`overflow-hidden rounded-[var(--r-sm)] border ${
-                    r.suspicious
+                    flagged
                       ? "border-[var(--bad-soft)] bg-[var(--bad-soft)]"
-                      : r.excess
-                        ? "border-[var(--good-soft)] bg-[var(--good-soft)]"
-                        : "border-[var(--line)]"
+                      : "border-[var(--line)]"
                   }`}
                 >
                   <button
@@ -533,8 +536,7 @@ export function EntriesDrinksModal({ open, onClose, currentRows, periodStart, pe
                       className={`size-3.5 shrink-0 text-[var(--fg-4)] transition-transform ${open ? "rotate-180" : ""}`}
                     />
                     <span className="mono w-[44px] shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">{r.time}</span>
-                    {r.suspicious && <AlertTriangleIcon className="size-3.5 shrink-0 text-[var(--bad)]" />}
-                    {r.excess && <CircleCheckIcon className="size-3.5 shrink-0 text-[var(--good)]" />}
+                    {flagged && <AlertTriangleIcon className="size-3.5 shrink-0 text-[var(--bad)]" />}
                     <span className="mono min-w-0 flex-1 truncate text-[11px] text-[var(--fg-4)]">{r.receipt_number}</span>
                     {r.type !== "SALE" && (
                       <span className="shrink-0 rounded-full bg-[var(--line-2)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">

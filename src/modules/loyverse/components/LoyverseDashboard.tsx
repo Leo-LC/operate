@@ -9,7 +9,7 @@ import { Pill } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { KpiStat } from "@/components/ui/kpi-stat";
 import { cn } from "@/lib/utils";
-import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon, PieChartIcon, StoreIcon, type LucideIcon } from "lucide-react";
+import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon, PieChartIcon, StoreIcon, TicketIcon, type LucideIcon } from "lucide-react";
 import { DateRangePicker, ShopMultiSelect } from "@/components/ui/filters";
 import { ControlledTabs, type ControlledTab } from "@/components/ui/module-tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
@@ -21,6 +21,7 @@ import { bangkokToday, parseDay, capitalizeShop } from "@/lib/loyverse/dates";
 import { groupStoresByLocation, type GroupedStore } from "@/modules/loyverse/lib/group-stores";
 import { EntriesDrinksModal } from "./EntriesDrinksModal";
 import { AnalysisPanel } from "./AnalysisPanel";
+import { PriceCheckPanel } from "./PriceCheckPanel";
 
 function daysBetween(from: string, to: string): number {
   const a = parseDay(from);
@@ -295,7 +296,10 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
     () => [
       { value: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
       ...(isOwner
-        ? [{ value: "analysis", label: "Analysis", icon: BarChart3Icon, visibilityKey: "tab:loyverse.analysis" }]
+        ? [
+            { value: "analysis", label: "Analysis", icon: BarChart3Icon, visibilityKey: "tab:loyverse.analysis" },
+            { value: "price-check", label: "Price Check", icon: TicketIcon, visibilityKey: "tab:loyverse.price-check" },
+          ]
         : []),
     ],
     [isOwner],
@@ -907,13 +911,16 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
               <span className="ui-breadcrumb-sep" aria-hidden> / </span>
             </li>
             <li>
-              <span aria-current="page">{activeTab === "analysis" ? "Analysis" : "Dashboard"}</span>
+              <span aria-current="page">
+                {activeTab === "analysis" ? "Analysis" : activeTab === "price-check" ? "Price Check" : "Dashboard"}
+              </span>
             </li>
           </ol>
         </nav>
         <ControlledTabs tabs={tabs} value={activeTab} onChange={setActiveTab} ariaLabel="Sales module" />
       </header>
       {activeTab === "analysis" && <AnalysisPanel key={`ana-${canSync}`} canSync={canSync} />}
+      {activeTab === "price-check" && <PriceCheckPanel key={`pc-${canSync}`} canSync={canSync} />}
       {activeTab === "dashboard" && (<>
       {/* Static action row — deliberately OUTSIDE the sticky bar: the status
           and the sync buttons never pin and never animate, they just scroll
