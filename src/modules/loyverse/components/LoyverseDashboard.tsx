@@ -9,7 +9,7 @@ import { Pill } from "@/components/ui/pill";
 import { PillButton } from "@/components/ui/pill-button";
 import { KpiStat } from "@/components/ui/kpi-stat";
 import { cn } from "@/lib/utils";
-import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon, PieChartIcon, StoreIcon, TicketIcon, type LucideIcon } from "lucide-react";
+import { RefreshCwIcon, ClockIcon, BarChart3Icon, LayoutDashboardIcon, PieChartIcon, StoreIcon, TicketIcon, type LucideIcon } from "lucide-react";
 import { DateRangePicker, ShopMultiSelect, DateNavGroup } from "@/components/ui/filters";
 import { ControlledTabs, type ControlledTab } from "@/components/ui/module-tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
@@ -19,7 +19,6 @@ import { PaymentDonut } from "./PaymentDonut";
 
 import { bangkokToday, parseDay, capitalizeShop, addDays } from "@/lib/loyverse/dates";
 import { groupStoresByLocation, type GroupedStore } from "@/modules/loyverse/lib/group-stores";
-import { EntriesDrinksModal } from "./EntriesDrinksModal";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { PriceCheckPanel } from "./PriceCheckPanel";
 import { ShiftsPreview } from "./ShiftsPreview";
@@ -299,9 +298,9 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       { value: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
       ...(isOwner
         ? [
-            { value: "analysis", label: "Analysis", icon: BarChart3Icon, visibilityKey: "tab:loyverse.analysis" },
-            { value: "shifts", label: "Shifts (veille)", icon: ClockIcon, visibilityKey: "tab:loyverse.shifts" },
+            { value: "shifts", label: "Shifts", icon: ClockIcon, visibilityKey: "tab:loyverse.shifts" },
             { value: "price-check", label: "Price Check", icon: TicketIcon, visibilityKey: "tab:loyverse.price-check" },
+            { value: "analysis", label: "Analysis", icon: BarChart3Icon, visibilityKey: "tab:loyverse.analysis" },
           ]
         : []),
     ],
@@ -670,59 +669,6 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
     }
   };
 
-  // Owner-only: sync the selected range, refresh, then persist the per-shop
-  // entries/drinks snapshot into the history table. Throws on failure so the
-  // modal can react; the dashboard also shows the error inline.
-  const [entriesDrinksOpen, setEntriesDrinksOpen] = React.useState(false);
-  const [syncingEntriesDrinks, setSyncingEntriesDrinks] = React.useState(false);
-
-  const handleGenerateEntriesDrinks = async () => {
-    setSyncingEntriesDrinks(true);
-    setSyncError(null);
-    try {
-      const body: Record<string, unknown> = {};
-      if (rangeDays > 1) body.days = rangeDays;
-      if (rangeDays === 1 && effectiveEnd !== bangkokToday()) body.dates = [effectiveEnd];
-      const res = await fetch("/api/loyverse/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Sync failed");
-      const fresh = await fetchDashboard(effectiveEnd, rangeDays);
-      if (!fresh) throw new Error("Dashboard refresh failed");
-      const grouped = groupStoresByLocation(fresh.per_store ?? []).filter((g) => g.location_id);
-      const selected =
-        selectedStores.length === 0
-          ? grouped
-          : grouped.filter(
-              (s) =>
-                selectedStores.includes(s.groupKey) ||
-                selectedStores.includes(s.store_id) ||
-                selectedStores.includes(s.account_key),
-            );
-      const persist = await fetch("/api/loyverse/drinks-reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          period_start: dateRange.from,
-          period_end: dateRange.to,
-          rows: selected.map((s) => ({ shop: s.account_key, entries: s.ticket_count, drinks: s.drinks_sold })),
-        }),
-      });
-      if (!persist.ok) {
-        const persistJson = await persist.json().catch(() => ({}));
-        throw new Error((persistJson as { error?: string }).error ?? "History save failed");
-      }
-    } catch (e) {
-      setSyncError(e instanceof Error ? e.message : String(e));
-      throw e;
-    } finally {
-      setSyncingEntriesDrinks(false);
-    }
-  };
-
   const shopLocations = React.useMemo(() => {
     // When we have data, derive strictly from mapped stores (already filtered to allowed shops)
     // so direction with 2 allowed shops only sees 2 pills, not all 9 from status.accounts
@@ -920,7 +866,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
             </li>
             <li>
               <span aria-current="page">
-                {activeTab === "analysis" ? "Analysis" : activeTab === "price-check" ? "Price Check" : activeTab === "shifts" ? "Shifts (veille)" : "Dashboard"}
+                {activeTab === "analysis" ? "Analysis" : activeTab === "price-check" ? "Price Check" : activeTab === "shifts" ? "Shifts" : "Dashboard"}
               </span>
             </li>
           </ol>
@@ -948,7 +894,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
           </DateNavGroup>
         </div>
         {canSync && (
-          <Button onClick={handleSync} disabled={syncing || syncingEntriesDrinks} size="default">
+          <Button onClick={handleSync} disabled={syncing} size="default">
             <RefreshCwIcon className={cn("size-3.5", syncing && "animate-spin")} />
             {syncing ? "Syncing…" : "Sync Loyverse"}
           </Button>
@@ -962,15 +908,9 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
               {lastRunDay === bangkokToday() ? "" : ` le ${lastRunDay}`} {`à ${lastRunTime}`}
             </span>
           )}
-          {isOwner && canSync && (
-            <Button onClick={() => setEntriesDrinksOpen(true)} disabled={syncing || syncingEntriesDrinks} variant="outline">
-              <HistoryIcon className="size-3.5" />
-              Entrées & Drinks
-            </Button>
-          )}
-        </div>
-      </div>
-      {hiddenSnapCount > 0 && (
+         </div>
+       </div>
+       {hiddenSnapCount > 0 && (
         <p className="text-xs text-[var(--warn)]">
           {hiddenSnapCount} Loyverse row(s) without an attached shop in this period — hidden here. Attach them in Admin › Locations (Loyverse: account key + store ID).
         </p>
@@ -1366,15 +1306,6 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       ) : null}
       </>
       )}
-
-      <EntriesDrinksModal
-        open={entriesDrinksOpen}
-        onClose={() => setEntriesDrinksOpen(false)}
-        currentRows={perStore.map((s) => ({ name: capitalizeShop(s.account_key), accountKey: s.account_key, entries: s.ticket_count, drinks: s.drinks_sold }))}
-        periodStart={dateRange.from}
-        periodEnd={dateRange.to}
-        onGenerate={handleGenerateEntriesDrinks}
-      />
     </div>
   );
 }

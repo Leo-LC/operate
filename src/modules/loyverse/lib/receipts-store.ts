@@ -220,7 +220,8 @@ export function groupStoredReceipts(headers: StoredHeaderRow[], lines: StoredLin
 /**
  * Lit les tickets stockés (headers + lignes) — LA source unique des reçus côté
  * lecture. Tout ce qui auditait ou agrégeait en re-fetchant Loyverse lit ici :
- * day-tickets, ticket-detail, receipts-audit, hourly, sandbox, preview.
+ * day-tickets, ticket-detail, hourly, sandbox, preview (price-audit a son
+ * propre lecture + cache).
  * Dates déjà filtrées côté SQL : les reçus limitrophes du fetch Loyverse
  * n'existent pas en base.
  */

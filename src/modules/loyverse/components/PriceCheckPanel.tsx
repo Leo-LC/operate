@@ -156,10 +156,13 @@ function shopStatus(shop: ShopPriceSummary): { tone: PillTone; label: string } {
 }
 
 // ── Marquage « vu » (localStorage, owner-only) ────────────────────────────────
-// Un clic « Vu » sur un shop enregistre l'heure du clic ; seuls les tickets
-// encaissés APRÈS cette heure sont ensuite considérés comme nouveaux. L'audit
-// continue de flagger tous les tickets : le marquage ne change que l'affichage
-// des cases. Par device (localStorage) — le plus simple, pas de table ni RLS.
+// Un clic « Vu » sur un shop enregistre la version des données vues (l'heure
+// de la dernière sync de CE shop, pas l'heure du clic) ; seuls les tickets
+// encaissés APRÈS cette sync sont ensuite considérés comme nouveaux. Ainsi
+// « vu · données de 13:33 » reste vrai même si le clic a eu lieu à 15:07 — et
+// incite à resynchroniser si la version est vieille. L'audit continue de
+// flagger tous les tickets : le marquage ne change que l'affichage des cases.
+// Par device (localStorage) — le plus simple, pas de table ni RLS.
 
 const SEEN_KEY = "loyverse.priceCheck.seen";
 
@@ -257,9 +260,9 @@ export function PriceCheckPanel({ canSync = true }: Props) {
     setSeen(loadSeen());
   }, []);
 
-  const markSeen = React.useCallback((shopKey: string, d: string) => {
+  const markSeen = React.useCallback((shopKey: string, d: string, dataISO: string) => {
     setSeen((prev) => {
-      const next = { ...prev, [`${shopKey}|${d}`]: new Date().toISOString() };
+      const next = { ...prev, [`${shopKey}|${d}`]: dataISO };
       try {
         window.localStorage.setItem(SEEN_KEY, JSON.stringify(next));
       } catch {
@@ -423,7 +426,9 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                     <PillButton
                       onClick={(e) => {
                         e.stopPropagation();
-                        markSeen(shop.account_key, date);
+                        // « Vu » = version des données vues (dernière sync du shop),
+                        // pas l'heure du clic — sinon le stamp est trompeur.
+                        markSeen(shop.account_key, date, shop.stored_at ?? new Date().toISOString());
                       }}
                       title="Marquer ces tickets comme pris en compte — seuls les nouveaux seront remontés"
                     >
@@ -441,7 +446,7 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                 {seenISO && (
                   <CardContent className="px-4 pb-2.5 pt-2">
                     <p className="text-[10px] text-[var(--fg-4)]">
-                      Vu à {fmtClock(seenISO)} · {stats.checked > 0 ? `${stats.checked} nouveau${stats.checked > 1 ? "s" : ""}` : "rien de nouveau"}
+                      Vu · données de {fmtClock(seenISO)} · {stats.checked > 0 ? `${stats.checked} nouveau${stats.checked > 1 ? "s" : ""}` : "rien de nouveau"}
                     </p>
                     <p className="text-[10px] text-[var(--fg-4)]">
                       Total jour : {shop.checked} contrôlé{shop.checked > 1 ? "s" : ""}
@@ -480,7 +485,14 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                   Non conformes uniquement
                 </PillButton>
                 <PillButton
-                  onClick={() => drawerShop && markSeen(drawerShop.account_key, date)}
+                  onClick={() =>
+                    drawerShop &&
+                    markSeen(
+                      drawerShop.account_key,
+                      date,
+                      drawerShop.stored_at ?? new Date().toISOString(),
+                    )
+                  }
                   title="Marquer ces tickets comme pris en compte — seuls les nouveaux seront remontés"
                 >
                   <CircleCheckIcon className="size-3" />

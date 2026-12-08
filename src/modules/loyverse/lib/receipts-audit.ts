@@ -1,18 +1,14 @@
 /**
- * Receipt-level audit for the "Entrées & Drinks" feature (owner-only) and the
- * "Price Check" tab (owner-only).
+ * Receipt-level audit for the "Price Check" tab (owner-only).
  *
  * Classifies each Loyverse receipt the same way the daily sync does (same
- * bucket resolvers), then flags suspicious ones:
- *  - legacy rule "1 drink per person" (`suspicious`/`excess`) — kept for the
- *    Entrées & Drinks drawer;
- *  - new price control (`option_ok`) — under the Dec 2026 POS architecture,
- *    every ticket line carries a price option ("FULL PRICE(no drink)" or
- *    "DISCOUNT(buy drink)"): a correct receipt has at least one drink per
- *    DISCOUNT line (extra drinks are a customer bonus, not an error), no
- *    drink on a FULL PRICE line (overcharge for the customer), and no ticket
- *    line without a recognized option. Free child entries ("Kid Free") are
- *    exempt.
+ * bucket resolvers), then runs the price control (`option_ok`) — under the
+ * Dec 2026 POS architecture, every ticket line carries a price option
+ * ("FULL PRICE(no drink)" or "DISCOUNT(buy drink)"): a correct receipt has at
+ * least one drink per DISCOUNT line (extra drinks are a customer bonus, not
+ * an error), no drink on a FULL PRICE line (overcharge for the customer), and
+ * no ticket line without a recognized option. Free child entries ("Kid Free")
+ * are exempt.
  * Pure function, no I/O: the endpoints feed it the receipts (stored or live).
  */
 
@@ -51,10 +47,6 @@ export interface AuditedReceipt {
   drinks: number;
   /** Absolute receipt total (THB). */
   total: number;
-  /** SALE receipt with drinks < entries. */
-  suspicious: boolean;
-  /** SALE receipt with drinks > entries (more drinks than people). */
-  excess: boolean;
   /** Qty de lignes ticket (non exemptes) par option prix. */
   full: number;
   discount: number;
@@ -168,12 +160,7 @@ export function auditReceipt(
     entries: roundedEntries,
     drinks: roundedDrinks,
     total: Math.abs(receipt.total_money ?? 0),
-    // Règle historique "1 drink par personne" : conservée pour l'ancien
-    // module Entrées & Drinks. Sous le nouveau POS (option FULL PRICE), un
-    // groupe sans boisson est légitime — le contrôle fait foi : option_ok.
-    suspicious: type === "SALE" && roundedDrinks < roundedEntries,
     // Plus de boissons que de personnes : OK aussi (consommation libre).
-    excess: type === "SALE" && roundedDrinks > roundedEntries,
     full: Math.round(full),
     discount: Math.round(discount),
     unknown_option: Math.round(unknownOption),
