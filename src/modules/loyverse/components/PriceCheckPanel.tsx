@@ -14,8 +14,6 @@ import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
 import {
   AlertTriangleIcon,
   ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   CircleCheckIcon,
   Loader2Icon,
   RefreshCwIcon,
@@ -25,9 +23,10 @@ import type { AuditedLine, AuditedReceipt, TicketOption } from "@/modules/loyver
 import type { PriceAuditResponse, ShopPriceSummary } from "@/modules/loyverse/lib/price-audit";
 
 // ── Onglet "Price Check" (owner-only) ─────────────────────────────────────────
-// Une case par shop : chaque ticket contrôlé doit avoir autant de boissons que
-// de prix DISCOUNT et autant de "sans boisson" que de prix FULL PRICE. Clic sur
-// la case → drawer avec tous les tickets (source : reçus stockés au sync).
+// Une case par shop : chaque prix DISCOUNT doit avoir au moins une boisson
+// (plus de boissons = bonus, pas une erreur) et aucun ticket FULL PRICE ne
+// doit être accompagné d'une boisson. Clic sur la case → drawer avec tous les
+// tickets (source : reçus stockés au sync).
 // Un clic « Vu » marque l'heure du contrôle (localStorage) : les cases ne
 // montrent ensuite que les tickets nouveaux depuis ce moment — l'audit continue
 // de flagger tous les tickets, le marquage ne change que l'affichage.
@@ -103,8 +102,7 @@ function optionBadgeLabel(option: TicketOption | undefined): string {
 }
 
 /** "Boissons 12 ↔ DISCOUNT 12 ✓" — un des deux contrôles du ticket. */
-function CheckPair({ label, actual, expected }: { label: string; actual: number; expected: number }) {
-  const ok = actual === expected;
+function CheckPair({ label, actual, expected, ok }: { label: string; actual: number; expected: number; ok: boolean }) {
   return (
     <span className="flex items-center gap-1">
       <span className="text-[var(--fg-4)]">{label}</span>
@@ -121,7 +119,7 @@ function CheckPair({ label, actual, expected }: { label: string; actual: number;
 }
 
 /** Cellule géante du contrôle : "12 / 12 ✓". */
-function CheckCell({ label, actual, expected, empty }: { label: string; actual: number; expected: number; empty: boolean }) {
+function CheckCell({ label, actual, expected, ok, empty }: { label: string; actual: number; expected: number; ok: boolean; empty: boolean }) {
   if (empty) {
     return (
       <div className="px-4 py-3">
@@ -130,7 +128,6 @@ function CheckCell({ label, actual, expected, empty }: { label: string; actual: 
       </div>
     );
   }
-  const ok = actual === expected;
   return (
     <div className="px-4 py-3">
       <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">{label}</p>
@@ -323,8 +320,8 @@ export function PriceCheckPanel({ canSync = true }: Props) {
             </span>
           </CardTitle>
           <CardDescription>
-            Chaque ticket doit avoir autant de boissons que de prix « DISCOUNT(buy drink) » et autant de tickets sans
-            boisson que de prix « FULL PRICE(no drink) ».
+            Chaque prix « DISCOUNT(buy drink) » doit avoir au moins une boisson (plus de boissons = bonus), et aucun
+            ticket « FULL PRICE(no drink) » ne doit être accompagn&eacute; d&apos;une boisson.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
@@ -437,14 +434,18 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                 </div>
 
                 <div className="grid grid-cols-2 divide-x divide-[var(--line)] border-b border-[var(--line)]">
-                  <CheckCell label="1 Drink = Discount price" actual={stats.drinks} expected={stats.discount} empty={stats.checked === 0} />
-                  <CheckCell label="No drink = Full price" actual={noDrink} expected={stats.full} empty={stats.checked === 0} />
+                  <CheckCell label="1 Drink = Discount price" actual={stats.drinks} expected={stats.discount} ok={stats.drinks >= stats.discount} empty={stats.checked === 0} />
+                  <CheckCell label="No drink = Full price" actual={noDrink} expected={stats.full} ok={noDrink === stats.full} empty={stats.checked === 0} />
                 </div>
 
                 {seenISO && (
                   <CardContent className="px-4 pb-2.5 pt-2">
                     <p className="text-[10px] text-[var(--fg-4)]">
                       Vu à {fmtClock(seenISO)} · {stats.checked > 0 ? `${stats.checked} nouveau${stats.checked > 1 ? "s" : ""}` : "rien de nouveau"}
+                    </p>
+                    <p className="text-[10px] text-[var(--fg-4)]">
+                      Total jour : {shop.checked} contrôlé{shop.checked > 1 ? "s" : ""}
+                      {shop.flagged > 0 ? ` · ${shop.flagged} non conforme${shop.flagged > 1 ? "s" : ""}` : ""}
                     </p>
                   </CardContent>
                 )}
@@ -541,8 +542,8 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                     <div className="flex flex-col gap-1 border-t border-[var(--line)] bg-[var(--surface)] px-3 py-2">
                       {r.type === "SALE" && r.entries > 0 && (
                         <div className="mb-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--r-sm)] bg-[var(--surface-2)] px-2 py-1.5 text-[10px]">
-                          <CheckPair label="Boissons" actual={r.drinks} expected={r.discount} />
-                          <CheckPair label="Sans boisson" actual={rNoDrink} expected={r.full} />
+                          <CheckPair label="Boissons" actual={r.drinks} expected={r.discount} ok={r.drinks >= r.discount} />
+                          <CheckPair label="Sans boisson" actual={rNoDrink} expected={r.full} ok={rNoDrink === r.full} />
                           {r.unknown_option > 0 && (
                             <span className="text-[var(--warn)]">{r.unknown_option} option(s) inconnue(s)</span>
                           )}

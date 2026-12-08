@@ -8,9 +8,11 @@
  *    Entrées & Drinks drawer;
  *  - new price control (`option_ok`) — under the Dec 2026 POS architecture,
  *    every ticket line carries a price option ("FULL PRICE(no drink)" or
- *    "DISCOUNT(buy drink)"): a correct receipt has as many drinks as DISCOUNT
- *    lines, as many no-drink tickets as FULL PRICE lines, and no ticket line
- *    without a recognized option. Free child entries ("Kid Free") are exempt.
+ *    "DISCOUNT(buy drink)"): a correct receipt has at least one drink per
+ *    DISCOUNT line (extra drinks are a customer bonus, not an error), no
+ *    drink on a FULL PRICE line (overcharge for the customer), and no ticket
+ *    line without a recognized option. Free child entries ("Kid Free") are
+ *    exempt.
  * Pure function, no I/O: the endpoints feed it the receipts (stored or live).
  */
 
@@ -59,9 +61,10 @@ export interface AuditedReceipt {
   /** Lignes ticket sans variante prix reconnue (ancien POS / option inconnue). */
   unknown_option: number;
   /**
-   * Contrôle des nouveaux prix : autant de boissons que de prix DISCOUNT et
-   * autant de "sans boisson" que de prix FULL PRICE. Vrai aussi quand le
-   * reçu n'a aucune entrée (café seul) ou n'est pas une SALE.
+   * Contrôle des nouveaux prix : chaque ligne DISCOUNT a au moins une boisson
+   * (plus de boissons = bonus, OK), aucun ticket FULL avec une boisson, et
+   * aucune ligne ticket sans option reconnue. Vrai aussi quand le reçu n'a
+   * aucune entrée (café seul) ou n'est pas une SALE.
    */
   option_ok: boolean;
   /** Line items for the expandable detail in the audit drawer. */
@@ -146,13 +149,17 @@ export function auditReceipt(
   const roundedEntries = Math.round(entries);
   const roundedDrinks = Math.round(drinks);
   // Contrôle des nouveaux prix — seulement sur un SALE avec des entrées :
-  //  - boissons == lignes DISCOUNT (une boisson par ticket discount),
-  //  - "sans boisson" (entrées - boissons, plancher 0) == lignes FULL PRICE,
+  //  - chaque ligne DISCOUNT a AU MOINS une boisson (drinks >= discount) :
+  //    plus de boissons que de tickets discount = bonus client, pas une erreur ;
+  //  - aucun ticket FULL PRICE accompagné d'une boisson (surcharge client) —
+  //    en agrégé, "sans boisson" (entrées - boissons) doit égaler les lignes
+  //    FULL : le surplus de boissons consomme ce compteur, donc dès qu'il y a
+  //    à la fois du surplus et des lignes FULL, un ticket full a une boisson ;
   //  - aucune ligne ticket sans option reconnue.
   // Un reçu sans entrée (café seul) n'a rien à contrôler.
   const checked = type === "SALE" && roundedEntries > 0;
   const noDrink = Math.max(roundedEntries - roundedDrinks, 0);
-  const option_ok = !checked || (roundedDrinks === discount && noDrink === full && unknownOption === 0);
+  const option_ok = !checked || (roundedDrinks >= discount && noDrink === full && unknownOption === 0);
   return {
     receipt_number: receipt.receipt_number,
     time: bangkokTime(receipt.receipt_date ?? receipt.created_at),
