@@ -2,17 +2,15 @@
 
 import * as React from "react";
 import { ControlledTabs } from "@/components/ui/module-tabs";
-import { CalculatorIcon, TrophyIcon, AlertTriangleIcon, BeakerIcon, ClockIcon, ScaleIcon } from "lucide-react";
+import { CalculatorIcon, TrophyIcon, AlertTriangleIcon, BeakerIcon, ScaleIcon } from "lucide-react";
 import { AccountingPreview } from "./AccountingPreview";
 import { ChallengesPreview } from "./ChallengesPreview";
 import { ReconciliationPanel } from "./ReconciliationPanel";
 import { UnmappedPanel } from "./UnmappedPanel";
 import { LoyverseSandboxClient } from "@/modules/loyverse-sandbox/components/LoyverseSandboxClient";
-import { ShiftsPreview } from "./ShiftsPreview";
-import { bangkokToday, bangkokYesterday } from "@/lib/dates";
+import { bangkokToday } from "@/lib/dates";
 
 const TABS = [
-  { value: "shifts", label: "Shifts (veille)", icon: ClockIcon, visibilityKey: "tab:loyverse.shifts" },
   { value: "accounting", label: "Accounting", icon: CalculatorIcon, visibilityKey: "tab:loyverse.accounting" },
   { value: "challenges", label: "Challenges", icon: TrophyIcon, visibilityKey: "tab:loyverse.challenges" },
   { value: "reco", label: "Reconciliation (probation)", icon: ScaleIcon, visibilityKey: "tab:loyverse.reco" },
@@ -22,7 +20,7 @@ const TABS = [
 
 export function LoyverseModuleClient() {
   const [date] = React.useState<string>(() => bangkokToday());
-  const [activeTab, setActiveTab] = React.useState("shifts");
+  const [activeTab, setActiveTab] = React.useState("accounting");
   const [refreshKey] = React.useState(0);
 
   return (
@@ -42,7 +40,6 @@ export function LoyverseModuleClient() {
       </header>
 
       <div className="w-full pt-2">
-        {activeTab === "shifts" && <ShiftsPreview key={`shifts-${date}-${refreshKey}`} initialDate={bangkokYesterday()} />}
         {activeTab === "accounting" && <AccountingPreview key={`acc-${date}-${refreshKey}`} date={date} />}
         {activeTab === "challenges" && <ChallengesPreview key={`chal-${date}-${refreshKey}`} date={date} />}
         {activeTab === "reco" && <ReconciliationPanel />}

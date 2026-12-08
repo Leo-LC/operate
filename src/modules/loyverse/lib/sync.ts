@@ -7,6 +7,7 @@ import { bangkokDates as getBangkokDates } from "@/lib/dates";
 import { aggregateReceipts, dateRangeForDay } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
 import { getLocationIdForStoreAsync } from "./store-mapping";
 import { normalizeName, type PriceBucket, type VariantBucket } from "./item-analysis";
+import { toTicketRows, type TicketRow } from "./receipt-tickets";
 import type { LoyverseReceipt, LoyverseStore } from "@/modules/loyverse-sandbox/types";
 import { LOYVERSE_SYNC_CONCURRENCY } from "../config";
 import type { SyncAllResult, SyncPerAccountResult, SyncPerStoreResult } from "../types";
@@ -317,6 +318,32 @@ async function upsertDailySales(
   if (error) throw error;
 }
 
+/**
+ * Persist the day's slim tickets (headers + payments, no line_items).
+ * Delete-then-insert per store/date: a ticket edited or deleted on the POS
+ * must not linger and skew the tickets-vs-payments reconciliation.
+ */
+async function upsertTickets(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  rows: TicketRow[],
+): Promise<void> {
+  if (rows.length === 0) return;
+  const { account_key, store_id, date } = rows[0];
+  const del = await supabase
+    .from("loyverse_receipts")
+    .delete()
+    .eq("account_key", account_key)
+    .eq("store_id", store_id)
+    .eq("date", date);
+  if (del.error) throw del.error;
+  const now = new Date().toISOString();
+  const { error } = await supabase.from("loyverse_receipts").upsert(
+    rows.map((r) => ({ ...r, fetched_at: now, updated_at: now })),
+    { onConflict: "account_key,store_id,date,receipt_number" },
+  );
+  if (error) throw error;
+}
+
 async function syncStoreDate(
   account: Account,
   storeId: string,
@@ -397,6 +424,16 @@ async function syncStoreDate(
         variants_by_item,
         receipt_count: meta.receipt_count,
       });
+    } catch {
+      // ignore — snapshot reste prioritaire
+    }
+
+    // Tickets (en-têtes + paiements) — best-effort, comme les agrégats ci-dessus
+    try {
+      await upsertTickets(
+        supabase,
+        toTicketRows(receipts, { account_key: account.key, store_id: storeId, location_id, date }),
+      );
     } catch {
       // ignore — snapshot reste prioritaire
     }

@@ -3,18 +3,19 @@
 import * as React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { shopColorKeyForOption, shopColorStyle } from "@/lib/shop-colors";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { ShopSingleSelect, SingleDatePicker } from "@/components/ui/filters";
-import { StoreIcon, ClockIcon, TagIcon, PackageIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CopyIcon, CheckIcon, TableIcon } from "lucide-react";
-import { bangkokToday, bangkokYesterday, addDays, capitalizeShop, parseDay } from "@/lib/loyverse/dates";
+import { ShopSingleSelect, SingleDatePicker, DateNavGroup } from "@/components/ui/filters";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { StoreIcon, ClockIcon, ChevronDownIcon, DownloadIcon, ReceiptTextIcon } from "lucide-react";
+import { bangkokToday, bangkokYesterday, addDays, capitalizeShop } from "@/lib/loyverse/dates";
 import { fmtNum, isZeroDiff, summarizeCashControl, summarizeCashMovements, summarizePayments, summarizeSales, type ShiftLike } from "@/modules/loyverse/lib/shift-summary";
-import { buildAccountingValuesFromShifts } from "@/modules/loyverse/lib/accounting-copy";
 import { detectDayShiftAnomalies } from "@/modules/loyverse/lib/shift-anomalies";
+import { reconcilePayments } from "@/modules/loyverse/lib/ticket-reconciliation";
+import { buildTicketsCsv, buildReconciliationCsv, buildShiftSummaryCsv, downloadCsv, shiftFilename } from "@/modules/loyverse/lib/shift-export";
+import type { TicketRow } from "@/modules/loyverse/lib/receipt-tickets";
+import { ShiftTicketsSection } from "./ShiftTicketsSection";
 
-function fmtTHB(n: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "THB", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
-}
 function fmtDateTime(v: string | null | undefined): string {
   if (!v) return "—";
   try {
@@ -24,131 +25,6 @@ function fmtDateTime(v: string | null | undefined): string {
   } catch {
     return String(v);
   }
-}
-function isMoneyKey(k: string): boolean {
-  return /amount|total|money|cash|card|payment|revenue|sales|tax|surcharge|discount|price/i.test(k);
-}
-
-// ── Shift cleaning helpers ──────────────────────────
-const HIDDEN_TOP_KEYS = new Set(["id", "store_id", "pos_device_id", "opened_at", "closed_at", "opened_by_employee", "closed_by_employee", "tip"]);
-
-function cleanShift(shift: Record<string, unknown>, paymentMap: Map<string, string>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(shift)) {
-    if (HIDDEN_TOP_KEYS.has(k)) continue;
-    if (k === "taxes" && Array.isArray(v)) {
-      const cleaned = (v as Record<string, unknown>[]).map((t) => {
-        const c: Record<string, unknown> = {};
-        for (const [tk, tv] of Object.entries(t)) {
-          if (tk === "tax_id") continue;
-          c[tk] = tv;
-        }
-        return c;
-      });
-      out[k] = cleaned;
-      continue;
-    }
-    if (k === "cash_movements" && Array.isArray(v)) {
-      const cleaned = (v as Record<string, unknown>[]).map((cm) => {
-        const c: Record<string, unknown> = {};
-        for (const [ck, cv] of Object.entries(cm)) {
-          if (ck === "created_at" || ck === "employee_id") continue;
-          c[ck] = cv;
-        }
-        return c;
-      });
-      out[k] = cleaned;
-      continue;
-    }
-    if (k === "payments" && Array.isArray(v)) {
-      const cleaned = (v as Record<string, unknown>[]).map((p) => {
-        const c: Record<string, unknown> = {};
-        for (const [pk, pv] of Object.entries(p)) {
-          if (pk === "payment_type_id") {
-            const mapped = paymentMap.get(String(pv));
-            c["payment_type"] = mapped ?? String(pv);
-            continue;
-          }
-          c[pk] = pv;
-        }
-        return c;
-      });
-      out[k] = cleaned;
-      continue;
-    }
-    out[k] = v;
-  }
-  return out;
-}
-
-function RenderValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
-  if (value === null || value === undefined) return <span className="text-[var(--fg-4)]">—</span>;
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return <span className="font-mono text-xs tabular-nums">{String(value)}</span>;
-  }
-  if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-xs text-[var(--fg-4)]">[]</span>;
-    if (depth > 0) {
-      return (
-        <div className="flex flex-col divide-y divide-[var(--line)]">
-          {value.map((v, i) => (
-            <div key={i} className="py-1">
-              <RenderValue value={v} depth={depth + 1} />
-            </div>
-          ))}
-        </div>
-      );
-    }
-    return (
-      <div className="overflow-hidden rounded border border-[var(--line)]">
-        <table className="w-full text-xs">
-          <tbody>
-            {value.map((v, i) => (
-              <tr key={i} className="border-t border-[var(--line)] first:border-t-0">
-                <td className="px-2 py-1.5">
-                  <RenderValue value={v} depth={depth + 1} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
-  if (typeof value === "object") {
-    const obj = value as Record<string, unknown>;
-    if (depth > 0) {
-      return (
-        <div className="flex flex-col gap-1">
-          {Object.entries(obj).map(([k, v]) => (
-            <div key={k} className="flex gap-2 text-xs">
-              <span className="min-w-[100px] shrink-0 font-medium text-[var(--fg-3)]">{k}</span>
-              <span className="min-w-0 flex-1 text-[var(--fg-2)]">
-                {typeof v === "object" && v !== null ? <RenderValue value={v} depth={depth + 1} /> : <span className="font-mono tabular-nums">{isMoneyKey(k) && typeof v === "number" ? fmtTHB(v) : String(v ?? "—")}</span>}
-              </span>
-            </div>
-          ))}
-        </div>
-      );
-    }
-    return (
-      <div className="overflow-hidden rounded border border-[var(--line)]">
-        <table className="w-full text-xs">
-          <tbody>
-            {Object.entries(obj).map(([k, v]) => (
-              <tr key={k} className="border-t border-[var(--line)] first:border-t-0">
-                <td className="px-2 py-1.5 font-medium text-[var(--fg-3)] whitespace-nowrap">{k}</td>
-                <td className="px-2 py-1.5 text-[var(--fg-2)]">
-                  {typeof v === "object" && v !== null ? <RenderValue value={v} depth={depth + 1} /> : <span className="font-mono tabular-nums">{isMoneyKey(k) && typeof v === "number" ? fmtTHB(v) : String(v ?? "—")}</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
-  return <span className="text-xs">{String(value)}</span>;
 }
 
 type ShiftRow = {
@@ -190,152 +66,6 @@ type SnapshotRow = {
   receipt_count: number;
   fetched_at: string;
 };
-
-// ── Accounting copy-row config — same order as Google Sheets DAILY_ENTRIES ──
-const TEMPLATE_COLUMNS = [
-  "date",
-  "sales_drinks_net",
-  "sales_ticket_net",
-  "sales_snack_net",
-  "sales_goodies_net",
-  "sales_card_surcharge",
-  "sales_net_inc_vat",
-  "vat_7",
-  "payment_cash",
-  "payment_scan",
-  "payment_credit_card",
-  "payment_delta",
-  "exp_staff_food_cash",
-  "exp_drinks_cash",
-  "exp_goodies_cash",
-  "exp_animals_cash",
-  "exp_supply_cash",
-  "exp_boss_fees_cash",
-  "exp_other_cash",
-  "exp_cash_total",
-  "exp_makro_bank",
-  "exp_other_bank",
-  "exp_bank_total",
-  "exp_total",
-  "hr_salary_cash",
-  "hr_salary_bank",
-  "hr_challenge_cash",
-  "hr_service_charge_cash",
-  "hr_accompte_cash",
-  "hr_total",
-  "cash_end_day",
-  "cash_to_boss",
-  "cash_safe",
-] as const;
-const COMPUTED_COLS = new Set<string>(["sales_net_inc_vat", "payment_delta", "exp_cash_total", "exp_bank_total", "exp_total", "hr_total", "cash_end_day", "cash_safe"]);
-// Visible columns in accounting copy table — stop at CC, no date, no scroll on desktop
-const VISIBLE_COLUMNS = TEMPLATE_COLUMNS.filter((c) => c !== "date" && TEMPLATE_COLUMNS.indexOf(c) <= TEMPLATE_COLUMNS.indexOf("payment_credit_card")) as unknown as typeof TEMPLATE_COLUMNS;
-function formatDateDDMMYYYY(dateStr: string): string {
-  const d = parseDay(dateStr);
-  if (!d) return dateStr;
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = String(d.getFullYear());
-  return `${dd} ${mm} ${yyyy}`;
-}
-const COLUMN_LABELS: Record<string, string> = {
-  date: "date",
-  sales_drinks_net: "Drinks",
-  sales_ticket_net: "Ticket",
-  sales_snack_net: "Snack",
-  sales_goodies_net: "Goodies",
-  sales_card_surcharge: "Surcharge",
-  sales_net_inc_vat: "Sales total",
-  vat_7: "VAT 7%",
-  payment_cash: "Cash",
-  payment_scan: "Scan",
-  payment_credit_card: "CC",
-  payment_delta: "Δ Pay",
-  exp_staff_food_cash: "Staff food",
-  exp_drinks_cash: "Drinks",
-  exp_goodies_cash: "Goodies",
-  exp_animals_cash: "Animals",
-  exp_supply_cash: "Supply",
-  exp_boss_fees_cash: "Boss fees",
-  exp_other_cash: "Other cash",
-  exp_cash_total: "Cash tot",
-  exp_makro_bank: "Makro",
-  exp_other_bank: "Other bank",
-  exp_bank_total: "Bank tot",
-  exp_total: "Exp total",
-  hr_salary_cash: "Salary",
-  hr_salary_bank: "Sal. bank",
-  hr_challenge_cash: "Challenge",
-  hr_service_charge_cash: "Svc chg",
-  hr_accompte_cash: "Acompte",
-  hr_total: "HR",
-  cash_end_day: "EOD cash",
-  cash_to_boss: "→ Boss",
-  cash_safe: "Safe",
-};
-
-function SalesCategoryBlock({ rows }: { rows: SalesRow[] }) {
-  const agg = React.useMemo(() => {
-    const m = new Map<string, { category_name: string; quantity: number; total_money: number }>();
-    for (const r of rows) for (const c of r.sales_by_category ?? []) {
-      const key = c.category_id ?? c.category_name;
-      const prev = m.get(key);
-      if (prev) { prev.quantity += c.quantity; prev.total_money += c.total_money; } else m.set(key, { category_name: c.category_name, quantity: c.quantity, total_money: c.total_money });
-    }
-    return Array.from(m.values()).sort((a, b) => b.total_money - a.total_money);
-  }, [rows]);
-  if (agg.length === 0) return <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">No sales by category.</p>;
-  return (
-    <div className="overflow-hidden rounded border border-[var(--line)]">
-      <table className="w-full text-xs">
-        <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
-          <tr><th className="px-2 py-1.5 text-left">Category</th><th className="px-2 py-1.5 text-right">Qty</th><th className="px-2 py-1.5 text-right">Total</th></tr>
-        </thead>
-        <tbody>
-          {agg.map((c) => (
-            <tr key={c.category_name} className="border-t border-[var(--line)]">
-              <td className="px-2 py-1.5 font-medium">{c.category_name}</td>
-              <td className="px-2 py-1.5 text-right font-mono tabular-nums">{c.quantity}</td>
-              <td className="px-2 py-1.5 text-right font-mono tabular-nums">{fmtTHB(c.total_money)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-function SalesItemBlock({ rows }: { rows: SalesRow[] }) {
-  const agg = React.useMemo(() => {
-    const m = new Map<string, { item_name: string; category_name: string | null; quantity: number; total_money: number }>();
-    for (const r of rows) for (const it of r.sales_by_item ?? []) {
-      const key = it.item_id ?? it.item_name;
-      const prev = m.get(key);
-      if (prev) { prev.quantity += it.quantity; prev.total_money += it.total_money; } else m.set(key, { item_name: it.item_name, category_name: it.category_name, quantity: it.quantity, total_money: it.total_money });
-    }
-    return Array.from(m.values()).sort((a, b) => b.total_money - a.total_money);
-  }, [rows]);
-  if (agg.length === 0) return <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">Aucune vente par article.</p>;
-  return (
-    <div className="overflow-hidden rounded border border-[var(--line)]">
-      <table className="w-full text-xs">
-        <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
-          <tr><th className="px-2 py-1.5 text-left">Item</th><th className="px-2 py-1.5 text-left">Cat.</th><th className="px-2 py-1.5 text-right">Qty</th><th className="px-2 py-1.5 text-right">Total</th></tr>
-        </thead>
-        <tbody>
-          {agg.map((it) => (
-            <tr key={it.item_name} className="border-t border-[var(--line)]">
-              <td className="px-2 py-1.5 font-medium">{it.item_name}</td>
-              <td className="px-2 py-1.5 text-[11px] text-[var(--fg-4)]">{it.category_name ?? "—"}</td>
-              <td className="px-2 py-1.5 text-right font-mono tabular-nums">{it.quantity}</td>
-              <td className="px-2 py-1.5 text-right font-mono tabular-nums">{fmtTHB(it.total_money)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-    </div>
-  );
-}
 
 function AmountCell({ value, strong = false }: { value: number; strong?: boolean }) {
   return (
@@ -508,6 +238,16 @@ function ShiftSummary({ shifts, paymentMap }: { shifts: ShiftLike[]; paymentMap:
   );
 }
 
+/** One figure of the KPI band: quiet label above, tabular mono value. */
+function KpiBandItem({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-[11px] text-[var(--fg-4)]">{label}</span>
+      <span className="font-mono text-sm font-medium tabular-nums text-[var(--fg)]">{children}</span>
+    </div>
+  );
+}
+
 function CollapsibleSection({ title, icon, defaultOpen = true, children }: { title: string; icon: React.ReactNode; defaultOpen?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = React.useState(defaultOpen);
   return (
@@ -526,126 +266,6 @@ function CollapsibleSection({ title, icon, defaultOpen = true, children }: { tit
   );
 }
 
-// ── Accounting copy — shared builder (src/modules/loyverse/lib/accounting-copy.ts)
-// aggregates all shifts of the day and falls back to the snapshot on incoherent shifts.
-
-function AccountingCopySection({
-  shiftRows,
-  snapshotRows,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  salesRows: _salesRows,
-  date,
-  paymentMap,
-}: {
-  shiftRows: ShiftRow[];
-  snapshotRows: SnapshotRow[];
-  salesRows: SalesRow[];
-  date: string;
-  paymentMap: Map<string, string>;
-}) {
-  const [copied, setCopied] = React.useState(false);
-  // Un swap de POS laisse des lignes snapshot vides (nouveau store) à côté des
-  // vraies données (ancien store) — préférer un snapshot non vide.
-  const snapshot = (snapshotRows.find((r) => (r.receipt_count ?? 0) > 0) ?? snapshotRows[0]) ?? null;
-  // Aggregate ALL shifts of the day (a day can hold several shifts); the
-  // shared builder falls back to the snapshot when a shift is incoherent.
-  const allShifts = React.useMemo(
-    () => shiftRows.flatMap((r) => (Array.isArray(r.shifts) ? r.shifts : []) as Record<string, unknown>[]),
-    [shiftRows],
-  );
-
-  const { values, warning } = React.useMemo(
-    () => buildAccountingValuesFromShifts(allShifts, snapshot, date, paymentMap),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allShifts, snapshotRows, date, paymentMap],
-  );
-  const hasAnyData = Boolean(allShifts.length > 0 || snapshot);
-
-  const handleCopy = async () => {
-    const line = (VISIBLE_COLUMNS as unknown as string[]).map((c) => values[c] ?? "").join("\t");
-    try {
-      await navigator.clipboard.writeText(line);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // fallback: create textarea
-      const ta = document.createElement("textarea");
-      ta.value = line;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    }
-  };
-
-  if (!hasAnyData) {
-    return (
-      <div className="rounded border border-dashed border-[var(--line)] bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">
-        No shift/snapshot to build the accounting line. Sync the day first.
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      {warning && (
-        <div className="rounded border border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2 text-xs text-[var(--warn)]">
-          ⚠️ {warning}
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={handleCopy} className="gap-1.5">
-          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-          {copied ? "copied" : "copy"}
-        </Button>
-        <span className="text-xs font-mono tabular-nums text-[var(--fg-3)]">{formatDateDDMMYYYY(date)}</span>
-      </div>
-      <div className="overflow-auto rounded border border-[var(--line)]">
-        <table className="w-full border-collapse text-xs">
-          <thead>
-            <tr className="bg-[var(--bg-2)] text-[10px] uppercase tracking-wide text-[var(--fg-4)]">
-              {(VISIBLE_COLUMNS as unknown as string[]).map((c) => (
-                <th key={c} className={`whitespace-nowrap px-2 py-1.5 text-left font-medium ${COMPUTED_COLS.has(c) ? "bg-[var(--line-2)] text-[var(--fg-4)]" : ""}`} title={c}>
-                  {COLUMN_LABELS[c] ?? c}
-                  {COMPUTED_COLS.has(c) ? " *" : ""}
-                </th>
-              ))}
-            </tr>
-            <tr className="bg-[var(--bg-2)] text-[10px] text-[var(--fg-4)]">
-              {(VISIBLE_COLUMNS as unknown as string[]).map((c) => (
-                <th key={`${c}-key`} className="whitespace-nowrap px-2 pb-1 pt-0 text-left font-mono font-normal normal-case tracking-normal">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-t border-[var(--line)] bg-[var(--surface)]">
-              {(VISIBLE_COLUMNS as unknown as string[]).map((c) => {
-                const v = values[c];
-                const isComputed = COMPUTED_COLS.has(c);
-                const isEmpty = v === "";
-                return (
-                  <td
-                    key={c}
-                    className={`whitespace-nowrap px-2 py-1.5 font-mono tabular-nums ${isComputed ? "bg-[var(--bg-2)] text-[var(--fg-4)]" : isEmpty ? "text-[var(--fg-4)]" : "text-[var(--fg)] font-medium"}`}
-                  >
-                    {isEmpty ? "—" : v}
-                  </td>
-                );
-              })}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
   const [date, setDate] = React.useState<string>(() => initialDate ?? bangkokYesterday());
   const [selectedStore, setSelectedStore] = React.useState<string | null>(null);
@@ -659,6 +279,13 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
   const [syncing, setSyncing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [paymentMap, setPaymentMap] = React.useState<Map<string, string>>(new Map());
+  // Tickets du jour (loyverse_receipts) — filtre type de paiement pour la
+  // table et l'export.
+  const [tickets, setTickets] = React.useState<TicketRow[]>([]);
+  const [ticketsLoading, setTicketsLoading] = React.useState(false);
+  const [ticketsError, setTicketsError] = React.useState<string | null>(null);
+  const [paymentFilter, setPaymentFilter] = React.useState<string | null>(null);
+  const [ticketsRefresh, setTicketsRefresh] = React.useState(0);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -746,12 +373,49 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
   }, [shops, selectedStore, shiftRows, salesRows, snapshotRows]);
   const shiftForStore = React.useMemo(() => (storeFilter ? shiftRows.filter((r) => storeFilter.has(r.store_id)) : []), [shiftRows, storeFilter]);
   const salesForStore = React.useMemo(() => (storeFilter ? salesRows.filter((r) => storeFilter.has(r.store_id)) : []), [salesRows, storeFilter]);
-  const snapshotForStore = React.useMemo(() => (storeFilter ? snapshotRows.filter((r) => storeFilter.has(r.store_id)) : []), [snapshotRows, storeFilter]);
   const hasShift = shiftForStore.length > 0;
   const hasSales = salesForStore.length > 0;
   const isArchived = hasShift && hasSales;
   const selectedShop = shops.find((s) => s.key === selectedStore) ?? null;
   const totalShifts = shiftForStore.reduce((s, r) => s + (r.shift_count ?? r.shifts.length), 0);
+
+  // Tickets du jour — lecture locale (loyverse_receipts, rempli par la sync),
+  // rechargés à chaque changement de jour/shop ou après une sync.
+  const storeIdsKey = React.useMemo(
+    () => (storeFilter ? Array.from(storeFilter).sort().join(",") : ""),
+    [storeFilter],
+  );
+  React.useEffect(() => {
+    if (!storeIdsKey) {
+      setTickets([]);
+      return;
+    }
+    let cancelled = false;
+    setTicketsLoading(true);
+    setTicketsError(null);
+    fetch(`/api/loyverse/day-tickets?date=${date}&stores=${encodeURIComponent(storeIdsKey)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (cancelled) return;
+        if (j.error) throw new Error(j.error);
+        setTickets((j.receipts as TicketRow[]) ?? []);
+      })
+      .catch((e) => !cancelled && setTicketsError(e instanceof Error ? e.message : String(e)))
+      .finally(() => !cancelled && setTicketsLoading(false));
+    return () => { cancelled = true; };
+  }, [date, storeIdsKey, ticketsRefresh]);
+
+  // ── Derived values for the KPI band, exports and reconciliation ──
+  const allShifts = React.useMemo(() => shiftForStore.flatMap((r) => r.shifts as ShiftLike[]), [shiftForStore]);
+  const salesSummary = React.useMemo(() => summarizeSales(allShifts), [allShifts]);
+  const shiftPayments = React.useMemo(() => summarizePayments(allShifts, paymentMap), [allShifts, paymentMap]);
+  const cashControl = React.useMemo(() => summarizeCashControl(allShifts), [allShifts]);
+  const cashMovements = React.useMemo(() => summarizeCashMovements(allShifts), [allShifts]);
+  const reconciliation = React.useMemo(() => reconcilePayments(tickets, shiftPayments, paymentMap), [tickets, shiftPayments, paymentMap]);
+  const anomaly = React.useMemo(() => detectDayShiftAnomalies(allShifts, date), [allShifts, date]);
+  const receiptCount = salesForStore.reduce((a, r) => a + (r.receipt_count ?? 0), 0);
+  const paymentTotal = shiftPayments.reduce((a, l) => a + l.amount, 0);
+  const shopLabel = selectedShop?.name ?? selectedStore ?? "";
 
   const handleSync = async () => {
     setSyncing(true);
@@ -761,6 +425,7 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Sync failed");
       await fetchAll(date);
+      setTicketsRefresh((n) => n + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -768,46 +433,70 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
     }
   };
 
+  // ── CSV exports (client-side, current day + shop + filters) ──
+  const exportTickets = () => {
+    if (tickets.length === 0) return;
+    downloadCsv(shiftFilename(date, shopLabel, "tickets"), buildTicketsCsv(tickets, { date, shop: shopLabel, paymentFilterId: paymentFilter, paymentMap }));
+  };
+  const exportSummary = () => {
+    downloadCsv(shiftFilename(date, shopLabel, "shift-summary"), buildShiftSummaryCsv({ date, shop: shopLabel, sales: salesSummary, payments: shiftPayments, cash: cashControl, movements: cashMovements }));
+  };
+  const exportReconciliation = () => {
+    if (reconciliation.length === 0) return;
+    downloadCsv(shiftFilename(date, shopLabel, "reconciliation"), buildReconciliationCsv(reconciliation));
+  };
+
   return (
     <div className="flex flex-col gap-4">
-      <Card style={{ overflow: "visible" }}>
-        <CardContent className="flex flex-col gap-3 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setDate((d) => addDays(d, -1))} className="px-2">
-              <ChevronLeftIcon className="size-4" />
-            </Button>
-            <SingleDatePicker value={date} onChange={setDate} />
-            <Button variant="secondary" size="sm" onClick={() => setDate((d) => addDays(d, 1))} disabled={date >= todayStr} className="px-2">
-              <ChevronRightIcon className="size-4" />
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => fetchAll(date)} disabled={loading}>
-              Recharger
-            </Button>
-            <Button size="sm" onClick={handleSync} disabled={syncing || loading}>
-              {syncing ? "Synchronisation…" : isArchived ? "Synchroniser" : "Synchroniser Loyverse"}
-            </Button>
-            <span className="ml-auto flex items-center gap-2 text-xs">
-              {isArchived ? <Pill tone="good" size="sm" dot>Archived</Pill> : date === todayStr ? <Pill tone="neutral" size="sm" dot>Open</Pill> : <Pill tone="warn" size="sm" dot>To sync</Pill>}
-              <span className="text-[var(--fg-4)]">{selectedShop ? selectedShop.name : "—"} · {date}</span>
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-1.5 border-t border-[var(--line)] pt-3">
-            <span className="text-xs font-medium text-[var(--fg-4)]">Shop</span>
-            <div className="flex flex-wrap gap-1.5">
-              {shops.length === 0 ? (
-                <span className="text-xs text-[var(--fg-4)]">Chargement shops…</span>
-              ) : (
-                <ShopSingleSelect
-                  options={shops.map((shop) => ({ id: shop.key, name: shop.name }))}
-                  value={selectedStore ?? ""}
-                  onChange={setSelectedStore}
-                />
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Toolbar — plain row, no card: same layout as the Sales module
+          (date nav + actions, shop pills, status hard right). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <DateNavGroup
+          onPrev={() => setDate((d) => addDays(d, -1))}
+          onNext={() => setDate((d) => addDays(d, 1))}
+          nextDisabled={date >= todayStr}
+        >
+          <SingleDatePicker value={date} onChange={setDate} />
+        </DateNavGroup>
+        <Button size="sm" onClick={handleSync} disabled={syncing || loading}>
+          {syncing ? "Synchronisation…" : isArchived ? "Synchroniser" : "Synchroniser Loyverse"}
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+            disabled={!hasShift && !hasSales}
+            aria-label="Exporter en CSV"
+          >
+            <DownloadIcon className="size-3.5" />
+            Export
+            <ChevronDownIcon className="size-3" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onClick={exportTickets} disabled={tickets.length === 0}>
+              Tickets du jour{paymentFilter ? " (filtre actif)" : ""} — CSV
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={exportSummary} disabled={!hasShift}>
+              Résumé du shift — CSV
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={exportReconciliation} disabled={reconciliation.length === 0}>
+              Rapprochement paiements — CSV
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {shops.length === 0 ? (
+          <span className="text-xs text-[var(--fg-4)]">Chargement shops…</span>
+        ) : (
+          <ShopSingleSelect
+            options={shops.map((shop) => ({ id: shop.key, name: shop.name }))}
+            value={selectedStore ?? ""}
+            onChange={setSelectedStore}
+          />
+        )}
+        <span className="ml-auto flex items-center gap-2 text-xs">
+          {isArchived ? <Pill tone="good" size="sm" dot>Archived</Pill> : date === todayStr ? <Pill tone="neutral" size="sm" dot>Open</Pill> : <Pill tone="warn" size="sm" dot>To sync</Pill>}
+          <span className="text-[var(--fg-4)]">{date}</span>
+        </span>
+      </div>
 
       {error && <div className="rounded-[var(--r-sm)] border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>}
 
@@ -831,196 +520,74 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
               <StoreIcon className="size-4 text-[var(--bronze)]" />
               <span className="capitalize">{selectedShop ? selectedShop.name : shiftForStore[0]?.account_key ?? salesForStore[0]?.account_key ?? "—"}</span>
               <span className="font-mono text-xs font-normal text-[var(--fg-4)]">· {date}</span>
-              <Pill tone={totalShifts ? "good" : "neutral"} size="sm" dot>{totalShifts} shifts</Pill>
+              <Pill tone={totalShifts ? "good" : "neutral"} size="sm" dot>{totalShifts} {totalShifts === 1 ? "shift" : "shifts"}</Pill>
               <span className="ml-auto text-xs font-normal text-[var(--fg-4)]">fetch {fmtDateTime(shiftForStore[0]?.fetched_at ?? salesForStore[0]?.fetched_at ?? null)}</span>
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <CollapsibleSection title="Accounting — line to copy" icon={<TableIcon className="size-3.5" />} defaultOpen>
-              <AccountingCopySection
-                shiftRows={shiftForStore}
-                snapshotRows={snapshotForStore}
-                salesRows={salesForStore}
-                date={date}
-                paymentMap={paymentMap}
-              />
-            </CollapsibleSection>
-            <CollapsibleSection title="Shift — summary" icon={<ClockIcon className="size-3.5" />} defaultOpen>
-              {shiftForStore.length === 0 || shiftForStore.every((r) => r.shifts.length === 0) ? (
+          <CardContent className="flex flex-col gap-4">
+            {/* KPI band — the four numbers this page exists to answer,
+                before any table: net, tickets, payments, cash gap. */}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-[var(--r-md)] bg-[var(--bg-2)] px-3 py-2.5 md:grid-cols-4">
+              <KpiBandItem label="Net du jour">
+                {salesSummary.net_sales === null ? "—" : fmtNum(salesSummary.net_sales)}
+              </KpiBandItem>
+              <KpiBandItem label="Tickets">{Math.round(receiptCount).toLocaleString("en-US")}</KpiBandItem>
+              <KpiBandItem label="Paiements">{fmtNum(paymentTotal)}</KpiBandItem>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[11px] text-[var(--fg-4)]">Écart caisse</span>
+                {cashControl.difference === null ? (
+                  <span className="font-mono text-sm font-medium tabular-nums text-[var(--fg-4)]">—</span>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className={`font-mono text-sm font-medium tabular-nums ${isZeroDiff(cashControl.difference) ? "text-[var(--good)]" : "text-[var(--bad)]"}`}
+                    >
+                      {fmtNum(cashControl.difference)}
+                    </span>
+                    <Pill tone={isZeroDiff(cashControl.difference) ? "good" : "bad"} size="sm" dot>
+                      {isZeroDiff(cashControl.difference) ? "OK" : "Mismatch"}
+                    </Pill>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {anomaly.warning && (
+              <div className="rounded border border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2 text-xs text-[var(--warn)]">
+                ⚠️ {anomaly.warning}
+              </div>
+            )}
+
+            <CollapsibleSection title="Résumé du shift" icon={<ClockIcon className="size-3.5" />} defaultOpen={false}>
+              {allShifts.length === 0 ? (
                 <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">Pas de shift Loyverse pour ce jour.</p>
               ) : (
                 <>
-                  {(() => {
-                    const all = shiftForStore.flatMap((r) => r.shifts as ShiftLike[]);
-                    const anomaly = detectDayShiftAnomalies(all, date);
-                    return anomaly.warning ? (
-                      <div className="rounded border border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2 text-xs text-[var(--warn)]">
-                        ⚠️ {anomaly.warning}
-                      </div>
-                    ) : null;
-                  })()}
-                  <ShiftSummary shifts={shiftForStore.flatMap((r) => r.shifts as ShiftLike[])} paymentMap={paymentMap} />
+                  <ShiftSummary shifts={allShifts} paymentMap={paymentMap} />
                   {totalShifts > 1 && (
                     <p className="px-1 text-[11px] text-[var(--fg-4)]">{totalShifts} shifts aggregated for this day.</p>
                   )}
                 </>
               )}
             </CollapsibleSection>
-            <CollapsibleSection title="Shift — raw detail" icon={<ClockIcon className="size-3.5" />} defaultOpen={false}>
-              {shiftForStore.length === 0 ? (
-                <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">Pas de shift Loyverse pour ce jour.</p>
-              ) : (
-                shiftForStore.flatMap((r) =>
-                  r.shifts.length === 0
-                    ? [<p key={r.date} className="rounded bg-[var(--bg-2)] px-2 py-2 text-xs text-[var(--fg-4)]">Aucun shift ce jour.</p>]
-                    : r.shifts.map((s, idx) => {
-                        const cleaned = cleanShift(s as Record<string, unknown>, paymentMap);
-                        return (
-                          <div key={(s.id as string) ?? `${r.date}-${idx}`}>
-                            <RenderValue value={cleaned} />
-                          </div>
-                        );
-                      }),
-                )
-              )}
-            </CollapsibleSection>
-            <CollapsibleSection title="Sales by category" icon={<TagIcon className="size-3.5" />} defaultOpen>
-              <SalesCategoryBlock rows={salesForStore} />
-            </CollapsibleSection>
-            <CollapsibleSection title="Sales by item" icon={<PackageIcon className="size-3.5" />} defaultOpen>
-              <SalesItemBlock rows={salesForStore} />
+
+            <CollapsibleSection title="Tickets" icon={<ReceiptTextIcon className="size-3.5" />} defaultOpen={false}>
+              <ShiftTicketsSection
+                date={date}
+                tickets={tickets}
+                loading={ticketsLoading}
+                error={ticketsError}
+                paymentMap={paymentMap}
+                shiftPayments={shiftPayments}
+                paymentFilter={paymentFilter}
+                onPaymentFilterChange={setPaymentFilter}
+                onSync={handleSync}
+                syncing={syncing}
+              />
             </CollapsibleSection>
           </CardContent>
         </Card>
       )}
-      <ChallengesPreviewCard month={date.slice(0, 7)} />
     </div>
-  );
-}
-
-function ChallengesPreviewCard({ month }: { month: string }) {
-  const [rows, setRows] = React.useState<
-    { location_id: string; location_name: string; proposed_entry_count: number; proposed_snacks_sold: number; existing_entry_count: number | null; existing_snacks_sold: number | null; unmapped?: boolean }[]
-  >([]);
-  const [unmapped, setUnmapped] = React.useState<typeof rows>([]);
-  const [loading, setLoading] = React.useState(false);
-  const [syncing, setSyncing] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [result, setResult] = React.useState<string | null>(null);
-  const refresh = React.useCallback(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    fetch(`/api/loyverse/challenges-preview?month=${month}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((j) => {
-        if (cancelled) return;
-        if (j.error) throw new Error(j.error);
-        setRows((j.preview as typeof rows) ?? []);
-        setUnmapped((j.unmapped as typeof rows) ?? []);
-      })
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => !cancelled && setLoading(false));
-    return () => { cancelled = true; };
-  }, [month]);
-  React.useEffect(() => {
-    const cleanup = refresh();
-    return cleanup;
-  }, [refresh]);
-  const handleFill = async (force: boolean) => {
-    setSyncing(true);
-    setError(null);
-    setResult(null);
-    try {
-      const res = await fetch("/api/loyverse/challenges-write", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ month, dryRun: false, force }) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? "Write failed");
-      setResult(`${j.location_upserted} shop(s) filled, ${j.location_skipped} already OK, ${j.location_exists_overwritten ?? 0} existing skipped (force=false)`);
-      await new Promise((r) => setTimeout(r, 300));
-      refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <TagIcon className="size-4 text-[var(--bronze)]" /> Challenges — prefill {month}
-          <span className="ml-auto text-xs font-normal text-[var(--fg-4)]">entries = TICKETS · snacks = SNACKS / Animal food (Samui A ENTRY included)</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => handleFill(false)} disabled={syncing || loading}>
-            {syncing ? "Remplissage…" : "Remplir Challenges"}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => handleFill(true)} disabled={syncing || loading}>
-            Force (overwrite)
-          </Button>
-          <span className="text-xs text-[var(--fg-4)]">100% Loyverse source — the daily CRON overwrites (force=true), owner override via Challenges</span>
-          {result && <span className="ml-auto text-xs font-medium text-[var(--good)]">{result}</span>}
-        </div>
-        <p className="text-xs text-[var(--fg-4)]">Compare Loyverse (month tickets/snacks) vs consolidated <code>challenge_counters</code>.</p>
-        {loading ? (
-          <div className="h-20 animate-pulse rounded bg-[var(--line-2)]" />
-        ) : error ? (
-          <div className="rounded bg-[var(--bad-soft)] px-3 py-2 text-xs text-[var(--bad)]">{error}</div>
-        ) : rows.length === 0 ? (
-          <p className="rounded bg-[var(--bg-2)] px-3 py-6 text-center text-xs text-[var(--fg-4)]">No Loyverse data for {month}.</p>
-        ) : (
-          <>
-            <div className="overflow-auto rounded border border-[var(--line)]">
-              <table className="w-full text-xs">
-                <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
-                  <tr><th className="px-2 py-1.5 text-left">Shop</th><th className="px-2 py-1.5 text-right">Entries (Loyverse)</th><th className="px-2 py-1.5 text-right">Entries (current)</th><th className="px-2 py-1.5 text-right">Snacks (Loyverse)</th><th className="px-2 py-1.5 text-right">Snacks (current)</th></tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const ecDiff = r.existing_entry_count !== null && r.proposed_entry_count !== r.existing_entry_count;
-                    const ssDiff = r.existing_snacks_sold !== null && r.proposed_snacks_sold !== r.existing_snacks_sold;
-                    return (
-                      <tr key={r.location_id} className="border-t border-[var(--line)]">
-                        <td className="px-2 py-1.5 font-medium">{r.location_name}</td>
-                        <td className={`px-2 py-1.5 text-right font-mono tabular-nums ${ecDiff ? "bg-[var(--warn-soft)]" : ""}`}>{r.proposed_entry_count}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular-nums text-[var(--fg-4)]">{r.existing_entry_count ?? "—"}</td>
-                        <td className={`px-2 py-1.5 text-right font-mono tabular-nums ${ssDiff ? "bg-[var(--warn-soft)]" : ""}`}>{r.proposed_snacks_sold}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular-nums text-[var(--fg-4)]">{r.existing_snacks_sold ?? "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {unmapped.length > 0 && (
-              <div className="rounded border border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2">
-                <p className="text-xs font-semibold text-[var(--warn)]">Unmapped shops detected — likely Silom here:</p>
-                <div className="mt-1 overflow-auto rounded border border-[var(--line)] bg-white">
-                  <table className="w-full text-xs">
-                    <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
-                      <tr><th className="px-2 py-1 text-left">Loyverse store</th><th className="px-2 py-1 text-right">Entries</th><th className="px-2 py-1 text-right">Snacks</th></tr>
-                    </thead>
-                    <tbody>
-                      {unmapped.map((r) => (
-                        <tr key={r.location_id} className="border-t border-[var(--line)]">
-                          <td className="px-2 py-1 font-mono text-[11px]">{r.location_name}</td>
-                          <td className="px-2 py-1 text-right font-mono">{r.proposed_entry_count}</td>
-                          <td className="px-2 py-1 text-right font-mono">{r.proposed_snacks_sold}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="mt-1 text-[11px] text-[var(--fg-4)]">Ajoute le <code>loyverse_store_id</code> dans <code>locations</code> pour ce shop (via Admin → Locations ou SQL) puis resync.</p>
-              </div>
-            )}
-          </>
-        )}
-        <p className="text-[11px] text-[var(--fg-4)]">Yellow = gap with the current entry. Nothing is written for now — tell me if the numbers look right and I will wire the auto-fill.</p>
-      </CardContent>
-    </Card>
   );
 }

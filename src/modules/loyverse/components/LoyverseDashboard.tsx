@@ -10,17 +10,19 @@ import { PillButton } from "@/components/ui/pill-button";
 import { KpiStat } from "@/components/ui/kpi-stat";
 import { cn } from "@/lib/utils";
 import { RefreshCwIcon, ClockIcon, HistoryIcon, BarChart3Icon, LayoutDashboardIcon, PieChartIcon, StoreIcon, type LucideIcon } from "lucide-react";
-import { DateRangePicker, ShopMultiSelect } from "@/components/ui/filters";
+import { DateRangePicker, ShopMultiSelect, DateNavGroup } from "@/components/ui/filters";
 import { ControlledTabs, type ControlledTab } from "@/components/ui/module-tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
 import { bangkokNow, toBangkokDate } from "@/lib/dates";
 import { fmtTHB, fmtInt, fmtPct } from "../lib/format";
 import { PaymentDonut } from "./PaymentDonut";
 
-import { bangkokToday, parseDay, capitalizeShop } from "@/lib/loyverse/dates";
+import { bangkokToday, parseDay, capitalizeShop, addDays } from "@/lib/loyverse/dates";
 import { groupStoresByLocation, type GroupedStore } from "@/modules/loyverse/lib/group-stores";
 import { EntriesDrinksModal } from "./EntriesDrinksModal";
 import { AnalysisPanel } from "./AnalysisPanel";
+import { ShiftsPreview } from "./ShiftsPreview";
+import { bangkokYesterday } from "@/lib/dates";
 
 function daysBetween(from: string, to: string): number {
   const a = parseDay(from);
@@ -297,6 +299,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
       ...(isOwner
         ? [{ value: "analysis", label: "Analysis", icon: BarChart3Icon, visibilityKey: "tab:loyverse.analysis" }]
         : []),
+      { value: "shifts", label: "Shifts (veille)", icon: ClockIcon, visibilityKey: "tab:loyverse.shifts" },
     ],
     [isOwner],
   );
@@ -306,6 +309,11 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
   });
   const rangeDays = React.useMemo(() => daysBetween(dateRange.from, dateRange.to), [dateRange]);
   const effectiveEnd = dateRange.to;
+  /* Day navigation: shift the WHOLE range by ±1 day (day-by-day use is the
+     main scene; ranges keep their length). */
+  const shiftRange = React.useCallback((delta: number) => {
+    setDateRange((r) => ({ from: addDays(r.from, delta), to: addDays(r.to, delta) }));
+  }, []);
   const [selectedStores, setSelectedStores] = React.useState<string[]>([]);
   // A shop filter is active = at least one shop explicitly picked (All shops
   // is the module's default state, nothing picked).
@@ -907,13 +915,16 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
               <span className="ui-breadcrumb-sep" aria-hidden> / </span>
             </li>
             <li>
-              <span aria-current="page">{activeTab === "analysis" ? "Analysis" : "Dashboard"}</span>
+              <span aria-current="page">
+                {activeTab === "analysis" ? "Analysis" : activeTab === "shifts" ? "Shifts (veille)" : "Dashboard"}
+              </span>
             </li>
           </ol>
         </nav>
         <ControlledTabs tabs={tabs} value={activeTab} onChange={setActiveTab} ariaLabel="Sales module" />
       </header>
       {activeTab === "analysis" && <AnalysisPanel key={`ana-${canSync}`} canSync={canSync} />}
+      {activeTab === "shifts" && <ShiftsPreview initialDate={bangkokYesterday()} />}
       {activeTab === "dashboard" && (<>
       {/* Static action row — deliberately OUTSIDE the sticky bar: the status
           and the sync buttons never pin and never animate, they just scroll
@@ -923,8 +934,20 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
           height never changes. */}
       <div ref={actionRowRef} className="-mb-4 flex flex-wrap items-center gap-2">
         <div className={shopFilterActive ? "invisible" : undefined}>
-          <DateRangePicker value={dateRange} onChange={(range) => setDateRange(range)} today={bangkokToday()} />
+          <DateNavGroup
+            onPrev={() => shiftRange(-1)}
+            onNext={() => shiftRange(1)}
+            nextDisabled={dateRange.to >= bangkokToday()}
+          >
+            <DateRangePicker value={dateRange} onChange={(range) => setDateRange(range)} today={bangkokToday()} />
+          </DateNavGroup>
         </div>
+        {canSync && (
+          <Button onClick={handleSync} disabled={syncing || syncingEntriesDrinks} size="default">
+            <RefreshCwIcon className={cn("size-3.5", syncing && "animate-spin")} />
+            {syncing ? "Syncing…" : "Sync Loyverse"}
+          </Button>
+        )}
         <div className="ml-auto flex items-center gap-2">
           {lastRun && lastRunAt && (
             /* Quiet status: date only when the sync did not happen today
@@ -938,12 +961,6 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
             <Button onClick={() => setEntriesDrinksOpen(true)} disabled={syncing || syncingEntriesDrinks} variant="outline">
               <HistoryIcon className="size-3.5" />
               Entrées & Drinks
-            </Button>
-          )}
-          {canSync && (
-            <Button onClick={handleSync} disabled={syncing || syncingEntriesDrinks} size="default">
-              <RefreshCwIcon className={cn("size-3.5", syncing && "animate-spin")} />
-              {syncing ? "Syncing…" : "Sync Loyverse"}
             </Button>
           )}
         </div>
@@ -1000,7 +1017,13 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
             style={{ y: dateY }}
             className={cn("relative z-10 self-start", !shopFilterActive && "invisible")}
           >
-            <DateRangePicker value={dateRange} onChange={(range) => setDateRange(range)} today={bangkokToday()} />
+            <DateNavGroup
+              onPrev={() => shiftRange(-1)}
+              onNext={() => shiftRange(1)}
+              nextDisabled={dateRange.to >= bangkokToday()}
+            >
+              <DateRangePicker value={dateRange} onChange={(range) => setDateRange(range)} today={bangkokToday()} />
+            </DateNavGroup>
           </motion.div>
           {/* flex-1 basis-0 keeps the pills on the date's line at every width
               (they re-wrap internally, never drop below it); the x offset
