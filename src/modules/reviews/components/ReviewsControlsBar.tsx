@@ -103,7 +103,7 @@ export function ReviewsControlsBar({
               onClick={() => onBulkConfirm(fiveInDisplay, "5★")}
               disabled={bulkSending}
               size="sm"
-              style={{ background: "var(--good)", color: "#fff" }}
+              style={{ background: "var(--good-soft)", color: "var(--good)", borderColor: "var(--good)" }}
             >
               Send all {fiveInDisplay.length} (5★)
             </Button>
@@ -113,7 +113,7 @@ export function ReviewsControlsBar({
               onClick={() => onBulkConfirm(fourInDisplay, "4★")}
               disabled={bulkSending}
               size="sm"
-              style={{ background: "var(--warn-soft)", color: "var(--warn)" }}
+              style={{ background: "var(--warn-soft)", color: "var(--warn)", borderColor: "var(--warn)" }}
             >
               Send all {fourInDisplay.length} (4★)
             </Button>
@@ -122,7 +122,7 @@ export function ReviewsControlsBar({
             onClick={() => onBulkConfirm(attentionWithRepliesInDisplay, "1–3★")}
             disabled={bulkSending || attentionWithRepliesInDisplay.length === 0}
             size="sm"
-            style={{ background: "var(--bad-soft)", color: "var(--bad)" }}
+            style={{ background: "var(--bad-soft)", color: "var(--bad)", borderColor: "var(--bad)" }}
           >
             Send all {attentionWithRepliesInDisplay.length} (1–3★)
           </Button>
@@ -134,7 +134,7 @@ export function ReviewsControlsBar({
           onClick={() => onBulkConfirm(fiveDisplayed, "5★")}
           disabled={bulkSending}
           size="sm"
-          style={{ background: "var(--good)", color: "#fff" }}
+          style={{ background: "var(--good-soft)", color: "var(--good)", borderColor: "var(--good)" }}
         >
           Send all {fiveDisplayed.length} replies
         </Button>
@@ -144,7 +144,7 @@ export function ReviewsControlsBar({
           onClick={() => onBulkConfirm(fourDisplayed, "4★")}
           disabled={bulkSending}
           size="sm"
-          style={{ background: "var(--warn-soft)", color: "var(--warn)" }}
+          style={{ background: "var(--warn-soft)", color: "var(--warn)", borderColor: "var(--warn)" }}
         >
           Send all {fourDisplayed.length} replies
         </Button>
@@ -155,7 +155,7 @@ export function ReviewsControlsBar({
             onClick={() => onBulkConfirm(attentionWithRepliesInDisplay, "1–3★")}
             disabled={bulkSending || attentionWithRepliesInDisplay.length === 0}
             size="sm"
-            style={{ background: "var(--bad-soft)", color: "var(--bad)" }}
+            style={{ background: "var(--bad-soft)", color: "var(--bad)", borderColor: "var(--bad)" }}
           >
             Send all {attentionWithRepliesInDisplay.length} replies
           </Button>

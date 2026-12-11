@@ -17,7 +17,7 @@ export default async function SchedulingLayout({ children }: { children: React.R
   ]);
   if (!visible || !hasModuleAccess(permissions, "schedules")) redirect("/home");
   return (
-    <div className="sch">
+    <div className="sch flex flex-col gap-6">
       <SchedulingTabNav isOwner={isOperationalAdmin(session.user.role)} />
       {children}
     </div>

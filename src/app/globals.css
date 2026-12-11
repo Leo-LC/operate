@@ -665,7 +665,11 @@
   }
 
   /* Modules that render the shared module header inside a gapped shell: the
-     header's own margin would double the spacing — zero it. */
+     header's own margin would double the spacing — zero it.
+     ⚠ .app-shell is the WHOLE dashboard shell (sidebar + main), so this rule
+     zeroes every module header app-wide. Modules whose wrapper has no flex
+     gap (e.g. .revs, .sch, .challenges) must add `flex flex-col gap-6`
+     themselves or their page content sits glued to the tabs. */
   .app-shell .ui-module-header,
   .acc .ui-module-header,
   .att .ui-module-header,
@@ -800,6 +804,8 @@
     --ui-negative-soft: #fbebe8;
     --ui-warn: #8a5a17;
     --ui-warn-soft: #fbf3e4;
+    /* Star ratings are a scale, not a status — muted amber in both themes. */
+    --ui-star: #c28a1d;
 
     /* Per-shop identity pigments (src/lib/shop-colors.ts) — muted "mineral"
        hues calibrated for the warm paper background. The .dark block below
@@ -931,6 +937,7 @@
     --ui-negative-soft: #2a1513;
     --ui-warn: #e3b06a;
     --ui-warn-soft: #2a2114;
+    --ui-star: #e3b06a;
 
     /* Shop pigments, graphite calibration — the same keys lifted toward
        pastel so small dots and 1px edge lights stay visible on dark panels. */

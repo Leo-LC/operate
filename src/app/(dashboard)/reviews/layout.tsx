@@ -21,7 +21,7 @@ export default async function ReviewsLayout({ children }: { children: React.Reac
   const role = session.user?.role;
 
   return (
-    <div className="revs">
+    <div className="revs flex flex-col gap-6">
       <ReviewsTabNav role={role} />
       {children}
     </div>

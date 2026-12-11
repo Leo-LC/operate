@@ -414,18 +414,9 @@
 
 .revs-stars svg[data-on="true"] {
   fill: currentColor;
-}
-
-.revs-stars[data-tone="positive"] svg[data-on="true"] {
-  color: var(--ui-positive);
-}
-
-.revs-stars[data-tone="warn"] svg[data-on="true"] {
-  color: var(--ui-warn);
-}
-
-.revs-stars[data-tone="negative"] svg[data-on="true"] {
-  color: var(--ui-negative);
+  /* Rating scale, not status: stars are always amber (—ui-star), whatever
+     the tone — green/red stars read as status and fight the accent. */
+  color: var(--ui-star);
 }
 
 /* ── Empty and inline states ─────────────────────────────────────────────── */

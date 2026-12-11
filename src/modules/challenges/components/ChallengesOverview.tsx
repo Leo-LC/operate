@@ -1119,26 +1119,30 @@ function LocationCard({
                 </button>
               )}
             </div>
+            {/* Sales-target track. The overflow-hidden lives on the inner
+                track so the on-track needle can overshoot it vertically. */}
             <div
-              className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--bg-2)]"
+              className="relative mt-1.5"
               role="progressbar"
               aria-label="Sales target progression"
               aria-valuenow={Math.round(progressRatio * 100)}
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              {threshold !== null && ratio !== null && (
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${Math.round(progressRatio * 100)}%`,
-                    background: unlocked ? "var(--good)" : "var(--fg-3)",
-                  }}
-                />
-              )}
+              <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-2)]">
+                {threshold !== null && ratio !== null && (
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${Math.round(progressRatio * 100)}%`,
+                      background: unlocked ? "var(--good)" : "var(--fg-3)",
+                    }}
+                  />
+                )}
+              </div>
               {onTrack && (
                 <div
-                  className="absolute inset-y-0 w-[2px] -translate-x-1/2 rounded-full bg-[var(--fg-2)]"
+                  className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-full bg-[var(--fg)]"
                   style={{ left: `${onTrack.ratio * 100}%` }}
                   aria-hidden="true"
                   title={`On track — ≈ ${Math.round(onTrack.expectedAmount).toLocaleString()} ฿ of the target by today (day ${onTrack.day}/${onTrack.daysInMonth})`}
