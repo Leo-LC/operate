@@ -407,36 +407,8 @@ export function DashboardClient({ user }: DashboardClientProps) {
                   </div>
                 </div>
 
-                {/* Controls bar sits above the two-column grid so it spans
-                    the full width and the filter rail aligns with the first
-                    review card. */}
-                <ReviewsControlsBar
-                  displayCount={
-                    allRatingsMode
-                      ? displayedChronological.length
-                      : fiveDisplayed.length + fourDisplayed.length + attentionDisplayed.length
-                  }
-                  sortOrder={sortOrder}
-                  onSortToggle={() => setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
-                  displayLimit={displayLimit}
-                  onLimitChange={setDisplayLimit}
-                  allRatingsMode={allRatingsMode}
-                  singleRatingMode={singleRatingMode}
-                  bulkSending={bulkSending}
-                  fiveAllowBulk={!!ratingRules[5]?.allowBulk}
-                  fourAllowBulk={!!ratingRules[4]?.allowBulk}
-                  activeRatings={filters.ratings}
-                  fiveInDisplay={fiveInDisplay}
-                  fourInDisplay={fourInDisplay}
-                  attentionWithRepliesInDisplay={attentionWithRepliesInDisplay}
-                  fiveDisplayed={fiveDisplayed}
-                  fourDisplayed={fourDisplayed}
-                  onBulkConfirm={openBulkConfirm}
-                  onShuffleAll={shuffleAllTemplates}
-                  onCopyAll={handleCopyAllDisplayed}
-                  copyAllCount={displayedForCopy.length}
-                />
-
+                {/* Three-column layout: filters | reviews | actions. The
+                    action rail sits level with the review list on desktop. */}
                 <div className="revs-grid">
                   <ReviewsFilterPanel
                     filters={filters}
@@ -573,6 +545,31 @@ export function DashboardClient({ user }: DashboardClientProps) {
                   </p>
                 )}
                   </div>
+
+                  {/* Action rail: sort, template shuffle, copy, limit and the
+                      bulk send buttons — everything that acts on the
+                      displayed reviews, kept level with the list. */}
+                  <ReviewsControlsBar
+                    sortOrder={sortOrder}
+                    onSortToggle={() => setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
+                    displayLimit={displayLimit}
+                    onLimitChange={setDisplayLimit}
+                    allRatingsMode={allRatingsMode}
+                    singleRatingMode={singleRatingMode}
+                    bulkSending={bulkSending}
+                    fiveAllowBulk={!!ratingRules[5]?.allowBulk}
+                    fourAllowBulk={!!ratingRules[4]?.allowBulk}
+                    activeRatings={filters.ratings}
+                    fiveInDisplay={fiveInDisplay}
+                    fourInDisplay={fourInDisplay}
+                    attentionWithRepliesInDisplay={attentionWithRepliesInDisplay}
+                    fiveDisplayed={fiveDisplayed}
+                    fourDisplayed={fourDisplayed}
+                    onBulkConfirm={openBulkConfirm}
+                    onShuffleAll={shuffleAllTemplates}
+                    onCopyAll={handleCopyAllDisplayed}
+                    copyAllCount={displayedForCopy.length}
+                  />
                 </div>
               </>
             ) : (

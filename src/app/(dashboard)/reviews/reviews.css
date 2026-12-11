@@ -84,7 +84,8 @@
 
 .revs-grid {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  /* filters | reviews | action rail */
+  grid-template-columns: 248px minmax(0, 1fr) 196px;
   gap: 16px;
   align-items: start;
 }
@@ -339,44 +340,48 @@
   outline-offset: 2px;
 }
 
-/* ── List controls (sort / limit / bulk send) ────────────────────────────── */
+/* ── Action rail (sort / shuffle / copy / limit / bulk send) ──────────────── */
 
-.revs-controls {
+.revs-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 12px;
-  min-width: 0;
-}
-
-.revs-controls-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
+  align-self: start;
+  /* Stays visible while the (long) review list scrolls. */
+  position: sticky;
+  top: 16px;
   min-width: 0;
 }
 
-.revs-controls-count {
-  font-size: var(--ui-text-sm);
-  color: var(--ui-fg-3);
-  white-space: nowrap;
+.revs-actions > button {
+  max-width: 100%;
 }
 
-.revs-controls-label {
-  font-size: var(--ui-text-sm);
-  color: var(--ui-fg-3);
-}
-
-.revs-controls-limit {
-  display: inline-flex;
+.revs-limit-field {
+  display: flex;
   align-items: center;
   gap: 6px;
-  flex: 0 0 auto;
+  padding: 2px 0;
+  min-width: 0;
 }
 
-.revs-controls .revs-limit {
+.revs-limit-label {
+  font-size: var(--ui-text-caption);
+  color: var(--ui-fg-3);
+}
+
+.revs-limit-field .revs-limit {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.revs-actions-sep {
+  height: var(--ui-line-width);
+  background: var(--ui-line);
+  margin: 2px 0;
+}
+
+.revs-limit {
   height: 24px;
   border-radius: var(--ui-radius-sm);
   border: var(--ui-line-width) solid var(--ui-control-line);
@@ -387,12 +392,10 @@
   cursor: pointer;
 }
 
-.revs-controls .revs-limit:focus-visible {
+.revs-limit:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
-}
-
-/* ── Review cards ────────────────────────────────────────────────────────── */
+}/* ── Review cards ────────────────────────────────────────────────────────── */
 
 .revs-review {
   border-radius: var(--ui-radius);
@@ -891,6 +894,25 @@
 @media (max-width: 900px) {
   .revs-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Stacked: filters → action row → reviews. The rail flows back to a
+     horizontal, wrapping toolbar and stops being sticky. */
+  .revs-grid .revs-actions {
+    order: 2;
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .revs-grid .revs-list {
+    order: 3;
+  }
+
+  .revs-actions-sep {
+    display: none;
   }
 
   .revs-filter-panel {

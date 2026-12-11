@@ -6,7 +6,6 @@ import type { ReviewWithLocation } from "@/types/review";
 const LIMIT_OPTIONS = [10, 25, 50, 100] as const;
 
 interface ReviewsControlsBarProps {
-  displayCount: number;
   sortOrder: "desc" | "asc";
   onSortToggle: () => void;
   displayLimit: number | null;
@@ -14,7 +13,7 @@ interface ReviewsControlsBarProps {
   allRatingsMode: boolean;
   singleRatingMode: boolean;
   bulkSending: boolean;
-  /** Re-roll every template draft in view (top-level, next to Send all). */
+  /** Re-roll every template draft in view (action rail). */
   onShuffleAll: () => void;
   /** Copy every displayed review in the paste-ready format (optional). */
   onCopyAll?: () => void;
@@ -31,8 +30,14 @@ interface ReviewsControlsBarProps {
   onBulkConfirm: (list: ReviewWithLocation[], label: string) => void;
 }
 
+/**
+ * Vertical action rail sitting to the right of the review list (desktop):
+ * sort → shuffle templates → copy → display limit, then the bulk send
+ * buttons. Every control acts on the reviews currently displayed, so they
+ * all live together. On phones the rail flows back to a horizontal,
+ * wrapping row above the list (see .revs-actions in reviews.css).
+ */
 export function ReviewsControlsBar({
-  displayCount,
   sortOrder,
   onSortToggle,
   displayLimit,
@@ -54,70 +59,67 @@ export function ReviewsControlsBar({
   copyAllCount = 0,
 }: ReviewsControlsBarProps) {
   return (
-    <div className="revs-controls">
-      <div className="revs-controls-group">
-        <span className="revs-controls-count">
-          Reply to {displayCount} reviews
+    <aside className="revs-actions" aria-label="Review list actions">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={onSortToggle}
+      >
+        <ArrowUpDownIcon className="size-4" />
+        <span style={{ fontSize: 12 }}>
+          {sortOrder === "desc" ? "Newest first" : "Oldest first"}
         </span>
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={onShuffleAll}
+        disabled={bulkSending}
+        aria-label="Replace every template draft in view with a random template"
+      >
+        <ShuffleIcon className="size-4" />
+        <span style={{ fontSize: 12 }}>Shuffle templates</span>
+      </Button>
+      {onCopyAll && copyAllCount > 0 && (
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          onClick={onSortToggle}
+          onClick={onCopyAll}
+          aria-label="Copy every displayed review in the paste-ready format"
         >
-          <ArrowUpDownIcon className="size-4" />
+          <CopyIcon className="size-4" />
           <span style={{ fontSize: 12 }}>
-            {sortOrder === "desc" ? "Newest first" : "Oldest first"}
+            Copy all ({copyAllCount.toLocaleString()})
           </span>
         </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onShuffleAll}
-          disabled={bulkSending}
-          aria-label="Shuffle all template replies to a random template"
+      )}
+      <label className="revs-limit-field">
+        <span className="revs-limit-label">Show</span>
+        <select
+          className="revs-limit"
+          value={displayLimit == null ? "all" : String(displayLimit)}
+          onChange={(e) => {
+            const value = e.target.value;
+            onLimitChange(value === "all" ? null : Number(value));
+          }}
+          aria-label="Select review display limit"
         >
-          <ShuffleIcon className="size-4" />
-          <span style={{ fontSize: 12 }}>Shuffle all</span>
-        </Button>
-        {onCopyAll && copyAllCount > 0 && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onCopyAll}
-            aria-label="Copy every displayed review in the paste-ready format"
-          >
-            <CopyIcon className="size-4" />
-            <span style={{ fontSize: 12 }}>
-              Copy all ({copyAllCount.toLocaleString()})
-            </span>
-          </Button>
-        )}
-        <span className="revs-controls-limit">
-          <span className="revs-controls-label">Limit:</span>
-          <select
-            className="revs-limit"
-            value={displayLimit == null ? "all" : String(displayLimit)}
-            onChange={(e) => {
-              const value = e.target.value;
-              onLimitChange(value === "all" ? null : Number(value));
-            }}
-            aria-label="Select review display limit"
-          >
-            {LIMIT_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-            <option value="all">All</option>
-          </select>
-        </span>
-      </div>
+          {LIMIT_OPTIONS.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+          <option value="all">All</option>
+        </select>
+      </label>
+
+      <div className="revs-actions-sep" role="presentation" />
 
       {allRatingsMode && (
-        <div className="revs-controls-group">
+        <>
           {fiveInDisplay.length > 0 && fiveAllowBulk && (
             <Button
               onClick={() => onBulkConfirm(fiveInDisplay, "5★")}
@@ -146,7 +148,7 @@ export function ReviewsControlsBar({
           >
             Send all {attentionWithRepliesInDisplay.length} (1–3★)
           </Button>
-        </div>
+        </>
       )}
 
       {singleRatingMode && activeRatings.has("five") && fiveDisplayed.length > 0 && fiveAllowBulk && (
@@ -180,6 +182,6 @@ export function ReviewsControlsBar({
             Send all {attentionWithRepliesInDisplay.length} replies
           </Button>
         )}
-    </div>
+    </aside>
   );
 }

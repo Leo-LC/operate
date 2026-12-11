@@ -53,6 +53,24 @@ describe("formatReviewForCopy", () => {
       formatReviewForCopy(review({ comment: "กาแฟแย่มาก" }))
     ).toBe("3 étoiles — Jean Dupont (กาแฟแย่มาก)");
   });
+
+  it("prefixes the shop title when available", () => {
+    expect(formatReviewForCopy(review({ locationTitle: "Samui" }))).toBe(
+      "Samui — 3 étoiles — Jean Dupont (Le café était froid.)"
+    );
+  });
+
+  it("keeps the shop prefix for star-only reviews", () => {
+    expect(
+      formatReviewForCopy(review({ locationTitle: "Samui", comment: undefined }))
+    ).toBe("Samui — 3 étoiles — Jean Dupont");
+  });
+
+  it("drops the shop segment when the title is blank", () => {
+    expect(formatReviewForCopy(review({ locationTitle: "  " }))).toBe(
+      "3 étoiles — Jean Dupont (Le café était froid.)"
+    );
+  });
 });
 
 describe("formatReviewsForCopy", () => {
