@@ -1,5 +1,5 @@
 "use client";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   DEFAULT_REPLY_CATEGORY_ID,
   STAR_ONLY_CATEGORY_ID,
@@ -91,34 +91,8 @@ export function useReviews({
   const DASHBOARD_STATE_KEY = dashboardStateStorageKey(email);
   const SELECTED_LOCATIONS_KEY = selectedLocationsStorageKey(email);
 
-  // Hydrate from localStorage so syncing isn't required every time you return
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (reviews.length > 0) return;
-    try {
-      const raw = window.localStorage.getItem(DASHBOARD_STATE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as {
-        reviews: ReviewWithLocation[];
-        replyDrafts: Record<string, string>;
-        replyCategories?: Record<string, ReplyCategoryId>;
-        timestamp: number;
-        configVersion?: number;
-      };
-      const maxAgeMs = 30 * 60 * 1000;
-      if (!parsed.timestamp || Date.now() - parsed.timestamp > maxAgeMs) return;
-      if (!Array.isArray(parsed.reviews) || parsed.reviews.length === 0) return;
-      setReviews(parsed.reviews);
-      setReplyDrafts(parsed.replyDrafts ?? {});
-      setReplyCategories(parsed.replyCategories ?? {});
-      const fromReviews = Array.from(new Set(parsed.reviews.map((r) => r.locationName)));
-      const saved = readSavedLocationIds(SELECTED_LOCATIONS_KEY);
-      const nextLoc = saved && saved.length > 0 ? new Set(saved) : new Set(fromReviews);
-      onLocationsReady?.(nextLoc);
-    } catch {
-      // ignore bad data
-    }
-  }, [reviews.length, DASHBOARD_STATE_KEY, SELECTED_LOCATIONS_KEY, onLocationsReady]);
+  /** Latest handleSynced, kept out of the hydration deps (assigned below). */
+  const handleSyncedRef = useRef<((data: ReviewWithLocation[]) => void) | null>(null);
 
   // If shared config changed since cached state, refresh auto-generated drafts
   useEffect(() => {
@@ -244,6 +218,74 @@ export function useReviews({
       onLocationsReady,
     ]
   );
+
+  // Hydrate on return so syncing isn't required every time you return:
+  // 1. localStorage snapshot (fast path, 30 min TTL, per browser);
+  // 2. server fallback — the unreplied reviews archived in `reviews_cache`
+  //    by the daily sync and by every inbox fetch — so coming back later,
+  //    on another device or after cleared storage still shows the inbox
+  //    without a manual re-fetch.
+  // (Placed after handleSynced: the ref assignment reads it.)
+  useEffect(() => {
+    handleSyncedRef.current = handleSynced;
+  }, [handleSynced]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (reviews.length > 0) return;
+
+    const tryLocal = (): boolean => {
+      try {
+        const raw = window.localStorage.getItem(DASHBOARD_STATE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw) as {
+          reviews: ReviewWithLocation[];
+          replyDrafts: Record<string, string>;
+          replyCategories?: Record<string, ReplyCategoryId>;
+          timestamp: number;
+          configVersion?: number;
+        };
+        const maxAgeMs = 30 * 60 * 1000;
+        if (!parsed.timestamp || Date.now() - parsed.timestamp > maxAgeMs) return false;
+        if (!Array.isArray(parsed.reviews) || parsed.reviews.length === 0) return false;
+        setReviews(parsed.reviews);
+        setReplyDrafts(parsed.replyDrafts ?? {});
+        setReplyCategories(parsed.replyCategories ?? {});
+        const fromReviews = Array.from(new Set(parsed.reviews.map((r) => r.locationName)));
+        const saved = readSavedLocationIds(SELECTED_LOCATIONS_KEY);
+        const nextLoc = saved && saved.length > 0 ? new Set(saved) : new Set(fromReviews);
+        onLocationsReady?.(nextLoc);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    if (tryLocal()) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const saved = readSavedLocationIds(SELECTED_LOCATIONS_KEY);
+        const qs =
+          saved && saved.length > 0 ? `?locations=${encodeURIComponent(saved.join(","))}` : "";
+        const res = await fetch(`/api/reviews/cached${qs}`);
+        if (!res.ok) return;
+        const json = (await res.json()) as { reviews?: ReviewWithLocation[] };
+        if (cancelled) return;
+        if (Array.isArray(json.reviews) && json.reviews.length > 0) {
+          handleSyncedRef.current?.(json.reviews);
+        }
+      } catch {
+        // offline or failed fetch — the empty state stays, Sync still works
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviews.length, DASHBOARD_STATE_KEY, SELECTED_LOCATIONS_KEY]);
 
   const handleReplySent = useCallback((reviewId: string) => {
     setReviews((prev) => prev.filter((r) => r.reviewId !== reviewId));

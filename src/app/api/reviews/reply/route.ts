@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getOrganizationAccessToken } from "@/lib/google-token";
+import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { REVIEWS_BASE } from "@/lib/constants";
 import { findAccountForLocation, getPreferredAccountId } from "@/lib/google-business";
 
@@ -51,6 +52,18 @@ export async function PUT(request: Request) {
           : `Reply failed with status ${res.status}.`;
       console.error("[reply] upstream error", { status: res.status, body: err });
       return Response.json({ error: message }, { status });
+    }
+
+    // Best-effort cache flip: mark the review replied in reviews_cache so the
+    // inbox's server-side fallback doesn't resurrect it on the next visit.
+    try {
+      const supabase = getSupabaseServerClient();
+      await supabase
+        .from("reviews_cache")
+        .update({ has_reply: true })
+        .eq("id", `accounts/${accountId}/${locationName}/reviews/${reviewId}`);
+    } catch {
+      // cache update is cosmetic — never fail the reply
     }
 
     return Response.json({ success: true });
