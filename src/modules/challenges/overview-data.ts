@@ -100,6 +100,11 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
   const [year, monthNum] = month.split("-").map(Number);
   const rangeStart = new Date(year, monthNum - 1, 1).toISOString();
   const rangeEnd = new Date(year, monthNum, 1).toISOString();
+  // [start, end) in plain YYYY-MM-DD — monthNum === 12 must roll the year over to YYYY+1-01-01.
+  const rangeStartDate = `${year}-${String(monthNum).padStart(2, "0")}-01`;
+  const nextYear = monthNum === 12 ? year + 1 : year;
+  const nextMonthNum = monthNum === 12 ? 1 : monthNum + 1;
+  const rangeEndDate = `${nextYear}-${String(nextMonthNum).padStart(2, "0")}-01`;
 
   const supabase = getSupabaseServerClient();
 
@@ -110,8 +115,8 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
         "location_id, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, sales_card_surcharge, exp_drinks_cash, exp_animals_cash, exp_makro_bank"
       )
       .eq("organization_id", DEFAULT_ORG_ID)
-      .gte("entry_date", `${year}-${String(monthNum).padStart(2, "0")}-01`)
-      .lt("entry_date", `${year}-${String(monthNum === 12 ? 1 : monthNum + 1).padStart(2, "0")}-01`),
+      .gte("entry_date", rangeStartDate)
+      .lt("entry_date", rangeEndDate),
     supabase
       .from("challenge_counters")
       .select("location_id, entry_count, snacks_sold")

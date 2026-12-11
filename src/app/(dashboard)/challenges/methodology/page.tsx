@@ -142,6 +142,12 @@ export default async function MethodologyPage() {
             It also scales the merch bonus: from Nov 2026, under 50% of the target pays nothing.
             Owners can edit a shop&apos;s target with the pencil button on its card.
           </Line>
+          <Note>
+            The formula above reads the daily entries table, but its sales columns are not
+            manual data: they are overwritten every day by the Loyverse sync (receipts →
+            snapshots → write-back). The numbers are therefore 100% Loyverse — the raw column
+            names are shown only for transparency.
+          </Note>
         </MetricCard>
       </Section>
 
