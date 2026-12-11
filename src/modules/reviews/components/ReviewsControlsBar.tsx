@@ -1,6 +1,6 @@
 "use client";
 import { Button } from "@/components/ui/button";
-import { ArrowUpDownIcon, ShuffleIcon } from "lucide-react";
+import { ArrowUpDownIcon, CopyIcon, ShuffleIcon } from "lucide-react";
 import type { ReviewWithLocation } from "@/types/review";
 
 const LIMIT_OPTIONS = [10, 25, 50, 100] as const;
@@ -16,6 +16,10 @@ interface ReviewsControlsBarProps {
   bulkSending: boolean;
   /** Re-roll every template draft in view (top-level, next to Send all). */
   onShuffleAll: () => void;
+  /** Copy every displayed review in the paste-ready format (optional). */
+  onCopyAll?: () => void;
+  /** Reviews included in the copy-all action (0 hides the button). */
+  copyAllCount?: number;
   fiveAllowBulk: boolean;
   fourAllowBulk: boolean;
   activeRatings: Set<string>;
@@ -46,6 +50,8 @@ export function ReviewsControlsBar({
   fourDisplayed,
   onBulkConfirm,
   onShuffleAll,
+  onCopyAll,
+  copyAllCount = 0,
 }: ReviewsControlsBarProps) {
   return (
     <div className="revs-controls">
@@ -75,6 +81,20 @@ export function ReviewsControlsBar({
           <ShuffleIcon className="size-4" />
           <span style={{ fontSize: 12 }}>Shuffle all</span>
         </Button>
+        {onCopyAll && copyAllCount > 0 && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onCopyAll}
+            aria-label="Copy every displayed review in the paste-ready format"
+          >
+            <CopyIcon className="size-4" />
+            <span style={{ fontSize: 12 }}>
+              Copy all ({copyAllCount.toLocaleString()})
+            </span>
+          </Button>
+        )}
         <span className="revs-controls-limit">
           <span className="revs-controls-label">Limit:</span>
           <select

@@ -313,6 +313,28 @@ export function DashboardClient({ user }: DashboardClientProps) {
     }
   }, [attentionSorted]);
 
+  /** Every review currently displayed (filters + limit respected), grouped
+   *  by the active mode — the copy-all input. */
+  const displayedForCopy = useMemo(
+    () =>
+      allRatingsMode
+        ? displayedChronological
+        : [...fiveDisplayed, ...fourDisplayed, ...attentionDisplayed],
+    [allRatingsMode, displayedChronological, fiveDisplayed, fourDisplayed, attentionDisplayed]
+  );
+
+  const handleCopyAllDisplayed = useCallback(async () => {
+    if (displayedForCopy.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(formatReviewsForCopy(displayedForCopy));
+      toast.success(
+        `Copied ${displayedForCopy.length} review${displayedForCopy.length === 1 ? "" : "s"}`
+      );
+    } catch {
+      toast.error("Failed to copy reviews");
+    }
+  }, [displayedForCopy]);
+
   const getCommentForMixedList = useCallback(
     (reviewId: string) => {
       const d = replyDrafts[reviewId];
@@ -385,6 +407,36 @@ export function DashboardClient({ user }: DashboardClientProps) {
                   </div>
                 </div>
 
+                {/* Controls bar sits above the two-column grid so it spans
+                    the full width and the filter rail aligns with the first
+                    review card. */}
+                <ReviewsControlsBar
+                  displayCount={
+                    allRatingsMode
+                      ? displayedChronological.length
+                      : fiveDisplayed.length + fourDisplayed.length + attentionDisplayed.length
+                  }
+                  sortOrder={sortOrder}
+                  onSortToggle={() => setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
+                  displayLimit={displayLimit}
+                  onLimitChange={setDisplayLimit}
+                  allRatingsMode={allRatingsMode}
+                  singleRatingMode={singleRatingMode}
+                  bulkSending={bulkSending}
+                  fiveAllowBulk={!!ratingRules[5]?.allowBulk}
+                  fourAllowBulk={!!ratingRules[4]?.allowBulk}
+                  activeRatings={filters.ratings}
+                  fiveInDisplay={fiveInDisplay}
+                  fourInDisplay={fourInDisplay}
+                  attentionWithRepliesInDisplay={attentionWithRepliesInDisplay}
+                  fiveDisplayed={fiveDisplayed}
+                  fourDisplayed={fourDisplayed}
+                  onBulkConfirm={openBulkConfirm}
+                  onShuffleAll={shuffleAllTemplates}
+                  onCopyAll={handleCopyAllDisplayed}
+                  copyAllCount={displayedForCopy.length}
+                />
+
                 <div className="revs-grid">
                   <ReviewsFilterPanel
                     filters={filters}
@@ -393,31 +445,7 @@ export function DashboardClient({ user }: DashboardClientProps) {
                   />
 
                   <div className="revs-list">
-                    <ReviewsControlsBar
-                      displayCount={
-                        allRatingsMode
-                          ? displayedChronological.length
-                          : fiveDisplayed.length + fourDisplayed.length + attentionDisplayed.length
-                      }
-                      sortOrder={sortOrder}
-                      onSortToggle={() => setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
-                      displayLimit={displayLimit}
-                      onLimitChange={setDisplayLimit}
-                      allRatingsMode={allRatingsMode}
-                      singleRatingMode={singleRatingMode}
-                      bulkSending={bulkSending}
-                      fiveAllowBulk={!!ratingRules[5]?.allowBulk}
-                      fourAllowBulk={!!ratingRules[4]?.allowBulk}
-                      activeRatings={filters.ratings}
-                      fiveInDisplay={fiveInDisplay}
-                      fourInDisplay={fourInDisplay}
-                      attentionWithRepliesInDisplay={attentionWithRepliesInDisplay}
-                      fiveDisplayed={fiveDisplayed}
-                      fourDisplayed={fourDisplayed}
-                      onBulkConfirm={openBulkConfirm}
-                      onShuffleAll={shuffleAllTemplates}
-                    />
-                {hasAnyFiltered ? (
+                 {hasAnyFiltered ? (
                   <>
                     {allRatingsMode ? (
                       <ReviewListVirtual
