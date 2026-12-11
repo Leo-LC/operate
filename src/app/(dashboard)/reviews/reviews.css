@@ -269,11 +269,13 @@
   color: var(--ui-fg-1);
 }
 
+/* Selected filters: the accent border carries the selection — background and
+   text stay neutral so a wall of selected filters doesn't scream. */
 .revs-filter-panel .filter-item[aria-pressed="true"] {
   border-color: var(--ui-accent);
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent-text);
-  font-weight: 600;
+  background: transparent;
+  color: var(--ui-fg-1);
+  font-weight: 500;
 }
 
 .revs-filter-panel .filter-item:focus-visible {
@@ -678,9 +680,9 @@
 
 .revs-chip[data-active="true"] {
   border-color: var(--ui-accent);
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent-text);
-  font-weight: 600;
+  background: transparent;
+  color: var(--ui-fg-1);
+  font-weight: 500;
 }
 
 .revs-chip-add {
@@ -741,7 +743,8 @@
 
 .revs-location-row[data-selected="true"] {
   border-color: var(--ui-accent);
-  background: var(--ui-accent-soft);
+  /* Selection cue = accent border + the ✓ mark; no tinted background —
+     when every row is selected the panel shouldn't turn solid green. */
 }
 
 .revs-location-mark {
