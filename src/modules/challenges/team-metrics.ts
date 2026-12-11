@@ -99,7 +99,7 @@ function pickAdviceTip(tips: readonly string[], metricId: string, ctx: AdviceCon
 
 const ACHIEVED_TIPS = {
   merch: "Great job! Merch target achieved.",
-  snacks: "Great job! Snack target achieved.",
+  snacks: "Great job! Animal Food target achieved.",
   spend: "Great job! Spend target achieved.",
   opex: "Great job! Costs are under control.",
   reviews: "Great job! Review target achieved.",
@@ -185,7 +185,7 @@ function buildSnacksMetric(loc: LocationOverview, ctx: AdviceContext): MetricDra
     } else {
       const targetSnacks = Math.ceil(entryCount * SNACKS_THRESHOLD);
       const short = targetSnacks - snacksSold;
-      gapPrimary = `${fmt(short, 0)} more snacks`;
+      gapPrimary = `${fmt(short, 0)} more animal food`;
       gapSecondary = newRulesApply(ctx.month)
         ? `Tier 1 at ${targetPer100}/100 → ฿1,000`
         : `Target: ${targetPer100} per 100 visits`;
@@ -197,8 +197,8 @@ function buildSnacksMetric(loc: LocationOverview, ctx: AdviceContext): MetricDra
 
   return {
     id: "snacks",
-    label: "Snack sales",
-    subtitle: "Snacks per 100 visits",
+    label: "Animal Food",
+    subtitle: "Animal food per 100 visits",
     icon: Cookie,
     current,
     currentPasses: passes,

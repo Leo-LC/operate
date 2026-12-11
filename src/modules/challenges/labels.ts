@@ -4,7 +4,7 @@ export const CHALLENGE_LABELS = {
   salesTarget: "Sales target",
   salesTargetReached: "Sales target reached",
   productsPct: "Merchandise",
-  snacks: "Snacks",
+  snacks: "Animal Food",
   spendPerVisit: "Spend per visit",
   runningCostsPct: "Running costs %",
   reviewCount: "Review count",

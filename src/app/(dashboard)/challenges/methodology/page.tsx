@@ -173,7 +173,7 @@ export default async function MethodologyPage() {
 
         <MetricCard title={CHALLENGE_LABELS.snacks} sources={["loyverse"]} gated bonus="up to 2,500 ฿">
           <Line label="Target">
-            Snacks sold per 100 visitors, counted over the whole month from the Loyverse counters.
+            Animal food sold per 100 visitors, counted over the whole month from the Loyverse counters.
           </Line>
           <Line label="Bonus tiers">
             <span className="font-mono text-xs text-[var(--fg-2)]">

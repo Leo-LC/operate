@@ -18,7 +18,7 @@ export default async function ChallengesLayout({ children }: { children: React.R
   if (!visible || !hasModuleAccess(permissions, "challenges")) redirect("/home");
   const isOwner = session.user.role === "owner";
   return (
-    <div className="challenges">
+    <div className="challenges flex flex-col gap-6">
       <ChallengesNav isOwner={isOwner} />
       {children}
     </div>

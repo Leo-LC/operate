@@ -33,6 +33,7 @@ import {
 } from "@/modules/challenges/labels";
 import { TeamLocationDashboard } from "./TeamLocationDashboard";
 import { shortLocationName } from "@/modules/challenges/team-metrics";
+import { bangkokToday } from "@/lib/dates";
 import {
   normalizeLocationKey,
   newRulesApply,
@@ -221,6 +222,31 @@ function focusNextCell(current: HTMLElement) {
 }
 
 type SaveState = "idle" | "saving" | "saved" | "error";
+
+/**
+ * On-track gauge for the sales-target bar: where the bar should sit today for
+ * the shop to reach its sales target by month end — expected revenue =
+ * threshold × (elapsed days / days in month), so on the bar (actual/threshold)
+ * the marker sits at elapsed/days of the width and moves one tick per day.
+ * Null outside the current month (past months are over, future ones not started)
+ * and when the shop has no sales target.
+ */
+function onTrackFor(month: string, threshold: number | null) {
+  if (threshold === null) return null;
+  const today = bangkokToday();
+  if (today.slice(0, 7) !== month) return null;
+  const [year, monthNum] = month.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
+  const day = Number(today.slice(8, 10));
+  return {
+    /** Fraction of the bar width where the marker sits (0–1). */
+    ratio: day / daysInMonth,
+    day,
+    daysInMonth,
+    /** Expected revenue at today's date (฿). */
+    expectedAmount: (threshold * day) / daysInMonth,
+  };
+}
 
 function InlineNumberInput({
   label,
@@ -943,6 +969,11 @@ function LocationCard({
   const revenueLocked = loc.revenue.threshold !== null && loc.revenue.unlocked === false;
 
   const { amount, threshold, unlocked, ratio } = loc.revenue;
+  // Computed after mount so SSR and the first client render match exactly.
+  const [onTrack, setOnTrack] = useState<ReturnType<typeof onTrackFor>>(null);
+  useEffect(() => {
+    setOnTrack(onTrackFor(month, threshold));
+  }, [month, threshold]);
   const teamRevenue = isTeam ? buildRevenueContext(loc) : null;
   const amountLabel =
     isTeam && teamRevenue
@@ -1089,7 +1120,7 @@ function LocationCard({
               )}
             </div>
             <div
-              className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--bg-2)]"
+              className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--bg-2)]"
               role="progressbar"
               aria-label="Sales target progression"
               aria-valuenow={Math.round(progressRatio * 100)}
@@ -1103,6 +1134,14 @@ function LocationCard({
                     width: `${Math.round(progressRatio * 100)}%`,
                     background: unlocked ? "var(--good)" : "var(--fg-3)",
                   }}
+                />
+              )}
+              {onTrack && (
+                <div
+                  className="absolute inset-y-0 w-[2px] -translate-x-1/2 rounded-full bg-[var(--fg-2)]"
+                  style={{ left: `${onTrack.ratio * 100}%` }}
+                  aria-hidden="true"
+                  title={`On track — ≈ ${Math.round(onTrack.expectedAmount).toLocaleString()} ฿ of the target by today (day ${onTrack.day}/${onTrack.daysInMonth})`}
                 />
               )}
             </div>
