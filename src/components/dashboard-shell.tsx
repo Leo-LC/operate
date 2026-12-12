@@ -10,7 +10,7 @@ import {
   PawPrintIcon, FileTextIcon, CalculatorIcon, TrendingUpIcon,
   UsersIcon, BookOpenIcon, PaletteIcon, ShieldIcon, SearchIcon, ReceiptTextIcon, SlidersHorizontalIcon, CopyIcon,
   SunIcon, MoonIcon, LogOutIcon, TrophyIcon, VaultIcon, MenuIcon, XIcon, PlugIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, CrownIcon, StoreIcon,
-  EyeIcon, EyeOffIcon, SquareKanbanIcon,
+  SquareKanbanIcon,
   type LucideIcon,
 } from "lucide-react";
 import { hasModuleAccess } from "@/core/permissions/guards";
@@ -54,7 +54,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Direction",
     items: [
       { id: "direction", label: "Direction", href: "/direction", icon: CrownIcon, module: "direction" },
-      { id: "projects", label: "Projects", href: "/projects", icon: SquareKanbanIcon, module: "projects" },
     ],
   },
   {
@@ -66,6 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "challenges", label: "Challenges", href: "/challenges", icon: TrophyIcon,     module: "challenges" },
       { id: "reviews",    label: "Reviews",    href: "/reviews",    icon: StarIcon,       module: "reviews" },
       { id: "customer-insights", label: "Customer Insights", href: "/customer-insights", icon: UsersIcon, module: null },
+      { id: "projects", label: "Projects", href: "/projects", icon: SquareKanbanIcon, module: "projects" },
     ],
   },
   {
