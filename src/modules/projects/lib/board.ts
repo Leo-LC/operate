@@ -1,175 +1,74 @@
-import type {
-  ProjectStatus,
-  ProjectTask,
-  ProjectsFilters,
-  ProjectsSortMode,
-} from "../types";
-import { nearestRelevantDate, dateBadgeText, isOverdue } from "./time";
+import type { ProjectCard, ProjectStatus } from "../types";
+import { PROJECT_STATUSES } from "../types";
 
 /**
- * Pure board-side logic: filter evaluation, column grouping and list sorting.
- * Kept free of React so it can be unit-tested.
- *
- * Combined filter categories AND; multiple selected shops match tasks that
- * reference any selected shop, plus (explicitly) Cross-shop tasks when the
- * cross-shop toggle is on.
+ * Pure board logic: column grouping and gap-based positioning.
+ * Positions are ascending ranks within a column (lower = higher visually).
+ * The client treats a column as a plain ordered array; positions only matter
+ * server-side where moves compute midpoints between neighbours.
  */
 
-export interface CardFacts {
-  dueText: string | null;
-  dueIso: string | null;
-  dueKind: "due" | "followup" | null;
-  overdue: boolean;
-  checklistTotal: number;
-  checklistDone: number;
-}
-
-/** Card facts used by both views. */
-export function computeCardFacts(task: ProjectTask, todayIso: string): CardFacts {
-  const relevant =
-    task.status === "done" || task.archivedAt
-      ? null
-      : nearestRelevantDate(task);
-  if (!relevant) {
-    return {
-      dueText: null,
-      dueIso: null,
-      dueKind: null,
-      overdue: false,
-      checklistTotal: task.checklist.length,
-      checklistDone: task.checklist.filter((c) => c.done).length,
-    };
-  }
-  const text = dateBadgeText(relevant.date, todayIso, relevant.kind);
-  const overdue = relevant.kind === "due" && isOverdue(relevant.date, todayIso);
-  return {
-    dueText: text,
-    dueIso: relevant.date,
-    dueKind: relevant.kind,
-    overdue,
-    checklistTotal: task.checklist.length,
-    checklistDone: task.checklist.filter((c) => c.done).length,
+/** Group cards into the fixed columns, position-ordered within each. */
+export function columnCards(
+  cards: ProjectCard[],
+  statuses: readonly ProjectStatus[] = PROJECT_STATUSES,
+): Record<ProjectStatus, ProjectCard[]> {
+  const columns: Record<ProjectStatus, ProjectCard[]> = {
+    idea: [],
+    todo: [],
+    doing: [],
+    paused: [],
+    done: [],
   };
-}
-
-/** True when any filter is set (used to disable manual reordering & show reset). */
-export function filtersActive(f: ProjectsFilters): boolean {
-  return Boolean(
-    f.query.trim() ||
-      f.locationIds.length > 0 ||
-      !f.includeCrossShop ||
-      f.assignee !== null ||
-      f.urgency !== null ||
-      f.importance !== null ||
-      f.horizon !== null ||
-      f.overdueOnly,
-  );
-}
-
-export function filterChips(f: ProjectsFilters, labels: {
-  urgency?: string; importance?: string; horizon?: string;
-}): Array<{ key: string; label: string }> {
-  const chips: Array<{ key: string; label: string }> = [];
-  if (f.query.trim()) chips.push({ key: "query", label: `“${f.query.trim()}”` });
-  if (f.locationIds.length > 0) chips.push({ key: "locationIds", label: `${f.locationIds.length} shop${f.locationIds.length > 1 ? "s" : ""}` });
-  if (!f.includeCrossShop) chips.push({ key: "cross", label: "No cross-shop" });
-  if (f.assignee === "me") chips.push({ key: "assignee", label: "Mine" });
-  else if (f.assignee === "unassigned") chips.push({ key: "assignee", label: "Unassigned" });
-  else if (f.assignee && "participantId" in f.assignee) chips.push({ key: "assignee", label: "Assignee" });
-  if (f.urgency) chips.push({ key: "urgency", label: `Urgency: ${f.urgency}` });
-  if (f.importance) chips.push({ key: "importance", label: `Importance: ${f.importance}` });
-  if (f.horizon) chips.push({ key: "horizon", label: labels.horizon ?? f.horizon });
-  if (f.overdueOnly) chips.push({ key: "overdue", label: "Overdue" });
-  return chips;
-}
-
-/** Applies the filters. AND between categories, OR inside shop selection. */
-export function applyFilters(
-  tasks: ProjectTask[],
-  f: ProjectsFilters,
-  context: { meId: string; todayIso: string },
-): ProjectTask[] {
-  const q = f.query.trim().toLowerCase();
-  return tasks.filter((t) => {
-    if (t.archivedAt) return false; // archived tasks never surface on the active board
-    if (q) {
-      const haystack = `${t.title}\n${t.description}\n${t.nextAction}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
-    if (f.locationIds.length > 0 || !f.includeCrossShop) {
-      const shopHit = !f.locationIds.length || t.locationIds.some((id) => f.locationIds.includes(id));
-      const crossHit = f.includeCrossShop && t.isCrossShop;
-      if (!(shopHit || crossHit)) return false;
-    }
-    if (f.assignee === "me" && t.assigneeId !== context.meId) return false;
-    else if (f.assignee === "unassigned" && t.assigneeId !== null) return false;
-    else if (f.assignee && typeof f.assignee === "object" && t.assigneeId !== f.assignee.participantId) return false;
-    if (f.urgency && t.urgency !== f.urgency) return false;
-    if (f.importance && t.importance !== f.importance) return false;
-    if (f.horizon && t.horizon !== f.horizon) return false;
-    if (f.overdueOnly) {
-      if (t.status === "done" || t.archivedAt) return false;
-      const rel = relevantForOverdue(t);
-      if (!rel || rel.kind !== "due") return false;
-      const d = Date.parse(`${rel.date}T00:00:00Z`);
-      const today = Date.parse(`${context.todayIso}T00:00:00Z`);
-      if (Number.isNaN(d) || Number.isNaN(today) || d >= today) return false;
-    }
-    return true;
-  });
-}
-
-function relevantForOverdue(task: ProjectTask): { kind: "due" | "followup"; date: string } | null {
-  if (!task.dueDate) return null;
-  return { kind: "due", date: task.dueDate };
-}
-
-/** Group non-archived tasks into fixed columns preserving canonical order. */
-export function columnTasks(tasks: ProjectTask[], statuses: readonly ProjectStatus[]): Array<{ status: ProjectStatus; tasks: ProjectTask[] }> {
-  const groups = new Map<ProjectStatus, ProjectTask[]>(
-    statuses.map((s) => [s, [] as ProjectTask[]]),
-  );
-  for (const t of tasks) {
-    if (!t.archivedAt) groups.get(t.status)?.push(t);
+  for (const card of cards) {
+    if (statuses.includes(card.status)) columns[card.status].push(card);
   }
-  // Canonical order within columns: by position (server-computed), tie-break by updatedAt.
-  for (const list of Array.from(groups.values())) {
-    list.sort((a: ProjectTask, b: ProjectTask) => a.position - b.position || a.updatedAt.localeCompare(b.updatedAt));
+  for (const status of statuses) {
+    columns[status].sort(compareCards);
   }
-  return statuses.map((status) => ({ status, tasks: groups.get(status) ?? [] }));
+  return columns;
 }
 
-export function activeTasksOf(tasks: ProjectTask[]): ProjectTask[] {
-  return Object.values(tasks).filter((t) => !t.archivedAt);
+export function compareCards(a: ProjectCard, b: ProjectCard): number {
+  if (a.position !== b.position) return a.position - b.position;
+  return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1;
 }
 
-export function archivedTasksOf(tasksDict: Record<string, ProjectTask>): ProjectTask[] {
-  return Object.values(tasksDict)
-    .filter((t) => t.archivedAt)
-    .sort((a, b) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? ""));
+/** Top of a column: below the current minimum by one healthy gap. */
+export function positionTop(cards: { position: number }[]): number {
+  if (cards.length === 0) return 1024;
+  return Math.min(...cards.map((c) => c.position)) - 1024;
 }
 
-/** List view sorting. "manual" keeps canonical column order. */
-export function listSortTasks(
-  tasks: ProjectTask[],
-  mode: ProjectsSortMode,
-  statuses: readonly ProjectStatus[],
-): ProjectTask[] {
-  const copy = [...tasks];
-  if (mode === "due") {
-    copy.sort((a, b) => {
-      const ad = String(a.dueDate ?? "9999-12-31");
-      const bd = String(b.dueDate ?? "9999-12-31");
-      return ad.localeCompare(bd) || a.title.localeCompare(b.title);
-    });
-    return copy;
+/**
+ * Position that lands the moved card right after `afterId` (or at the end).
+ * The cards passed must already exclude the moving card and belong to the
+ * target column, position-sorted.
+ */
+export function positionAfter(
+  cards: Array<{ id: string; position: number }>,
+  afterId: string | null,
+): number {
+  if (cards.length === 0) return 1024;
+  if (afterId === null) {
+    return Math.max(...cards.map((c) => c.position)) + 1024;
   }
-  if (mode === "updated") {
-    copy.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    return copy;
+  const index = cards.findIndex((c) => c.id === afterId);
+  if (index === -1) return positionAfter(cards, null);
+  const prev = cards[index].position;
+  const next = index + 1 < cards.length ? cards[index + 1].position : prev + 1024;
+  return (prev + next) / 2;
+}
+
+/**
+ * True when positions inside a column have collapsed so tight that repeated
+ * midpoints would run out of float precision — the caller renormalizes the
+ * whole column to 1..n (order preserved).
+ */
+export function needsRenormalize(positions: number[]): boolean {
+  const sorted = [...positions].sort((a, b) => a - b);
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] - sorted[i - 1] < 0.01) return true;
   }
-  // manual: column order first, then canonical rank.
-  const idx = statuses.reduce<Record<string, number>>((acc, s, i) => ((acc[s] = i), acc), {});
-  copy.sort((a, b) => (idx[a.status] - idx[b.status]) || (a.position - b.position) || a.updatedAt.localeCompare(b.updatedAt));
-  return copy;
+  return false;
 }

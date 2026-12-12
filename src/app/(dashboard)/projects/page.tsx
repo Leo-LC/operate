@@ -7,11 +7,12 @@ import { NoAccessPanel } from "@/modules/projects/components/NoAccessPanel";
 import "./projects.css";
 
 /**
- * Projects — private shared board (explicit two-participant allowlist).
- * The server component authorizes before rendering anything: participants
- * only. An authorized session that is NOT on the allowlist gets an explicit,
- * actionable state (with a switch-account button) instead of a silent
- * redirect; users not signed in at all are routed to the login page.
+ * Projects v3 — the relay board: a private, four-column shared board of
+ * projects for an explicit two-participant allowlist. The server component
+ * authorizes before rendering anything: participants only. An authorized
+ * session that is NOT on the allowlist gets an explicit, actionable state
+ * (with a switch-account button) instead of a silent redirect; users not
+ * signed in at all are routed to the login page.
  */
 export default async function ProjectsPage() {
   const session = await getServerSession(authOptions);

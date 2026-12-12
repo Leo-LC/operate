@@ -2,591 +2,457 @@
 
 import * as React from "react";
 import {
-  ArchiveIcon,
-  CircleStopIcon,
-  Columns3Icon,
-  ListIcon,
-  LoaderIcon,
-  PlusIcon,
-  RotateCcwIcon,
-  WifiOffIcon,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  closestCenter,
+  pointerWithin,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragStartEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import { PlusIcon, RefreshCwIcon, TriangleAlertIcon, WifiOffIcon } from "lucide-react";
 import { toast } from "sonner";
-import type {
-  ProjectStatus,
-  ProjectTask,
-  ProjectsFilters,
-  ProjectsSortMode,
-  ProjectsViewMode,
-} from "../types";
-import { PROJECT_STATUSES } from "../types";
+import { Button } from "@/components/ui/button";
+import { ProjectCard, CardGhost } from "./ProjectCard";
+import { ProjectPeek } from "./ProjectPeek";
+import { columnCards } from "../lib/board";
+import { formatRelative } from "../lib/relative-time";
+import { useBoard } from "../lib/useBoard";
+import { useCardDetail } from "../lib/useCardDetail";
+import { PROJECT_STATUSES, STATUS_LABELS } from "../types";
+import type { ProjectCard as ProjectCardModel, ProjectStatus } from "../types";
 import styles from "../projects.module.css";
-import { useProjects } from "../lib/useProjects";
-import { bangkokToday } from "../lib/time";
-import {
-  applyFilters,
-  archivedTasksOf,
-  columnTasks,
-  computeCardFacts,
-  filtersActive,
-  listSortTasks,
-} from "../lib/board";
-import { BoardGrid, type Movement } from "./BoardGrid";
-import { ListView } from "./ListView";
-import { FiltersBar } from "./FiltersBar";
-import { TaskDrawer, type TaskDraft } from "./TaskDrawer";
 
-const EMPTY_FILTERS: ProjectsFilters = {
-  query: "",
-  locationIds: [],
-  includeCrossShop: true,
-  assignee: null,
-  urgency: null,
-  importance: null,
-  horizon: null,
-  overdueOnly: false,
-};
+/**
+ * Projects — the relay board. Four fixed columns, one card = one project,
+ * a carrier per card, and a centered peek for the project's todos, notes and
+ * files. Two people; the board stays in sync by refetching on focus and
+ * after every mutation.
+ */
 
-type Prefs = {
-  view: ProjectsViewMode;
-  sort: ProjectsSortMode;
-  filters: ProjectsFilters;
-};
-
-function prefsKey(email: string): string {
-  return `capybara-projects-prefs:v1:${email.toLowerCase()}`;
-}
-
-function loadPrefs(email: string | null | undefined): Partial<Prefs> {
-  if (!email || typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(prefsKey(email));
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Partial<Prefs>;
-    return parsed ?? {};
-  } catch {
-    return {};
+/** Innermost hit wins: a card beat a column, so inserting after a card
+ * (visible order) beats appending to the column it sits in. */
+const collisionDetection: CollisionDetection = (args) => {
+  const byPointer = pointerWithin(args);
+  if (byPointer.length > 0) {
+    const typeOf = (collision: (typeof byPointer)[number]) => {
+      const data = collision.data?.droppableContainer?.data?.current as
+        | { type?: string }
+        | undefined;
+      return data?.type;
+    };
+    const cardHit = byPointer.find((c) => typeOf(c) === "card");
+    if (cardHit) return [cardHit];
+    const columnHit = byPointer.find((c) => typeOf(c) === "column");
+    if (columnHit) return [columnHit];
   }
-}
-
-function savePrefs(email: string, prefs: Partial<Prefs>) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(prefsKey(email), JSON.stringify(prefs));
-  } catch {
-    /* private mode: preferences stay local-visible only */
-  }
-}
-
-const FMT_CLOCK = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+  const byCenter = closestCenter(args);
+  return byCenter.length > 0 ? [byCenter[0]] : [];
+};
 
 export function ProjectsClient() {
-  const store = useProjects();
-  const [prefsLoadedFor, setPrefsLoadedFor] = React.useState<string | null>(null);
-  const [view, setView] = React.useState<ProjectsViewMode>("board");
-  const [sort, setSort] = React.useState<ProjectsSortMode>("manual");
-  const [filters, setFilters] = React.useState<ProjectsFilters>(EMPTY_FILTERS);
-  const [showArchived, setShowArchived] = React.useState(false);
-  const [drawer, setDrawer] = React.useState<
-    | { mode: "open"; taskId: string }
-    | { mode: "create"; status?: ProjectStatus }
-    | null
-  >(null);
-  const lastAttempt = React.useRef<{ taskId: string; draft: TaskDraft; fields: Partial<ProjectTask> & { archived?: boolean } } | null>(null);
+  const store = useBoard();
+  const detailStore = useCardDetail(() => {
+    void store.reload();
+  });
 
-  const email = store.me?.email ?? null;
+  const [openCardId, setOpenCardId] = React.useState<string | null>(null);
+  const [activeId, setActiveId] = React.useState<UniqueIdentifier | null>(null);
+  const [composerDraft, setComposerDraft] = React.useState("");
+  const [lastRender, setLastRender] = React.useState(() => Date.now());
 
-  // Personal preferences (per account): view, sort, filters — separate from shared data.
+  // Re-render the relative timestamps once a minute while open.
   React.useEffect(() => {
-    if (!email || prefsLoadedFor === email) return;
-    const stored = loadPrefs(email);
-    const prefersList =
-      typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
-    setView(stored.view ?? (prefersList ? "list" : "board"));
-    setSort(stored.sort ?? "manual");
-    setFilters({ ...EMPTY_FILTERS, ...(stored.filters ?? {}) });
-    setPrefsLoadedFor(email);
-  }, [email, prefsLoadedFor]);
+    const interval = window.setInterval(() => setLastRender(Date.now()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
-  React.useEffect(() => {
-    if (!email || prefsLoadedFor !== email) return;
-    savePrefs(email, { view, sort, filters });
-  }, [email, view, sort, filters, prefsLoadedFor]);
+  const columns = React.useMemo(() => columnCards(store.cards), [store.cards]);
+  const activeCard = activeId
+    ? store.cards.find((c) => c.id === activeId) ?? null
+    : null;
+  const meId = store.me?.id ?? null;
 
-  const todayIso = React.useMemo(() => bangkokToday(), []);
-
-  const locationName = React.useCallback(
-    (id: string) => store.locations.find((l) => l.id === id)?.name,
-    [store.locations],
+  const openPeek = React.useCallback(
+    (card: ProjectCardModel) => {
+      setOpenCardId(card.id);
+      void detailStore.open(card.id);
+    },
+    [detailStore],
   );
 
-  const filteredActive = React.useMemo(
-    () =>
-      applyFilters(
-        Object.values(store.tasks).filter((t) => !t.archivedAt),
-        filters,
-        {
-          meId: store.me?.id ?? "",
-          todayIso,
-        },
-      ),
-    [store.tasks, filters, store.me?.id, todayIso],
-  );
+  const closePeek = React.useCallback(() => {
+    setOpenCardId(null);
+    detailStore.close();
+  }, [detailStore]);
 
-  const columns = React.useMemo(
-    () => columnTasks(filteredActive, PROJECT_STATUSES),
-    [filteredActive],
-  );
+  const reportResult = (res: { ok: boolean; stale?: boolean; error?: string }, fallback: string) => {
+    if (res.stale) toast.error("Quelqu'un a modifié ce projet — l'état actuel s'affiche.");
+    else if (!res.ok) toast.error(res.error ?? fallback);
+  };
 
-  const listTasks = React.useMemo(
-    () => listSortTasks(filteredActive, sort, PROJECT_STATUSES),
-    [filteredActive, sort],
-  );
-
-  const archived = React.useMemo(() => archivedTasksOf(store.tasks), [store.tasks]);
-  const noTasksAtAll = store.tasks && Object.keys(store.tasks).length === 0;
-  const filterActive = filtersActive(filters);
-
-  const moveTask = React.useCallback(
-    async (task: ProjectTask, next: Movement) => {
-      const res = await store.moveTask(task, next);
-      if (res.conflict) {
-        toast.error("Someone updated this task — showing the current state.");
-      } else if (!res.ok) {
-        toast.error("Move cancelled.");
-      }
+  const takeCard = React.useCallback(
+    (card: ProjectCardModel) => {
+      if (!store.me) return;
+      void store.updateCard(card, { carrierId: store.me.id }).then((res) => {
+        if (res.ok) toast.success(`« ${card.title} » est sur ton bureau.`);
+        else reportResult(res, "Impossible de prendre ce projet.");
+      });
     },
     [store],
   );
 
-  const moveTo = React.useCallback(
-    (task: ProjectTask, status: ProjectStatus) => {
-      void moveTask(task, { status, mode: filterActive ? "append" : "top", afterId: null });
+  const releaseCard = React.useCallback(
+    (card: ProjectCardModel) => {
+      void store.updateCard(card, { carrierId: null }).then((res) => {
+        if (res.ok) toast.success(`« ${card.title} » est de nouveau libre.`);
+        else reportResult(res, "Impossible de lâcher ce projet.");
+      });
     },
-    [filterActive, moveTask],
+    [store],
   );
 
-  const openTask = (task: ProjectTask) => setDrawer({ mode: "open", taskId: task.id });
-  const openCreate = (status?: ProjectStatus) => setDrawer({ mode: "create", status });
-
-  const conflict = store.conflict;
-  const drawerTask =
-    drawer?.mode === "open" ? store.tasks[drawer.taskId] ?? null : null;
-  const drawerConflictCurrent = conflict && conflict.taskId === drawerTask?.id ? conflict.current : null;
-
-  /* ── Drawer callbacks ────────────────────────────────────────────────────── */
-
-  const createDraft = React.useCallback(
-    async (draft: TaskDraft, status: ProjectStatus) => {
-      if (drawer?.mode !== "create") return { ok: false } as const;
-      const res = await store.createTask({ ...draft }, status);
-      if (!res.ok) return { ok: false, error: res.error } as const;
-      return { ok: true } as const;
+  const moveCardTo = React.useCallback(
+    (card: ProjectCardModel, status: ProjectStatus) => {
+      void store.moveCard(card, { status, afterId: null }).then((res) => {
+        reportResult(res, "Déplacement annulé.");
+      });
     },
-    [drawer, store],
+    [store],
   );
 
-  const saveDraft = React.useCallback(
-    async (
-      draft: TaskDraft,
-      options: { archived?: boolean },
-      retryWithVersion?: number,
-    ): Promise<{ ok: boolean; conflict?: boolean }> => {
-      if (!drawerTask) return { ok: false };
-      const generation = retryWithVersion ?? drawerTask.version;
-      const fields = {
-        title: draft.title,
-        description: draft.description,
-        assigneeId: draft.assigneeId,
-        isCrossShop: draft.isCrossShop,
-        locationIds: draft.locationIds,
-        importance: draft.importance,
-        urgency: draft.urgency,
-        horizon: draft.horizon,
-        nextAction: draft.nextAction,
-        dueDate: draft.dueDate || null,
-        followUpDate: draft.followUpDate || null,
-        checklist: draft.checklist,
-        links: draft.links,
-        archived: options.archived,
-      };
-      lastAttempt.current = { taskId: drawerTask.id, draft, fields };
-      const res = await store.saveTask({ ...drawerTask, version: generation }, fields);
-      if (res.conflict) return { ok: false, conflict: true };
-      return res;
+  const createCard = React.useCallback(
+    (title: string) => {
+      void store.createCard(title).then((res) => {
+        if (!res.ok) toast.error(res.error ?? "Création impossible.");
+      });
     },
-    [drawerTask, store],
+    [store],
   );
 
-  const retryConflict = React.useCallback(() => {
-    const conflict = store.conflict;
-    const attempt = lastAttempt.current;
-    if (!conflict || !attempt || conflict.taskId !== attempt.taskId) {
-      toast.error("Nothing to retry — reopen the task and try again.");
-      return;
+  const submitComposer = (event: React.FormEvent) => {
+    event.preventDefault();
+    const title = composerDraft.trim();
+    if (!title) return;
+    setComposerDraft("");
+    createCard(title);
+  };
+
+  /* ── Drag & drop ────────────────────────────────────────────────────────── */
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  const onDragStart = (event: DragStartEvent) => setActiveId(event.active.id);
+
+  const onDragEnd = (event: DragEndEvent) => {
+    setActiveId(null);
+    const { active, over } = event;
+    if (!over) return;
+    const card = store.cards.find((c) => c.id === active.id);
+    if (!card) return;
+    const overData = over.data.current as { type?: string; status?: ProjectStatus } | undefined;
+
+    let status: ProjectStatus;
+    let afterId: string | null;
+    if (overData?.type === "card") {
+      status = overData.status as ProjectStatus;
+      afterId = String(over.id);
+    } else {
+      status = String(over.id) as ProjectStatus;
+      afterId = null;
     }
-    const current = conflict.current;
-    // Re-submit preserving the user's unsaved input; only the version refreshes.
-    void (async () => {
-      const res = await store.saveTask(
-        { ...attempt.draft, id: attempt.taskId, version: current.version, status: current.status, position: current.position } as ProjectTask,
-        attempt.fields,
-      );
-      lastAttempt.current = attempt;
-      if (res.ok) {
-        toast.success("Saved with your changes.");
-        setDrawer(null);
-      } else if (!res.conflict) {
-        toast.error("Could not retry saving.");
-      }
-    })();
-  }, [store]);
+    if (status === card.status && afterId === card.id) return;
+    void store.moveCard(card, { status, afterId }).then((res) => {
+      reportResult(res, "Déplacement annulé.");
+    });
+  };
 
-  const loadConflict = React.useCallback(() => {
-    // The drawer re-syncs from `conflictCurrent`; dropping the conflict banner.
-    setDrawer(null);
-    toast.info("Loaded the version on record — your changes were discarded.");
-  }, []);
+  /* ── Peek deletion ──────────────────────────────────────────────────────── */
 
-  /* ── Header / status line ───────────────────────────────────────────────── */
+  const deleteFromPeek = React.useCallback(() => {
+    if (!openCardId) return;
+    void store.deleteCard(openCardId).then((res) => {
+      if (!res.ok) toast.error(res.error ?? "Suppression impossible.");
+    });
+    closePeek();
+    toast.success("Projet supprimé.");
+  }, [openCardId, store, closePeek]);
 
-  const syncLabel =
-    store.status === "loading"
-      ? "Loading…"
-      : store.refreshError
-        ? "Refresh failed"
-        : store.lastSyncAt
-          ? `Updated ${FMT_CLOCK.format(new Date(store.lastSyncAt)).replace(/^0/, "")}`
-          : "";
+  /* ── Render ─────────────────────────────────────────────────────────────── */
 
   return (
-    <div className={styles["proj-main"]}>
-      <div className={styles["proj-head"]}>
-        <div className={styles["proj-head-titles"]}>
-          <h1 className={styles["proj-title"]}>Projects</h1>
+    <div style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
+      {/* Header */}
+      <header className={styles.projHead}>
+        <div style={{ minWidth: 0 }}>
+          <h1 className={styles.projTitle}>Projects</h1>
+          <p className={styles.projSubtitle}>
+            Le tableau partagé — un projet par carte, porté par quelqu&apos;un.
+          </p>
         </div>
-        <div className={styles["proj-head-actions"]}>
-          {store.savingCount > 0 ? (
-            <span className={styles["proj-savechip"]} data-state="saving">
-              <LoaderIcon size={11} className={styles["proj-spin"]} /> Saving…
-            </span>
-          ) : store.conflict ? (
-            <span className={styles["proj-savechip"]} data-state="error">
-              <CircleStopIcon size={11} /> Change pending
-            </span>
-          ) : null}
-          {syncLabel && (
-            <span className={styles["proj-sync"]}>
-              <span
-                className={styles["proj-dot"]}
-                data-tone={store.refreshError ? "failed" : "ok"}
-              />
-              {syncLabel}
-            </span>
-          )}
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => openCreate()}
-            disabled={store.status !== "ready"}
-          >
-            <PlusIcon size={14} /> New task
-          </Button>
+        <div className={styles.projHeadSide}>
+          <div className={styles.projPeople} aria-label="Participants du board">
+            {store.participants.map((p) => (
+              <span key={p.id} className={styles.projPerson}>
+                <span className={styles.projPersonInitial}>
+                  {(p.name ?? p.email).slice(0, 1).toUpperCase()}
+                </span>
+                {p.id === meId ? "Toi" : (p.name ?? p.email)}
+              </span>
+            ))}
+          </div>
+          <span className={styles.projSync} key={lastRender}>
+            <RefreshCwIcon
+              size={12}
+              aria-hidden
+              style={{
+                opacity: store.pending ? 1 : 0.5,
+                animation: store.pending ? "proj-rot 900ms linear infinite" : undefined,
+              }}
+            />
+            {store.lastSyncedAt ? `À jour ${formatRelative(store.lastSyncedAt)}` : ""}
+          </span>
         </div>
-      </div>
+      </header>
 
-      {store.status === "loading" ? (
-        <LoadingState view={view} />
-      ) : store.status === "error" ? (
-        <div
-          style={{
-            border: "1px solid var(--ui-negative)",
-            background: "var(--ui-negative-soft)",
-            color: "var(--ui-negative)",
-            borderRadius: "var(--ui-radius-md)",
-            padding: "14px 16px",
-            display: "flex",
-            gap: 12,
-            alignItems: "center",
-            flexWrap: "wrap",
-            marginTop: 8,
-          }}
-          role="alert"
-        >
+      {/* Composer */}
+      <form className={styles.composer} onSubmit={submitComposer}>
+        <input
+          className={styles.composerInput}
+          placeholder="Ajouter un projet… (Entrée pour créer)"
+          value={composerDraft}
+          maxLength={200}
+          onChange={(event) => setComposerDraft(event.target.value)}
+          disabled={store.status !== "ready"}
+          aria-label="Titre du nouveau projet"
+        />
+        <Button type="submit" size="md" disabled={!composerDraft.trim() || store.status !== "ready"}>
+          <PlusIcon size={14} /> Projet
+        </Button>
+      </form>
+
+      {/* Initial load failure */}
+      {store.status === "error" && (
+        <div className={styles.projError} role="alert">
           <WifiOffIcon size={15} />
           <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 200 }}>
-            <span style={{ fontWeight: 550 }}>{store.boardError ?? "Could not load the board."}</span>
-            <span style={{ fontSize: 12.5 }}>
-              {store.boardError?.includes("Forbidden")
-                ? "Your account is not part of this board. Ask the other participant to add you."
-                : "Check your connection, then retry."}
+            <span style={{ fontWeight: 550 }}>
+              {store.boardError ?? "Impossible de charger le board."}
             </span>
+            <span style={{ fontSize: 12.5 }}>Vérifie ta connexion, puis réessaie.</span>
           </div>
           <Button variant="secondary" size="sm" onClick={() => store.reload()}>
-            <RotateCcwIcon size={13} /> Retry
+            Réessayer
           </Button>
         </div>
-      ) : (
-        <>
-          <div className={styles["proj-toolbar"]}>
-            <div className={styles["proj-toolbar-left"]} role="tablist" aria-label="View">
-              <button
-                type="button"
-                role="tab"
-                className={styles["proj-tab"]}
-                aria-selected={view === "board"}
-                data-active={view === "board"}
-                onClick={() => setView("board")}
-              >
-                <Columns3Icon size={13} /> Board
-              </button>
-              <button
-                type="button"
-                role="tab"
-                className={styles["proj-tab"]}
-                aria-selected={view === "list"}
-                data-active={view === "list"}
-                onClick={() => setView("list")}
-              >
-                <ListIcon size={13} /> List
-              </button>
-            </div>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", paddingBottom: 8 }}>
-              {archived.length > 0 && (
-                <button
-                  type="button"
-                  className={styles["proj-pill"]}
-                  aria-pressed={showArchived}
-                  data-active={showArchived ? "true" : undefined}
-                  onClick={() => setShowArchived((v) => !v)}
-                >
-                  <ArchiveIcon size={12} /> Archived ({archived.length})
-                </button>
-              )}
-            </div>
+      )}
+
+      {/* Silent refresh failure — the board keeps showing the last known state */}
+      {store.status === "ready" && store.refreshError && (
+        <div className={styles.projError} role="alert">
+          <TriangleAlertIcon size={15} />
+          <span>{store.refreshError}</span>
+          <Button variant="secondary" size="sm" onClick={() => store.reload()}>
+            Réessayer maintenant
+          </Button>
+          <span className={styles.projErrorSide}>
+            Le board ci-dessous affiche le dernier état connu.
+          </span>
+        </div>
+      )}
+
+      {/* Board */}
+      {store.status === "loading" ? (
+        <BoardSkeleton />
+      ) : store.status === "ready" ? (
+        store.cards.length === 0 ? (
+          <div className={styles.projEmpty}>
+            <span className={styles.projEmptyTitle}>Aucun projet pour l&apos;instant</span>
+            <span className={styles.projEmptyBody}>
+              Note le premier projet en haut — une idée, un chantier, un truc à ne pas
+              oublier. Prends-le en charge ou laisse-le à l&apos;autre.
+            </span>
           </div>
-
-          <FiltersBar
-            filters={filters}
-            participants={store.participants}
-            locations={store.locations}
-            meId={store.me?.id ?? ""}
-            onFilters={setFilters}
-            onClear={() => setFilters(EMPTY_FILTERS)}
-          />
-
-          {store.refreshError && (
-            <div className={styles["proj-error"]} role="alert">
-              <WifiOffIcon size={14} />
-              <span>{store.refreshError}</span>
-              <Button variant="secondary" size="sm" onClick={() => store.reload()}>
-                Retry now
-              </Button>
-              <span style={{ marginLeft: "auto", fontSize: 12, opacity: 0.85 }}>
-                The board below shows the last loaded state.
-              </span>
-            </div>
-          )}
-
-          {noTasksAtAll ? (
-            <EmptyState
-              title="No tasks yet"
-              body={
-                store.boardError
-                  ? undefined
-                  : "Create the first task — an idea, an improvement, a follow-up. Pick a shop scope, an assignee, or leave it open."
-              }
-              action={
-                <Button variant="primary" size="md" onClick={() => openCreate()}>
-                  <PlusIcon size={14} /> New task
-                </Button>
-              }
-            />
-          ) : filteredActive.length === 0 ? (
-            <EmptyState
-              title={filterActive ? "No tasks match these filters" : "No tasks in this view"}
-              body={
-                filterActive
-                  ? "Try widening the search, or one of the filters."
-                  : undefined
-              }
-              action={
-                filterActive ? (
-                  <Button variant="secondary" size="md" onClick={() => setFilters(EMPTY_FILTERS)}>
-                    Clear all filters
-                  </Button>
-                ) : null
-              }
-            />
-          ) : view === "board" ? (
-            <BoardGrid
-              columns={columns}
-              locationName={locationName}
-              reorderEnabled={!filterActive}
-              todayIso={todayIso}
-              onOpen={openTask}
-              onMove={(t, m) => void moveTask(t, m)}
-              onCreate={(s) => openCreate(s)}
-            />
-          ) : (
-            <ListView
-              tasks={listTasks}
-              factsOf={(t) => computeCardFacts(t, todayIso)}
-              locationName={locationName}
-              sort={sort}
-              onSortChange={setSort}
-              onOpen={openTask}
-              onMoveTo={moveTo}
-            />
-          )}
-
-          {showArchived && (
-            <div className={styles["proj-archived"]}>
-              <div className={styles["proj-archivedhead"]}>
-                <span className={styles["proj-archived-title"]}>
-                  Archived tasks ({archived.length})
-                </span>
-                <Button variant="ghost" size="sm" onClick={() => setShowArchived(false)}>
-                  Hide
-                </Button>
-              </div>
-              <div className={styles["proj-archivedlist"]}>
-                {archived.map((task) => (
-                  <ArchivedCard
-                    key={task.id}
-                    task={task}
-                    locationName={locationName}
-                    onOpen={() => openTask(task)}
-                    onRestore={() => {
-                      void (async () => {
-                        const res = await store.saveTask(task, {
-                          title: task.title,
-                          description: task.description,
-                          assigneeId: task.assigneeId,
-                          isCrossShop: task.isCrossShop,
-                          locationIds: task.locationIds,
-                          importance: task.importance,
-                          urgency: task.urgency,
-                          horizon: task.horizon,
-                          nextAction: task.nextAction,
-                          dueDate: task.dueDate,
-                          followUpDate: task.followUpDate,
-                          checklist: task.checklist,
-                          links: task.links,
-                          archived: false,
-                        });
-                        if (res.ok) toast.success("Task restored");
-                        else toast.error(res.conflict ? "Task changed meanwhile — try again." : "Could not restore.");
-                      })();
-                    }}
+        ) : (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={collisionDetection}
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            onDragCancel={() => setActiveId(null)}
+          >
+            <div className={styles.boardScroller}>
+              <div className={styles.board}>
+                {PROJECT_STATUSES.map((status) => (
+                  <BoardColumn
+                    key={status}
+                    status={status}
+                    cards={columns[status]}
+                    meId={meId}
+                    onOpen={openPeek}
+                    onTake={takeCard}
+                    onRelease={releaseCard}
+                    onMove={moveCardTo}
+                    onCreateInColumn={createCard}
                   />
                 ))}
               </div>
             </div>
-          )}
+            <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }}>
+              {activeCard ? <CardGhost card={activeCard} meId={meId} /> : null}
+            </DragOverlay>
+          </DndContext>
+        )
+      ) : null}
 
-          <TaskDrawer
-            open={!!drawer}
-            mode={drawer?.mode === "create" ? "create" : "edit"}
-            task={drawerTask}
-            initialStatus={drawer?.mode === "create" ? drawer.status : undefined}
-            conflictCurrent={drawerConflictCurrent}
-            conflict={drawerConflictCurrent != null}
-            participants={store.participants}
-            locations={store.locations}
-            meId={store.me?.id ?? ""}
-            saving={drawerTask ? !!store.savingTasks[drawerTask.id] : false}
-            onClose={() => setDrawer(null)}
-            onCreateDraft={(draft, status) => void createDraft(draft, status)}
-            onSaveDraft={(draft, options) => void saveDraft(draft, options)}
-            onLoadConflict={loadConflict}
-            onRetryConflict={retryConflict}
-            postComment={(text) => store.postComment(drawerTask?.id ?? "", text)}
-          />
-        </>
-      )}
+      {/* Peek */}
+      <ProjectPeek
+        store={detailStore}
+        meId={meId}
+        participants={store.participants}
+        onClose={closePeek}
+        onDeleted={deleteFromPeek}
+      />
     </div>
   );
 }
 
-function LoadingState({ view }: { view: ProjectsViewMode }) {
-  return (
-    <div style={{ display: "flex", gap: 10, marginTop: 12, overflow: "hidden" }} aria-busy>
-      {view === "board"
-        ? [0, 1, 2, 3, 4].map((i) => (
-            <div key={i} style={{ flex: "1 1 0", minWidth: 0 }}>
-              <div className={styles["proj-skeleton"]} style={{ height: 22, width: "60%", marginBottom: 8 }} />
-              <div className={styles["proj-skeleton"]} style={{ height: 72, marginBottom: 8 }} />
-              <div className={styles["proj-skeleton"]} style={{ height: 72 }} />
-            </div>
-          ))
-        : [0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className={styles["proj-skeleton"]} style={{ height: 44 }} />
-          ))}
-    </div>
-  );
+/* ── Column ──────────────────────────────────────────────────────────────── */
+
+interface BoardColumnProps {
+  status: ProjectStatus;
+  cards: ProjectCardModel[];
+  meId: string | null;
+  onOpen: (card: ProjectCardModel) => void;
+  onTake: (card: ProjectCardModel) => void;
+  onRelease: (card: ProjectCardModel) => void;
+  onMove: (card: ProjectCardModel, status: ProjectStatus) => void;
+  onCreateInColumn: (title: string) => void;
 }
 
-function EmptyState({ title, body, action }: { title: string; body?: string; action?: React.ReactNode }) {
-  return (
-    <div className={styles["proj-empty"]}>
-      <span className={styles["proj-empty-title"]}>{title}</span>
-      {body && <span className={styles["proj-empty-body"]}>{body}</span>}
-      {action}
-    </div>
-  );
-}
-
-function ArchivedCard({
-  task,
-  locationName,
+function BoardColumn({
+  status,
+  cards,
+  meId,
   onOpen,
-  onRestore,
-}: {
-  task: ProjectTask;
-  locationName: (id: string) => string | undefined;
-  onOpen: () => void;
-  onRestore: () => void;
-}) {
-  const shops = task.isCrossShop ? ["Cross-shop"] : task.locationIds.map((id) => locationName(id) ?? "Shop");
+  onTake,
+  onRelease,
+  onMove,
+  onCreateInColumn,
+}: BoardColumnProps) {
+  const drop = useDroppable({ id: status, data: { type: "column", status } });
+  const [adding, setAdding] = React.useState(false);
+  const [draft, setDraft] = React.useState("");
+
   return (
-    <div
-      style={{
-        border: "1px solid var(--ui-line)",
-        borderRadius: "var(--ui-radius-md)",
-        background: "var(--ui-panel)",
-        padding: "10px 11px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-      }}
+    <section
+      className={styles.col}
+      ref={drop.setNodeRef}
+      data-dragover={drop.isOver || undefined}
+      aria-label={`${STATUS_LABELS[status]} — ${cards.length} projet${cards.length > 1 ? "s" : ""}`}
     >
-      <button
-        type="button"
-        style={{
-          background: "none",
-          border: "none",
-          padding: 0,
-          font: "inherit",
-          color: "var(--ui-fg-1)",
-          textAlign: "left",
-          cursor: "pointer",
-          fontWeight: 550,
-          fontSize: 13,
-        }}
-        onClick={onOpen}
-      >
-        {task.title}
-      </button>
-      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-        <span className={styles["proj-tag"]}>{task.assigneeName ?? "Unassigned"}</span>
-        <span className={styles["proj-tag"]}>{shops.length === 1 ? shops[0] : `${shops[0]} +${shops.length - 1}`}</span>
+      <div className={styles.colHead}>
+        <span className={styles.colLabel}>{STATUS_LABELS[status]}</span>
+        <span className={styles.colCount}>{cards.length}</span>
+        <button
+          type="button"
+          className={styles.colAdd}
+          aria-label={`Ajouter un projet dans « ${STATUS_LABELS[status]} »`}
+          onClick={() => setAdding(true)}
+        >
+          <PlusIcon size={14} />
+        </button>
       </div>
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <Button variant="secondary" size="sm" onClick={onRestore}>
-          <RotateCcwIcon size={12} /> Restore
-        </Button>
+      <div className={styles.colBody}>
+        {cards.length === 0 && !adding && <p className={styles.colEmpty}>Vide</p>}
+        {cards.map((card) => (
+          <ProjectCard
+            key={card.id}
+            card={card}
+            meId={meId}
+            onOpen={onOpen}
+            onTake={onTake}
+            onRelease={onRelease}
+            onMove={onMove}
+          />
+        ))}
+        {adding && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const title = draft.trim();
+              if (!title) return;
+              setDraft("");
+              setAdding(false);
+              onCreateInColumn(title);
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: 6 }}
+          >
+            <input
+              className={styles.todoAddInput}
+              autoFocus
+              placeholder="Titre du projet…"
+              value={draft}
+              maxLength={200}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setAdding(false);
+              }}
+              aria-label={`Nouveau projet dans « ${STATUS_LABELS[status]} »`}
+            />
+            <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
+                Annuler
+              </Button>
+              <Button type="submit" size="sm" disabled={!draft.trim()}>
+                Créer
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ── Skeleton ────────────────────────────────────────────────────────────── */
+
+function BoardSkeleton() {
+  return (
+    <div className={styles.boardScroller} aria-hidden>
+      <div className={styles.board}>
+        {PROJECT_STATUSES.map((status, index) => (
+          <div key={status} className={styles.col}>
+            <div className={styles.colHead}>
+              <span className={styles.colLabel}>{STATUS_LABELS[status]}</span>
+              <span className={styles.colCount}>·</span>
+            </div>
+            <div className={styles.colBody}>
+              <div
+                style={{
+                  height: 72,
+                  borderRadius: 8,
+                  background: "var(--ui-skeleton)",
+                  animation: `proj-appear 190ms ${index * 60}ms cubic-bezier(0.16,1,0.3,1) both`,
+                }}
+              />
+              <div
+                style={{
+                  height: 52,
+                  borderRadius: 8,
+                  background: "var(--ui-skeleton)",
+                  opacity: 0.7,
+                  animation: `proj-appear 190ms ${index * 60 + 60}ms cubic-bezier(0.16,1,0.3,1) both`,
+                }}
+              />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
