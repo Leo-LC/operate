@@ -45,13 +45,18 @@ export type SyncAllResult = {
   };
 };
 
+/** Single-flight lock — see syncAllChallenges below. */
+let syncAllInFlight: Promise<SyncAllResult> | null = null;
+
 /**
- * Sequential daily pipeline (cron at noon Bangkok) — the single orchestrator, fixed order.
- * It is the app's only scheduled job (see vercel.json).
+ * Sequential pipeline — the single sync orchestrator, fixed order. No longer
+ * scheduled (the vercel.json cron was removed): it runs when the owner clicks
+ * "Refresh all data", or via the cron route with a bearer token (retro runs).
  *
- * 1. sheets     — Google Sheets → daily_entries (costs/opex source; sales draft).
+ * 1. sheets     — Google Sheets → daily_entries (costs/opex only — sales belong to Loyverse).
  * 2. loyverse   — receipts/shifts → snapshots (sales source of truth).
- * 3. writeBack  — Loyverse sales overwrite daily_entries sales fields (costs preserved).
+ * 3. writeBack  — Loyverse sales overwrite daily_entries sales fields, last
+ *                30 days (costs preserved; cadence-proof without the cron).
  * 4. counters   — snapshots → challenge_counters (entries/snacks, force=true).
  * 5. reviews    — Google GBP → reviews_cache + ratings.
  * 6. mirror     — Google Sheets → finance_sheet_entries (Daily P&L snapshot + revisions).
@@ -71,6 +76,23 @@ export async function syncAllChallenges(opts?: {
    * write-back for every date in the range. Capped at 30 days (Loyverse API).
    * Counters always recompute full months from snapshots, so no range needed.
    */
+  since?: string;
+}): Promise<SyncAllResult> {
+  // Single-flight lock: a second caller (double-click, second owner, cron
+  // racing a manual run) joins the in-flight run instead of starting a
+  // duplicate pipeline — the sheets import / write-back are diff-based but
+  // overlapping Loyverse syncs would just slow each other down.
+  if (syncAllInFlight) return syncAllInFlight;
+  const run = syncAllChallengesInner(opts).finally(() => {
+    syncAllInFlight = null;
+  });
+  syncAllInFlight = run;
+  return run;
+}
+
+async function syncAllChallengesInner(opts?: {
+  triggeredBy?: "cron" | "manual";
+  respectSheetConfig?: boolean;
   since?: string;
 }): Promise<SyncAllResult> {
   const triggeredBy = opts?.triggeredBy ?? "cron";
@@ -110,12 +132,20 @@ export async function syncAllChallenges(opts?: {
         .eq("is_active", true)
         .not("google_sheet_id", "is", null)
         .order("name");
+      // Parallelized in batches — 8 independent Google fetches used to run
+      // strictly sequentially (~2/3 of this step's wall time was waiting).
       let inserted = 0;
       let failed = 0;
-      for (const loc of locations ?? []) {
-        const r = await importLocationFromSheet(loc.id as string, null, accessToken, supabase);
-        inserted += r.inserted;
-        if (r.error) failed++;
+      const BATCH = 4;
+      for (let i = 0; i < (locations?.length ?? 0); i += BATCH) {
+        const batch = (locations ?? []).slice(i, i + BATCH);
+        const results = await Promise.all(
+          batch.map((loc) => importLocationFromSheet(loc.id as string, null, accessToken, supabase)),
+        );
+        for (const r of results) {
+          inserted += r.inserted;
+          if (r.error) failed++;
+        }
       }
       steps.sheets = { ok: failed === 0, summary: { locations: locations?.length ?? 0, inserted, failed } };
       if (failed > 0) steps.sheets.error = `${failed} location(s) failed`;
@@ -159,8 +189,12 @@ export async function syncAllChallenges(opts?: {
     } else if (!steps.loyverse.ok) {
       steps.writeBack = { ok: false, error: "skipped — loyverse step failed" };
     } else {
-      // Retro mode: replay every date in the range, else J + J-1.
-      const dates = retroDates ?? bangkokDates(2);
+      // Retro mode: replay every date in the range, else the last 30 days.
+      // The window is cadence-proof: with no daily cron anymore, the owner
+      // refreshes every ~10 days — J/J-1 would leave the 8 days in between
+      // stale. 30 days matches the Loyverse retro cap; unchanged rows are
+      // skipped cheaply (idempotent).
+      const dates = retroDates ?? bangkokDates(30);
       const results = await writeBackForDates(dates, { dryRun: false });
       const upserted = results.reduce((s, r) => s + r.daily_upserted, 0);
       const errors = results.flatMap((r) => r.errors);
@@ -206,8 +240,22 @@ export async function syncAllChallenges(opts?: {
 
   // ——— 5. Google reviews → cache + ratings ———
   try {
-    const r = await syncReviews();
-    steps.reviews = { ok: true, summary: { synced: r.synced, locations: r.locations } };
+    // The reviews module runs the SAME syncReviews() (inbox refresh, auto-reply)
+    // and writes the same cache — challenges reads that cache. Skip the Google
+    // fetch when a reviews sync already ran less than 24h ago: the owner syncs
+    // reviews from the inbox daily, so this step usually costs nothing.
+    const { data: lastRating } = await supabase
+      .from("location_gbp_ratings")
+      .select("synced_at")
+      .order("synced_at", { ascending: false })
+      .limit(1);
+    const lastSyncedAt = lastRating?.[0]?.synced_at as string | undefined;
+    if (lastSyncedAt && Date.now() - Date.parse(lastSyncedAt) < 24 * 60 * 60 * 1000) {
+      steps.reviews = { ok: true, skipped: true, skipReason: "reviews synced < 24h ago (reviews module)" };
+    } else {
+      const r = await syncReviews();
+      steps.reviews = { ok: true, summary: { synced: r.synced, locations: r.locations } };
+    }
   } catch (e) {
     steps.reviews = { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

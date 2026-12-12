@@ -1373,6 +1373,10 @@ export function ChallengesOverview({
   // (reviews + sheets → loyverse → write-back → counters, then cards refresh). Owner only.
   async function handleSyncAll() {
     setSyncingAll(true);
+    // The pipeline (sheets → Loyverse → write-back → counters → reviews)
+    // takes 2–5+ minutes in production — tell the user up front so the
+    // spinner isn't mistaken for a hang.
+    toast.info("Refresh started — it usually takes a few minutes (Sheets, Loyverse, reviews)…");
     try {
       const res = await fetch("/api/challenges/sync-all", { method: "POST" });
       const json = (await res.json()) as {
@@ -1489,7 +1493,7 @@ export function ChallengesOverview({
                 variant="secondary"
                 onClick={handleSyncAll}
                 disabled={syncingAll || loading}
-                title="Refresh all data: sync reviews, pull latest Sheets data, refresh Loyverse visitors & animal food, then update cards (same pipeline as the daily cron)"
+                title="Refresh all data: sync reviews, pull latest Sheets data, refresh Loyverse visitors & animal food, then update cards (full sync pipeline — no daily cron anymore, this button is the way to sync). Takes a few minutes — keep the page open."
               >
                 <RefreshCwIcon size={13} className={syncingAll ? "animate-spin" : ""} />
                 {syncingAll ? "Refreshing…" : "Refresh all data"}

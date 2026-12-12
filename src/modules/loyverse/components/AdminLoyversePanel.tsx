@@ -14,8 +14,6 @@ type WriteBackResult = {
   date: string;
   daily_upserted: number;
   daily_skipped: number;
-  location_upserted: number;
-  location_skipped: number;
   errors: string[];
   details: Array<{ store_id: string; location_id: string | null; action: string; error?: string }>;
 };
@@ -147,7 +145,7 @@ export function AdminLoyversePanel() {
           {result && (
             <div className="rounded border border-[var(--line)] bg-[var(--bg-2)] p-3">
               <p className="text-sm font-medium text-[var(--fg)]">
-                Result {result.dryRun ? "(dry-run)" : ""} — {result.date}: {result.daily_upserted} daily upserted / {result.daily_skipped} skipped, {result.location_upserted} location upserted / {result.location_skipped} skipped
+                Result {result.dryRun ? "(dry-run)" : ""} — {result.date}: {result.daily_upserted} daily upserted / {result.daily_skipped} skipped
               </p>
               {result.errors.length > 0 && <p className="mt-1 text-xs text-[var(--bad)]">{result.errors.join("; ")}</p>}
               <details className="mt-2">

@@ -3,10 +3,16 @@ import { authOptions } from "@/lib/auth";
 import { syncAllChallenges } from "@/modules/challenges/lib/sync-all";
 
 /**
- * Manual "Sync all" for challenges (owner only) — runs the same sequential
- * pipeline as the daily cron: sheets → loyverse → write-back → counters →
- * reviews. Use after mid-day edits instead of the individual sync buttons.
+ * Manual "Sync all" for challenges (owner only) — runs the sequential
+ * pipeline: sheets → loyverse → write-back → counters → reviews. Use after
+ * mid-day edits instead of the individual sync buttons.
+ *
+ * The pipeline takes 2–5+ minutes in production (8 Sheets imports, full
+ * Loyverse sync, Google reviews, mirror) — maxDuration must allow it, and a
+ * lib-level lock prevents overlapping runs (double-click, second owner).
  */
+export const maxDuration = 300;
+
 export async function POST() {
   const session = await getServerSession(authOptions);
   if (!session) {

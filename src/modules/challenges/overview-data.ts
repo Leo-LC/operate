@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase-server";
-import { DEFAULT_ORG_ID } from "@/lib/constants";
+import { DEFAULT_ORG_ID, REVIEWS_ONLY_LOCATION_IDS } from "@/lib/constants";
 import { loadRevenueThresholdOverrides } from "@/modules/challenges/settings";
 import {
   MERCH_TIERS,
@@ -215,6 +215,15 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
     existing.count++;
     existing.ratingSum += row.star_rating as number;
     revByLoc.set(key, existing);
+  }
+
+  // Reviews-only GBP locations (e.g. Zen Resort Spa Chiang Mai) are reachable
+  // from the reviews module but are not part of the challenges program —
+  // without a `locations` row they have no sales/counters and would still
+  // spawn a reviews-only challenge card.
+  for (const id of Array.from(REVIEWS_ONLY_LOCATION_IDS)) {
+    gbpByLoc.delete(id);
+    revByLoc.delete(id);
   }
 
   const allIds = new Set([

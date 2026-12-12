@@ -3,16 +3,21 @@ import { verifyCronAuth, recordCronRun } from "@/lib/cron";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 
 /**
- * THE app's daily cron — the only one in vercel.json (noon Thailand time,
- * after the previous day's sheets are filled in the morning). Sequential pipeline for challenges and
- * every other daily sync: sheets → Loyverse → write-back → counters → reviews
- * → finance mirror.
+ * Bearer-triggered pipeline runner — no longer scheduled (the vercel.json cron
+ * was removed; the owner refreshes manually via "Refresh all data"). The route
+ * stays for retroactive runs and scripted triggers: sheets → Loyverse →
+ * write-back → counters → reviews → finance mirror.
  *
  * Optional `?since=YYYY-MM-DD` (Bangkok): retroactive mode — rewrites Loyverse
  * snapshots with force=true from `since` to today and replays the write-back
- * over the range (capped at 30 days). Use after a mapping change, e.g.
- * `POST /api/cron/challenges-sync?since=2026-09-01`.
+ * over the range (capped at 30 days). Use after a mapping change or to re-heal
+ * a damaged range, e.g. `POST /api/cron/challenges-sync?since=2026-12-01`.
  */
+//
+// The full pipeline takes 2–5+ minutes (observed in cron_runs) — the function
+// needs an explicit maxDuration or the platform kills it mid-run.
+export const maxDuration = 300;
+
 async function handleCron(request: Request) {
   const authErr = verifyCronAuth(request);
   if (authErr) return authErr;

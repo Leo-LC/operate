@@ -548,12 +548,17 @@ async function syncAccount(
               .map((r) => r.date as string),
           );
 
+          // Store looks stale for the requested dates → catch up. Capped at
+          // 7 days: stores are synced at least daily (Sales > Overview), so a
+          // 30-day expansion only made routine runs take minutes. Longer gaps
+          // are handled by the DB-driven backfill (missing dates in the last
+          // 30 days) or a retro `since=` run.
           if ((existingShiftSet.size === 0 || existingSalesSet.size === 0) && dates.length <= 2) {
-            const backfill = getBangkokDates(30);
+            const backfill = getBangkokDates(7);
             const extra = backfill.filter((d) => !dates.includes(d));
             datesForStore = [...dates, ...extra];
           } else if (existingSnapSet.size === 0 && dates.length <= 2) {
-            const backfill = getBangkokDates(30);
+            const backfill = getBangkokDates(7);
             const extra = backfill.filter((d) => !dates.includes(d));
             datesForStore = [...dates, ...extra];
           } else {

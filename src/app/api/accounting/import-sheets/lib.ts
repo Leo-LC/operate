@@ -2,6 +2,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "@/modules/admin/lib/audit";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
 import { IMPORT_COLUMNS, REQUIRED_IMPORT_HEADERS } from "@/app/api/accounting/import/columns";
+import { AUTO_FILLABLE_FIELDS, isWriteBackEnabled, writeBackForDates } from "@/modules/loyverse/lib/write-back";
+
+/**
+ * Columns owned by Loyverse (write-back). When write-back is enabled the
+ * Sheets import must never touch them: staff keep sales cells empty, and an
+ * empty cell used to overwrite the Loyverse-written sales with 0 — the
+ * write-back only replays J and J-1, so older days stayed zeroed (the Ko
+ * Samui December 2026 revenue bug). With write-back enabled, imported dates
+ * get their sales replayed from the snapshots right after the upsert.
+ */
+const LOYVERSE_OWNED_FIELDS = new Set<string>(AUTO_FILLABLE_FIELDS);
+const SHEET_OWNED_COLUMNS = IMPORT_COLUMNS.filter((c) => !LOYVERSE_OWNED_FIELDS.has(c.db));
 
 export function parseNumeric(raw: string): number {
   const s = (raw ?? "").trim().replace(/[^\d.,-]/g, "");
@@ -160,20 +172,26 @@ export async function importLocationFromSheet(
 
   const errors = tab.errors;
   const skippedEmpty = tab.skippedEmpty;
+  // Loyverse owns the sales/payment/vat columns when write-back is on — the
+  // sheet draft must not overwrite them (see LOYVERSE_OWNED_FIELDS above).
+  const importColumns = isWriteBackEnabled() ? SHEET_OWNED_COLUMNS : IMPORT_COLUMNS;
   type ParsedRow = { dateVal: string; row: Record<string, unknown> };
-  const parsed: ParsedRow[] = tab.rows.map(({ entryDate, values, notes }) => ({
-    dateVal: entryDate,
-    row: {
+  const parsed: ParsedRow[] = tab.rows.map(({ entryDate, values, notes }) => {
+    const row: Record<string, unknown> = {
       organization_id: DEFAULT_ORG_ID,
       location_id: locationId,
       entry_date: entryDate,
       updated_by: userId,
       created_by: userId,
       updated_at: new Date().toISOString(),
-      ...values,
       notes,
-    },
-  }));
+    };
+    for (const col of importColumns) {
+      if (col.db === "date") continue;
+      row[col.db] = values[col.db];
+    }
+    return { dateVal: entryDate, row };
+  });
 
   if (parsed.length === 0) return { location_id: locationId, location_name: loc.name as string, inserted: 0, skipped_existing: 0, skipped_empty: skippedEmpty, skipped_future: 0, errors, batch_id: null };
 
@@ -186,7 +204,7 @@ export async function importLocationFromSheet(
   const parsedDates = Array.from(new Set(pastOrToday.map((p) => p.dateVal)));
 
   // Fetch existing entries for these dates to compare values
-  const dbColumns = IMPORT_COLUMNS.filter((c) => c.db !== "date").map((c) => c.db).join(", ");
+  const dbColumns = importColumns.filter((c) => c.db !== "date").map((c) => c.db).join(", ");
   const { data: existingEntries } = await supabase
     .from("daily_entries")
     .select("entry_date, " + dbColumns + ", notes")
@@ -209,7 +227,7 @@ export async function importLocationFromSheet(
     if (!existing) return true; // new date
 
     // Compare all importable columns
-    for (const col of IMPORT_COLUMNS) {
+    for (const col of importColumns) {
       if (col.db === "date") continue;
       const sheetVal = Number(p.row[col.db] ?? 0);
       const dbVal = Number(existing[col.db] ?? 0);
@@ -239,6 +257,19 @@ export async function importLocationFromSheet(
     .select("id");
 
   if (insertErr) return { location_id: locationId, location_name: loc.name as string, inserted: 0, skipped_existing: skippedExisting, skipped_empty: skippedEmpty, skipped_future: skippedFuture, errors, batch_id: null, error: insertErr.message };
+
+  // The sheet import may have created rows for dates older than the daily
+  // write-back window (J and J-1) — replay the write-back for the affected
+  // dates so the snapshot sales land immediately (Loyverse stays source of
+  // truth). Non-fatal: the daily pipeline re-heals J/J-1 anyway.
+  if (isWriteBackEnabled()) {
+    try {
+      const replayDates = Array.from(new Set(toUpsert.map((p) => p.dateVal)));
+      await writeBackForDates(replayDates, { dryRun: false });
+    } catch {
+      // best-effort — never fail the import because of the replay
+    }
+  }
 
   const entryIds = (inserted ?? []).map((r) => r.id as string);
 

@@ -42,7 +42,8 @@ Rules to keep accurate:
 - The Labo tab (drinks-rate) was removed in Dec 2026 — do not reintroduce it.
 - `entry_count` / `snacks_sold` come from `challenge_counters` — one monthly row per
   shop, recomputed from `loyverse_daily_snapshots` at every sync (100% Loyverse, force=true;
-  the daily cron refreshes current + previous month). Manual override = owner only
+  the sync runs when the owner clicks "Refresh all data" — no daily cron since Dec 2026 —
+  or via the cron route with a bearer token). Manual override = owner only
   (PUT /api/challenges/entries, red button, audited) — monthly totals, no periods.
 - Review rating target = `MIN(4.5, ROUND(currentGBPRating + 0.1, 1))`, needs ≥ 10 reviews
   in the month, using the monthly average star rating vs the live Google rating snapshot.

@@ -16,8 +16,12 @@ const STAR_RATING_MAP: Record<string, number> = {
 /** Incremental margin: a page stops the fetch once every review on it is
  *  older than watermark − margin. Replies/edits keep the review's original
  *  createTime and the list order is not contractually sorted, so keep a
- *  generous buffer. */
-const INCREMENTAL_MARGIN_MS = 30 * 24 * 60 * 60 * 1000;
+ *  buffer. 7 days: new reviews are always caught (the margin is relative to
+ *  the watermark, not "now", so a long gap widens coverage by itself); a
+ *  reply added to a review older than that is caught by the monthly full
+ *  pass (day 1–2) or ?full=1. The inbox syncs reviews every day or two, so
+ *  7 days keeps the daily Google fetch small. */
+const INCREMENTAL_MARGIN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Full-pass safety net: incremental page-skipping could miss edge cases
  *  (re-ordered rows, restored reviews, column backfills). Everything is
