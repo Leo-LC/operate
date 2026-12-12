@@ -120,15 +120,39 @@ export function LoginCard({ minimal }: LoginCardProps) {
   );
 
   if (isPreviewMode) {
-    if (minimal) return <PreviewLoginForm />;
+    if (minimal) {
+      return (
+        <div className="flex flex-col gap-3">
+          <PreviewLoginForm />
+          <div className="flex items-center gap-2">
+            <div className="flex-1 border-t border-border" />
+            <span className="text-xs text-muted-foreground">or an individual account</span>
+            <div className="flex-1 border-t border-border" />
+          </div>
+          <CredentialsLoginForm />
+        </div>
+      );
+    }
     return (
       <Card className="h-full w-full border-border/70 bg-card shadow-lg backdrop-blur">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="font-serif text-xl font-normal">Preview access</CardTitle>
           <CardDescription>Enter the preview password to browse the UI.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-3">
           <PreviewLoginForm />
+          <div className="flex items-center gap-2">
+            <div className="flex-1 border-t border-border" />
+            <span className="text-xs text-muted-foreground">or an individual account</span>
+            <div className="flex-1 border-t border-border" />
+          </div>
+          <CredentialsLoginForm />
+          <div className="flex items-center gap-2">
+            <div className="flex-1 border-t border-border" />
+            <span className="text-xs text-muted-foreground">or</span>
+            <div className="flex-1 border-t border-border" />
+          </div>
+          {googleButton}
         </CardContent>
       </Card>
     );

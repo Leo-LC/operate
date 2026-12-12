@@ -1,0 +1,157 @@
+/* ============================================================================
+   Projects — page-scoped token bridge (additive, mirrors the accepted V2
+   direction handled in loyverse-v2.css). Board lives under `.proj`; nothing
+   leaks into the shell or other routes. Values are the accepted --ui-*
+   foundation (same numeric tokens as `.lv2`); do not re-theme here.
+   ========================================================================== */
+
+/* ── Light ── */
+html:not(.dark) .proj,
+html:not(.dark) .proj-portal {
+  --ui-canvas: #f6f5f2;
+  --ui-panel: #ffffff;
+  --ui-panel-2: #f2f1ee;
+  --ui-line: #e5e4e0;
+  --ui-line-strong: #cfceca;
+  --ui-control-line: #a8a7a2;
+  --ui-row-hover: #f4f3f0;
+  --ui-fg-1: #1c1c1a;
+  --ui-fg-2: #434240;
+  --ui-fg-3: #6d6c68;
+  --ui-fg-4: #6f6e69;
+  --ui-skeleton: #eceae6;
+
+  --ui-accent: #b45309;
+  --ui-accent-fg: #ffffff;
+  --ui-accent-text: #9a3412;
+  --ui-accent-soft: #fdf1e8;
+  --ui-focus: #b45309;
+  --ui-series-primary: #c2410c;
+  --ui-series-track: #ebeae6;
+
+  --ui-shadow: 0 1px 2px rgba(20, 18, 15, 0.05);
+  --ui-shadow-raised: 0 12px 28px -16px rgba(20, 18, 15, 0.35);
+}
+
+/* ── Dark ── */
+.dark .proj,
+.dark .proj-portal {
+  --ui-canvas: #141516;
+  --ui-panel: #1d1f21;
+  --ui-panel-2: #26282b;
+  --ui-line: #2e3134;
+  --ui-line-strong: #4b4e51;
+  --ui-control-line: #777a7e;
+  --ui-row-hover: #222426;
+  --ui-fg-1: #f2f3f2;
+  --ui-fg-2: #d2d5d3;
+  --ui-fg-3: #a3a8a4;
+  --ui-fg-4: #7e837f;
+  --ui-skeleton: #28292c;
+  --ui-veil: rgba(17, 18, 20, 0.64);
+
+  --ui-accent: #c2410c;
+  --ui-accent-fg: #ffffff;
+  --ui-accent-text: #fdba74;
+  --ui-accent-soft: #2c1c12;
+  --ui-focus: #fdba74;
+  --ui-series-primary: #f97316;
+  --ui-series-track: #28292c;
+
+  --ui-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ui-shadow-raised: 0 12px 28px -16px rgba(0, 0, 0, 0.85);
+}
+
+/* ── Bridge to the legacy token names used by reused primitives ── */
+.proj,
+.proj-portal {
+  --canvas: var(--ui-canvas);
+  --bg: var(--ui-canvas);
+  --bg-2: var(--ui-panel-2);
+  --surface: var(--ui-panel);
+  --surface-2: var(--ui-panel-2);
+  --card-bg: var(--ui-panel);
+  --popover: var(--ui-panel);
+
+  --fg: var(--ui-fg-1);
+  --foreground: var(--ui-fg-1);
+  --fg-2: var(--ui-fg-2);
+  --fg-3: var(--ui-fg-3);
+  --fg-4: var(--ui-fg-4);
+  --muted: var(--ui-panel-2);
+  --muted-foreground: var(--ui-fg-3);
+
+  --line: var(--ui-line);
+  --line-2: var(--ui-line);
+  --line-strong: var(--ui-line-strong);
+  --border: var(--ui-line);
+  --input: var(--ui-line);
+  --ring: var(--ui-accent);
+
+  --accent: var(--ui-accent);
+  --accent-fg: var(--ui-accent-fg);
+  --accent-soft: var(--ui-accent-soft);
+  --accent-hover: color-mix(in srgb, var(--ui-accent) 88%, #000);
+  --accent-active: color-mix(in srgb, var(--ui-accent) 80%, #000);
+  --primary: var(--ui-accent);
+  --primary-foreground: var(--ui-accent-fg);
+  --focus-ring: color-mix(in srgb, var(--ui-focus) 34%, transparent);
+
+  --good: var(--ui-positive);
+  --good-soft: var(--ui-positive-soft);
+  --warn: var(--ui-warn);
+  --warn-soft: var(--ui-warn-soft);
+  --bad: var(--ui-negative);
+  --bad-soft: var(--ui-negative-soft);
+  --destructive: var(--ui-negative);
+
+  --bronze: var(--ui-series-primary);
+  --row-hover: var(--ui-row-hover);
+  --row-active: var(--ui-panel-2);
+
+  --r-sm: var(--ui-radius-sm);
+  --r-md: var(--ui-radius-md);
+  --shadow-1: var(--ui-shadow);
+  --shadow-2: var(--ui-shadow-raised);
+  --shadow-drawer: var(--ui-shadow-raised);
+
+  color: var(--ui-fg-1);
+}
+
+/* Portalled popovers/drawers re-scope the same tokens via `.proj-portal`
+   (see the blocks above) — callers pass the class on portalled content. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .proj-enter {
+    animation: proj-appear 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .proj-enter-late {
+    animation: proj-appear 190ms 60ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .proj-enter-later {
+    animation: proj-appear 190ms 110ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes proj-appear {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .proj-spin {
+    animation: proj-rot 900ms linear infinite;
+  }
+  @keyframes proj-rot {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+/* Positive/warn/negative semantic colours come from the shared foundation
+   (--ui-positive, --ui-warn, --ui-negative) already defined in globals.css. */

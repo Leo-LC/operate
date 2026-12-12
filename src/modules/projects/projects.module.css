@@ -1,0 +1,852 @@
+/* ============================================================================
+   Projects v3 — the relay board. Scope: everything under .proj / .proj-portal
+   (tokens bridged in projects.css). Values reuse the --ui-* foundation; do not
+   re-theme here. Density follows DESIGN.md: control-h 30px, panel pad 16/18,
+   body 13px, label 12px.
+   ========================================================================== */
+
+/* ── Header row ─────────────────────────────────────────────────────────── */
+
+.projHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 18px;
+  border-bottom: 1px solid var(--ui-line);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}
+
+.projTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  color: var(--ui-fg-1);
+  line-height: 1.25;
+}
+
+.projSubtitle {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--ui-fg-3);
+}
+
+.projHeadSide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.projPeople {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.projPerson {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px 0 5px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-panel);
+  font-size: 12px;
+  color: var(--ui-fg-2);
+}
+
+.projPersonInitial {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ui-panel-2);
+  color: var(--ui-fg-2);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ui-line);
+}
+
+.projSync {
+  font-size: 12px;
+  color: var(--ui-fg-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Composer ───────────────────────────────────────────────────────────── */
+
+.composer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.composerInput {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  color: var(--ui-fg-1);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.composerInput::placeholder {
+  color: var(--ui-fg-4);
+}
+
+.composerInput:focus-visible {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 22%, transparent);
+}
+
+/* ── Board ──────────────────────────────────────────────────────────────── */
+
+.boardScroller {
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(238px, 1fr));
+  gap: 12px;
+  align-items: start;
+  min-width: 980px;
+}
+
+@media (max-width: 767px) {
+  .board {
+    grid-template-columns: repeat(4, minmax(238px, 78vw));
+  }
+}
+
+.col {
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.col[data-dragover="true"] {
+  border-color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 4%, var(--ui-panel));
+}
+
+.colHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 9px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.colLabel {
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--ui-fg-2);
+  letter-spacing: 0.01em;
+}
+
+.colCount {
+  font-family: var(--font-mono, ui-monospace), monospace;
+  font-size: 11.5px;
+  color: var(--ui-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.colAdd {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  color: var(--ui-fg-4);
+  cursor: pointer;
+}
+
+.colAdd:hover {
+  background: var(--ui-row-hover);
+  color: var(--ui-fg-2);
+}
+
+.colBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  flex: 1;
+}
+
+/* ── Card ───────────────────────────────────────────────────────────────── */
+
+.card {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  padding: 10px 11px 9px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+  font: inherit;
+  color: inherit;
+}
+
+.card:hover {
+  border-color: var(--ui-line-strong);
+  box-shadow: 0 1px 2px rgba(25, 29, 27, 0.05);
+}
+
+.card:focus-visible {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 22%, transparent);
+}
+
+.card[data-dragging="true"],
+.cardDragging {
+  opacity: 0.35;
+}
+
+.card[data-done="true"] {
+  background: var(--ui-panel-2);
+}
+
+.card[data-done="true"] .cardTitle {
+  color: var(--ui-fg-3);
+}
+
+.card[data-paused="true"] {
+  border-style: dashed;
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.cardTitle {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: var(--ui-fg-1);
+  overflow-wrap: anywhere;
+}
+
+.cardCarrier {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  height: 24px;
+  padding: 0 8px 0 3px;
+  border-radius: 6px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-text);
+  font-size: 11.5px;
+  font-weight: 550;
+  max-width: 100%;
+}
+
+.cardCarrier[data-mine="true"] {
+  outline: 1px solid color-mix(in srgb, var(--ui-accent) 45%, transparent);
+}
+
+.cardCarrierName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardInitial {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ui-accent) 16%, var(--ui-panel));
+  color: var(--ui-accent-text);
+  font-size: 12px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--ui-fg-3);
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.metaItem[aria-label] {
+  /* icon-only counts keep their meaning in the label */
+}
+
+.metaSpacer {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-fg-4);
+  flex-shrink: 0;
+}
+
+/* Drag overlay ghost */
+.cardGhost {
+  box-shadow: 0 10px 24px -14px rgba(25, 29, 27, 0.35);
+  border-color: var(--ui-line-strong);
+  transform: rotate(1.2deg);
+  cursor: grabbing;
+}
+
+/* ── Empty column hint ─────────────────────────────────────────────────── */
+
+.colEmpty {
+  padding: 14px 6px 10px;
+  font-size: 12px;
+  color: var(--ui-fg-4);
+  font-style: italic;
+}
+
+/* ── Errors / loading ──────────────────────────────────────────────────── */
+
+.projError {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 1px solid var(--ui-negative);
+  background: var(--ui-negative-soft);
+  color: var(--ui-negative);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.projErrorSide {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.projEmpty {
+  border: 1px dashed var(--ui-line-strong);
+  border-radius: 10px;
+  padding: 36px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.projEmptyTitle {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--ui-fg-1);
+}
+
+.projEmptyBody {
+  font-size: 13px;
+  color: var(--ui-fg-3);
+  max-width: 46ch;
+}
+
+/* ── Peek (project detail) ─────────────────────────────────────────────── */
+
+.peekHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.peekTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--ui-fg-1);
+  overflow-wrap: anywhere;
+}
+
+.peekTitleEdit {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-accent);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  color: var(--ui-fg-1);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+}
+
+.peekTitleButton {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  color: var(--ui-fg-4);
+  cursor: pointer;
+}
+
+.peekTitleButton:hover {
+  background: var(--ui-row-hover);
+  color: var(--ui-fg-2);
+}
+
+.peekCreated {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ui-fg-4);
+}
+
+.peekControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel-2);
+  margin-bottom: 16px;
+}
+
+.peekControlGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.peekControlLabel {
+  font-size: 12px;
+  color: var(--ui-fg-3);
+  flex-shrink: 0;
+}
+
+.statusChips {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel);
+}
+
+.statusChip {
+  height: 24px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-fg-3);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.statusChip:hover {
+  color: var(--ui-fg-1);
+  background: var(--ui-row-hover);
+}
+
+.statusChip[aria-pressed="true"] {
+  background: var(--ui-accent);
+  color: var(--ui-accent-fg);
+}
+
+/* ── Peek sections ─────────────────────────────────────────────────────── */
+
+.peekSection {
+  margin-bottom: 18px;
+}
+
+.peekSectionHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.peekSectionTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--ui-fg-2);
+  letter-spacing: 0.01em;
+}
+
+.peekSectionCount {
+  font-family: var(--font-mono, ui-monospace), monospace;
+  font-size: 11.5px;
+  color: var(--ui-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.peekInset {
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel-2);
+  padding: 10px;
+}
+
+/* Todos */
+.todoRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 2px;
+  border-radius: 6px;
+}
+
+.todoLabel {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ui-fg-1);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.todoRow[data-done="true"] .todoLabel {
+  color: var(--ui-fg-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--ui-line-strong);
+}
+
+.todoDelete {
+  opacity: 0;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  color: var(--ui-fg-4);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.todoRow:hover .todoDelete,
+.todoDelete:focus-visible {
+  opacity: 1;
+}
+
+.todoDelete:hover {
+  background: var(--ui-row-hover);
+  color: var(--ui-negative);
+}
+
+.todoAdd {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.todoAddInput {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  color: var(--ui-fg-1);
+  font-size: 13px;
+  outline: none;
+}
+
+.todoAddInput::placeholder,
+.noteComposerText::placeholder {
+  color: var(--ui-fg-4);
+}
+
+.todoAddInput:focus-visible,
+.noteComposerText:focus-visible {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 22%, transparent);
+}
+
+/* Notes */
+.noteRow {
+  padding: 9px 2px;
+}
+
+.noteRow + .noteRow {
+  border-top: 1px solid var(--ui-line);
+}
+
+.noteMeta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.noteAuthor {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-fg-2);
+}
+
+.noteTime {
+  font-size: 11.5px;
+  color: var(--ui-fg-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.noteBody {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ui-fg-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.noteComposer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.noteComposerText {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  color: var(--ui-fg-1);
+  font-size: 13px;
+  line-height: 1.45;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+}
+
+.noteComposerActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Files */
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 2px;
+  border-radius: 6px;
+}
+
+.fileRow + .fileRow {
+  border-top: 1px solid var(--ui-line);
+}
+
+.fileIcon {
+  color: var(--ui-fg-3);
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.fileIcon[data-image="true"] {
+  color: var(--ui-accent-text);
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ui-fg-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fileMeta {
+  font-size: 11.5px;
+  color: var(--ui-fg-4);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.fileActions {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.fileAction {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  color: var(--ui-fg-4);
+  cursor: pointer;
+}
+
+.fileAction:hover {
+  background: var(--ui-row-hover);
+  color: var(--ui-fg-2);
+}
+
+.fileAction[data-danger="true"]:hover {
+  color: var(--ui-negative);
+}
+
+.fileUpload {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fileHint {
+  font-size: 12px;
+  color: var(--ui-fg-4);
+}
+
+/* Delete project */
+.peekFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+
+.deleteConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ui-negative);
+}
+
+/* No access — private board, honest state */
+.projNoaccess {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  border: 1px solid var(--ui-warn);
+  background: var(--ui-warn-soft);
+  color: var(--ui-fg-1);
+  border-radius: 10px;
+  padding: 18px;
+  font-size: 13px;
+  max-width: 560px;
+  margin-top: 12px;
+}
+
+.projNoaccessTitle {
+  font-weight: 620;
+  font-size: 13px;
+}
+
+/* Reduced motion: drop the entrance choreography entirely. */
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .col,
+  .composerInput,
+  .todoAddInput,
+  .noteComposerText {
+    transition: none;
+  }
+}
+
+/* ── Free-form canvas (BlockNote) ─────────────────────────────────────────── */
+
+.canvas {
+  margin-top: 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel);
+  --bn-font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  --bn-border-radius-small: 4px;
+  --bn-border-radius-medium: 8px;
+}
+
+.canvas .bn-editor {
+  padding-inline: 18px;
+}
+
+.canvas[data-busy="true"] {
+  opacity: 0.92;
+}
+
+/* Map the editor palette onto the app's tokens (both schemes). */
+.canvas .bn-root[data-color-scheme="light"],
+.dark .canvas .bn-root[data-color-scheme="dark"] {
+  --bn-colors-editor-text: var(--ui-fg-1);
+  --bn-colors-editor-background: transparent;
+  --bn-colors-menu-background: var(--ui-panel);
+  --bn-colors-menu-text: var(--ui-fg-1);
+  --bn-colors-hovered-background: var(--ui-hover, var(--ui-line));
+  --bn-colors-hovered-text: var(--ui-fg-1);
+  --bn-colors-side-menu: var(--ui-fg-4);
+  --bn-colors-markdown-text: var(--ui-fg-2);
+}
+
+/* Media inserted from the project bucket keeps the app's visual language. */
+.canvas .bn-visual-media {
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+}

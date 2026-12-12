@@ -6,7 +6,7 @@ Nexus Hub — an internal operations system. A Next.js 14 App Router app.
 
 Modules: reviews, accounting, payments, scheduling, attendance, animals, contacts,
 documents, wiki, brand, admin, reports, treasury, finance, customer insights,
-challenges, and a Loyverse sandbox.
+challenges, projects (shared kanban board), and a Loyverse sandbox.
 
 Do not over-engineer, add multi-tenant support, or expand scope without being asked.
 

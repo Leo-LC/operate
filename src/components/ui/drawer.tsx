@@ -20,6 +20,10 @@ interface DrawerProps {
   children: React.ReactNode
   footer?: React.ReactNode
   width?: number
+  /** Class applied to the panel content (exit choreography, callers only). */
+  contentClassName?: string
+  /** Class applied to the backdrop (e.g. fade-out during exit). */
+  overlayClassName?: string
 }
 
 export function Drawer({
@@ -31,10 +35,18 @@ export function Drawer({
   children,
   footer,
   width,
+  contentClassName,
+  overlayClassName,
 }: DrawerProps) {
   return (
     <Sheet open={open} onOpenChange={(v) => { if (!v) onClose() }}>
-      <SheetContent side={side} showCloseButton={false} style={width ? { maxWidth: `min(${width}px, 92vw)`, width: "100%" } : undefined}>
+      <SheetContent
+        side={side}
+        showCloseButton={false}
+        className={contentClassName}
+        overlayClassName={overlayClassName}
+        style={width ? { maxWidth: `min(${width}px, 92vw)`, width: "100%" } : undefined}
+      >
         {/* Header */}
         {(title || description) && (
           <SheetHeader
@@ -58,6 +70,7 @@ export function Drawer({
               )}
               <button
                 onClick={onClose}
+                aria-label="Close"
                 style={{
                   width: 28,
                   height: 28,

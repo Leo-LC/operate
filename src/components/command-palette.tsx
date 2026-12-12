@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   StarIcon, CalendarDaysIcon, ClockIcon, BanknoteIcon,
   PawPrintIcon, FileTextIcon, CalculatorIcon, TrendingUpIcon, CopyIcon,
-  UsersIcon, BookOpenIcon, PaletteIcon, ShieldIcon, SearchIcon, PlugIcon, ReceiptTextIcon, SlidersHorizontalIcon, CrownIcon, StoreIcon, VaultIcon,
+  UsersIcon, BookOpenIcon, PaletteIcon, ShieldIcon, SearchIcon, PlugIcon, ReceiptTextIcon, SlidersHorizontalIcon, CrownIcon, StoreIcon, VaultIcon, SquareKanbanIcon,
 } from "lucide-react";
 import { hasModuleAccess } from "@/core/permissions/guards";
 import type { UserPermissions } from "@/core/permissions/types";
@@ -14,6 +14,8 @@ import type { DirectorySearchItem } from "@/modules/directory/types";
 
 const NAV_ITEMS = [
   { id: "direction",  label: "Direction",  href: "/direction",  icon: CrownIcon,        module: "direction" },
+  { id: "projects",   label: "Projects",   href: "/projects",   icon: SquareKanbanIcon, module: "projects" },
+
   { id: "loyverse",   label: "Sales",      href: "/loyverse",   icon: PlugIcon,         module: "loyverse" },
   { id: "reviews",    label: "Reviews",    href: "/reviews",    icon: StarIcon,         module: "reviews" },
   { id: "scheduling", label: "Scheduling", href: "/scheduling/annual", icon: CalendarDaysIcon, module: "schedules" },

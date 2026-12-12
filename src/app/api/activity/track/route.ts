@@ -22,6 +22,7 @@ const KNOWN_MODULES = new Set([
   "treasury",
   "loyverse-sandbox",
   "customer-insights",
+  "projects",
 ]);
 
 function bangkokDate(): string {
