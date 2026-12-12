@@ -26,8 +26,13 @@ export interface ProjectCanvasProps {
 }
 
 export function ProjectCanvas({ store, cardId, initialContent }: ProjectCanvasProps) {
+  // BlockNote rejects an empty array as initialContent — undefined renders
+  // an empty page instead.
   const initial = React.useMemo(
-    () => (Array.isArray(initialContent) ? (initialContent as PartialBlock[]) : []),
+    () =>
+      Array.isArray(initialContent) && initialContent.length > 0
+        ? (initialContent as PartialBlock[])
+        : undefined,
     [initialContent],
   );
 
