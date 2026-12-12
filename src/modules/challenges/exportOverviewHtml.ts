@@ -7,6 +7,11 @@ import {
 import {
   PANIER_BONUS,
   OPEX_BONUS,
+  MERCH_TIERS,
+  SNACKS_THRESHOLD,
+  PANIER_THRESHOLD,
+  REVIEWS_VOLUME_THRESHOLD,
+  REVIEWS_MIN_COUNT,
   REVIEWS_VOLUME_BONUS,
   REVIEWS_RATING_BONUS,
   newRulesApply,
@@ -17,6 +22,7 @@ import {
   buildTeamMetrics,
   buildTeamRowStates,
   shortLocationName,
+  type TeamMetricRow,
   type TeamRowState,
 } from "./team-metrics";
 import {
@@ -392,69 +398,96 @@ const TEAM_PRINT_CSS = [
   ".page{padding:14px 18px}",
   ".cover{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #111827}",
   ".cover-title{font-size:16px;font-weight:800;color:#111827}",
-  ".cover-sub{font-size:10px;color:#6b7280;margin-top:2px}",
+  ".cover-sub{font-size:9.5px;color:#6b7280;margin-top:2px}",
   ".cover-meta{font-size:9px;color:#6b7280;text-align:right}",
-  ".dashboard{margin-bottom:20px;padding:16px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;page-break-inside:avoid}",
-  ".dash-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}",
-  ".dash-title{font-size:20px;font-weight:800;color:#111827}",
-  ".dash-subtitle{font-size:10px;color:#6b7280;margin-top:1px}",
-  ".dash-logo{font-size:8px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#9ca3af;text-align:right}",
-  ".how{border:1px solid #e5e7eb;background:#f9fafb;border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:9.5px;line-height:1.5;color:#374151}",
-  ".how strong{color:#111827}",
-  ".how .dot{display:inline-block;min-width:86px;font-weight:700;border-radius:999px;padding:1px 8px;font-size:8.5px;margin-right:4px;text-align:center}",
-  ".dot-earned{background:#dcfce7;color:#15803d}",
-  ".dot-waiting{background:#fef3c7;color:#92400e}",
-  ".dot-missed{background:#f3f4f6;color:#4b5563}",
-  ".kpi-row{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin-bottom:12px}",
-  ".kpi-card{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;background:#fff}",
-  ".kpi-card.sales{border-top:3px solid #111827}",
-  ".kpi-card.earned{border-top:3px solid #15803d;background:#f0fdf4}",
-  ".kpi-card.waiting{border-top:3px solid #d97706;background:#fffbeb}",
-  ".kpi-label{font-size:7.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:#6b7280}",
-  ".kpi-value{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:3px;color:#111827}",
-  ".kpi-value.small{font-size:17px}",
-  ".kpi-target{font-size:10px;font-weight:600;color:#6b7280}",
-  ".kpi-sub{font-size:8.5px;color:#6b7280;margin-top:3px;line-height:1.4}",
-  ".kpi-bar{height:6px;border-radius:999px;background:#f3f4f6;margin-top:8px;overflow:hidden}",
-  ".kpi-bar-fill{height:100%;border-radius:999px}",
-  ".sales-status{margin-top:6px;font-size:9.5px;font-weight:700}",
-  ".section-title{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;color:#6b7280;margin:12px 0 6px}",
-  ".section-hint{font-size:9px;color:#6b7280;margin:-3px 0 6px}",
-  ".metric-table{width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:4px;overflow:hidden}",
-  ".metric-table th{background:#111827;font-size:7.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:#fff;padding:6px 8px;text-align:right}",
-  ".metric-table th:first-child{text-align:left;padding-left:10px}",
-  ".metric-table td{padding:7px 8px;border-bottom:1px solid #f3f4f6;vertical-align:middle;font-variant-numeric:tabular-nums}",
-  ".metric-table tr:last-child td{border-bottom:none}",
-  ".metric-table td.num{text-align:right;font-size:12px;font-weight:700;color:#111827;white-space:nowrap}",
-  ".metric-table td.target{text-align:right;font-size:9px;color:#4b5563;white-space:nowrap}",
-  ".metric-table td.status-cell{text-align:right;white-space:nowrap}",
-  ".metric-table td.bonus-cell{text-align:right;font-size:10px;font-weight:700;white-space:nowrap}",
-  ".pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:8.5px;font-weight:800;white-space:nowrap}",
-  ".pill-earned{background:#dcfce7;color:#15803d}",
-  ".pill-waiting{background:#fef3c7;color:#92400e}",
+  // One shop per printed page, matching the on-screen one-dashboard-per-shop layout.
+  ".dashboard{padding-bottom:10px;page-break-after:always;break-after:page}",
+  ".dashboard:last-child{page-break-after:auto;break-after:auto}",
+  // Header band: shop eyebrow + month title left, month state right.
+  ".dash-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:10px}",
+  ".dash-eyebrow{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:#6b7280}",
+  ".dash-title{font-size:17px;font-weight:700;color:#111827;margin-top:2px}",
+  ".dash-tag{font-size:9px;color:#6b7280;margin-top:1px}",
+  ".dash-state{text-align:right;font-size:8.5px;color:#9ca3af;line-height:1.5}",
+  ".dash-state .live{font-weight:700;color:#374151}",
+  ".live-dot{display:inline-block;width:5px;height:5px;border-radius:999px;background:#16a34a;margin-right:3px;vertical-align:1px}",
+  // Hero row: green money-state card + the one gate (shop sales target).
+  ".hero-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}",
+  ".hero-card{background:#1e4231;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:7px}",
+  ".hero-label{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:rgba(242,247,243,0.76)}",
+  ".hero-value{font-size:25px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:#f2f7f3}",
+  ".hero-line{font-size:8.5px;line-height:1.45;color:rgba(242,247,243,0.76)}",
+  ".sales-card{border:1px solid #e5e7eb;border-radius:10px;padding:11px 14px}",
+  ".sales-head{display:flex;justify-content:space-between;align-items:center;gap:8px}",
+  ".sales-title{font-size:10.5px;font-weight:700;color:#111827}",
+  ".pct-pill{border-radius:999px;padding:2px 8px;font-size:8.5px;font-weight:700;white-space:nowrap}",
+  ".pct-on{background:#dcfce7;color:#15803d}",
+  ".pct-off{background:#f3f4f6;color:#4b5563}",
+  ".sales-amount{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px;color:#111827}",
+  ".sales-amount .of{font-size:10px;font-weight:500;color:#9ca3af}",
+  ".bar{position:relative;height:7px;margin-top:6px}",
+  ".bar-track{position:absolute;inset:0;border-radius:999px;background:#f3f4f6}",
+  ".bar-fill{position:absolute;top:0;bottom:0;left:0;border-radius:999px}",
+  ".bar-needle{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:2px;background:#111827}",
+  ".sales-note{font-size:8.5px;line-height:1.45;color:#6b7280;margin-top:6px}",
+  ".sales-note strong{color:#111827}",
+  ".sales-note .pass{color:#15803d;font-weight:600}",
+  ".gate-note{font-size:8px;color:#9ca3af;margin-top:3px}",
+  ".sales-visitors{font-size:8.5px;color:#9ca3af;border-top:1px solid #f3f4f6;padding-top:4px;margin-top:6px;font-variant-numeric:tabular-nums}",
+  // Challenges table.
+  ".tbl-head-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 5px}",
+  ".tbl-title{font-size:11.5px;font-weight:700;color:#111827}",
+  ".tbl-counts{font-size:8.5px;color:#6b7280}",
+  ".tbl-counts strong{color:#374151;font-variant-numeric:tabular-nums}",
+  ".chtable{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden}",
+  ".chtable th{background:#f3f4f6;font-size:7.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#9ca3af;padding:5px 9px;text-align:left}",
+  ".chtable th.r{text-align:right}",
+  ".chtable td{padding:7px 9px;border-top:1px solid #f3f4f6;vertical-align:top}",
+  ".chtable tr:first-child td{border-top:none}",
+  ".ch-name{font-size:9.5px;font-weight:700;color:#111827;line-height:1.3}",
+  ".ch-sub{font-size:7.5px;color:#9ca3af;margin-top:1px;line-height:1.3}",
+  ".ch-cur{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#111827}",
+  ".ch-tgt{font-size:8px;color:#9ca3af;margin-left:2px}",
+  ".ch-action{font-size:8px;color:#4b5563;margin-top:1px;line-height:1.35}",
+  ".pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:8px;font-weight:700;white-space:nowrap}",
+  ".pill-met{background:#dcfce7;color:#15803d}",
+  ".pill-almost{background:#fef3c7;color:#92400e}",
+  ".pill-progress{background:#f3f4f6;color:#4b5563}",
   ".pill-missed{background:#f3f4f6;color:#4b5563}",
   ".pill-nodata{background:#fff;border:1px solid #e5e7eb;color:#9ca3af}",
-  ".metric-name{font-size:9.5px;font-weight:700;color:#111827}",
-  ".metric-sub{font-size:7.5px;color:#6b7280;line-height:1.3;margin-top:1px}",
+  ".cond{font-size:7.5px;margin-top:2px;line-height:1.3}",
+  ".cond-warn{color:#92400e}",
+  ".cond-muted{color:#9ca3af}",
+  ".td-status{width:7rem}",
+  ".td-bonus{width:5.5rem;text-align:right;white-space:nowrap}",
+  ".bonus-big{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}",
   ".bonus-earned{color:#15803d}",
   ".bonus-waiting{color:#92400e}",
-  ".bonus-max{color:#9ca3af;font-weight:600}",
-  ".advice-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}",
-  ".advice-card{border:1px solid #e5e7eb;border-radius:6px;padding:7px 8px;background:#fafafa}",
-  ".advice-card .title{font-size:8.5px;font-weight:800;margin-bottom:3px;color:#111827}",
-  ".advice-card .gap{font-size:8px;font-weight:700;margin:4px 0;padding:3px 6px;border-radius:4px;display:inline-block}",
-  ".advice-card .tip{font-size:7.5px;color:#4b5563;line-height:1.4}",
-  ".footer{text-align:center;font-size:8.5px;font-style:italic;color:#9ca3af;padding-top:8px;border-top:1px solid #f3f4f6;margin-top:8px}",
+  ".bonus-max{color:#6b7280;font-weight:600;font-size:9px}",
+  ".bonus-sub{font-size:8px;color:#9ca3af;margin-top:1px}",
+  ".honesty{font-size:8.5px;color:#9ca3af;line-height:1.45;margin-top:5px}",
+  ".honesty strong{color:#6b7280;font-weight:600}",
+  // Focus: three numbered action cards.
+  ".focus-title{font-size:11.5px;font-weight:700;color:#111827;margin:12px 0 6px}",
+  ".focus-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}",
+  ".focus-card{display:flex;gap:7px;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px}",
+  ".focus-num{flex:none;width:14px;height:14px;border-radius:4px;background:#f3f4f6;color:#374151;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}",
+  ".focus-label{font-size:9px;font-weight:700;color:#111827;line-height:1.3}",
+  ".focus-tip{font-size:8px;color:#6b7280;margin-top:2px;line-height:1.45}",
+  // How the bonus works — print has no collapse, so a compact rules box.
+  ".how{border:1px solid #e5e7eb;background:#f9fafb;border-radius:8px;padding:8px 12px;margin-top:12px;font-size:8px;line-height:1.5;color:#4b5563}",
+  ".how strong{color:#111827}",
   ".pass{color:#15803d}.warn{color:#92400e}.muted{color:#6b7280}",
-  "@media print{@page{margin:8mm;size:portrait}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.dashboard{page-break-after:always}.dashboard:last-child{page-break-after:auto}}",
+  "@media print{@page{margin:8mm;size:portrait}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}",
 ].join("");
 
-type TeamRowStatus = "earned" | "waiting" | "missed" | "nodata";
+type TeamRowStatus = "met" | "almost" | "progress" | "missed" | "nodata";
 
-function teamStatusPill(status: TeamRowStatus): string {
-  if (status === "earned") return '<span class="pill pill-earned">Earned ✓</span>';
-  if (status === "waiting") return '<span class="pill pill-waiting">Waiting for sales</span>';
-  if (status === "missed") return '<span class="pill pill-missed">Not yet</span>';
+function teamStatusPill(status: TeamRowStatus, monthClosed: boolean): string {
+  if (status === "met") return '<span class="pill pill-met">✓ Target met</span>';
+  if (status === "almost") return monthClosed ? '<span class="pill pill-missed">Missed</span>' : '<span class="pill pill-almost">↗ Almost there</span>';
+  if (status === "progress") return monthClosed ? '<span class="pill pill-missed">Missed</span>' : '<span class="pill pill-progress">In progress</span>';
+  if (status === "missed") return '<span class="pill pill-missed">Missed</span>';
   return '<span class="pill pill-nodata">No data</span>';
 }
 
@@ -464,143 +497,295 @@ function isMonthPast(month: string): boolean {
   return y < now.getFullYear() || (y === now.getFullYear() && m - 1 < now.getMonth());
 }
 
-function salesTargetLabel(
-  unlocked: boolean,
-  ratio: number | null,
-  month: string,
-  amount: number | null,
-  threshold: number | null,
-): { label: string; cls: string } {
-  if (unlocked) return { label: "Sales target reached ✓", cls: "pass" };
-  if (isMonthPast(month)) return { label: "Sales target missed", cls: "muted" };
-  if (ratio !== null && ratio >= 0.9) return { label: "Almost there — keep pushing!", cls: "warn" };
-  if (amount !== null && threshold !== null && amount < threshold) {
-    return { label: `${fmt(threshold - amount, 0)} ฿ left to reach the target`, cls: "muted" };
+function currentMonthKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** How far along a challenge is (0–1), for the "Almost there" state. Null = not computable. */
+function teamProgressFor(id: string, loc: LocationOverview): number | null {
+  switch (id) {
+    case "merch":
+      return loc.merchandising.ratio !== null
+        ? Math.min(1, loc.merchandising.ratio / MERCH_TIERS[2].threshold)
+        : null;
+    case "snacks":
+      return loc.snacks.ratio !== null ? Math.min(1, loc.snacks.ratio / SNACKS_THRESHOLD) : null;
+    case "spend":
+      return loc.panierMoyen.value !== null
+        ? Math.min(1, loc.panierMoyen.value / PANIER_THRESHOLD)
+        : null;
+    case "reviews":
+      return loc.reviews.volumeRatio !== null
+        ? Math.min(1, loc.reviews.volumeRatio / REVIEWS_VOLUME_THRESHOLD)
+        : null;
+    case "rating":
+      return loc.reviews.ratingTarget > 0 && loc.reviews.count >= REVIEWS_MIN_COUNT
+        ? Math.min(1, loc.reviews.avgRating / loc.reviews.ratingTarget)
+        : null;
+    default:
+      // Running costs are "keep below" — no meaningful progress toward the target.
+      return null;
   }
-  return { label: "In progress", cls: "muted" };
+}
+
+function teamRowStatus(state: TeamRowState, metric: TeamMetricRow, loc: LocationOverview): TeamRowStatus {
+  if (state.passes === null) return "nodata";
+  if (state.passes === true) return "met";
+  const p = teamProgressFor(metric.id, loc);
+  return p !== null && p >= 0.9 ? "almost" : "progress";
+}
+
+/**
+ * Second line of the status cell: how the shop sales target conditions this
+ * challenge. Merchandise has no flat gate, but from Nov 2026 its bonus scales
+ * with the sales target (×1 / ×½ / ×0) — spelled out there instead.
+ */
+function teamConditionLine(
+  metric: TeamMetricRow,
+  state: TeamRowState,
+  salesReached: boolean,
+  monthClosed: boolean,
+): { text: string; tone: "muted" | "warn" } {
+  if (metric.id === "merch") {
+    if (state.passes === true && state.earned === 0) {
+      return { text: "Sales target below 50% — bonus ×0", tone: "warn" };
+    }
+    if (state.passes === true && state.planned > 0 && state.earned < state.planned) {
+      return { text: "Sales target 50–75% — bonus ×½", tone: "warn" };
+    }
+    return { text: "No shop sales condition", tone: "muted" };
+  }
+  if (monthClosed) {
+    return salesReached
+      ? { text: "Sales target was reached", tone: "muted" }
+      : { text: "Sales target missed", tone: "warn" };
+  }
+  return salesReached
+    ? { text: "Sales target reached ✓", tone: "muted" }
+    : { text: "Shop sales target required", tone: "warn" };
+}
+
+/** On-track needle position for the sales-target bar (current month only). */
+function teamOnTrackFor(month: string, threshold: number | null) {
+  if (threshold === null) return null;
+  if (month !== currentMonthKey()) return null;
+  const now = new Date();
+  const [year, monthNum] = month.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
+  return { ratio: now.getDate() / daysInMonth };
 }
 
 function buildTeamDashboardBlock(loc: LocationOverview, month: string): string {
   const name = escHtml(shortLocationName(loc.locationTitle));
   const { amount, threshold, unlocked, ratio } = loc.revenue;
   const salesReached = unlocked === true;
-  const pctOfTarget = threshold !== null && ratio !== null ? Math.round(ratio * 100) : null;
-  // Simplified palette: green = reached, dark grey = still in progress. No red, no bronze.
-  const barColor = salesReached ? "#15803d" : "#374151";
-  const barWidth = pctOfTarget !== null ? Math.min(100, pctOfTarget) : 0;
-  const salesStatus = salesTargetLabel(!!unlocked, ratio, month, amount, threshold);
+  const salesTargetSet = threshold !== null;
+  const monthClosed = isMonthPast(month);
+  const inProgress = month === currentMonthKey();
+  const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString("en", { month: "long" });
+  const todayLabel = new Date().toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
+
   const metrics = buildTeamMetrics(loc, month);
+  const states = buildTeamRowStates(loc, month);
+  const statuses = metrics.map((m, i) => teamRowStatus(states[i], m, loc));
 
-  // Per-challenge state, same order as the metrics: "earned" = target hit AND
-  // payable (sales reached, or merch CA multiplier ≥ 50%). "waiting" = target
-  // hit BUT the gate holds the bonus back.
-  const states: TeamRowState[] = buildTeamRowStates(loc, month);
-
-  function rowStatus(s: TeamRowState): TeamRowStatus {
-    if (s.passes === null) return "nodata";
-    if (s.passes === true) return s.locked ? "waiting" : "earned";
-    return "missed";
-  }
-
-  const earnedCount = states.filter((s) => rowStatus(s) === "earned").length;
-  const waitingCount = states.filter((s) => rowStatus(s) === "waiting").length;
+  const metCount = statuses.filter((s) => s === "met").length;
+  const inProgressCount = statuses.filter((s) => s === "progress" || s === "almost").length;
   const waitingBonus = states.reduce((sum, s) => sum + s.waiting, 0);
+  const earnedBonus = loc.totalBonus;
+  const hasData = statuses.some((s) => s !== "nodata");
 
-  const visitorLine =
-    loc.entryCount !== null || loc.snacksSold !== null
-      ? `<div class="kpi-sub">${loc.entryCount !== null ? `${fmt(loc.entryCount, 0)} visitors` : ""}${loc.entryCount !== null && loc.snacksSold !== null ? " · " : ""}${loc.snacksSold !== null ? `${fmt(loc.snacksSold, 0)} animal food` : ""}</div>`
-      : "";
+  const pctOfTarget = salesTargetSet && ratio !== null ? Math.round(ratio * 100) : null;
+  const onTrack = teamOnTrackFor(month, threshold);
+  const remaining = salesTargetSet && amount !== null && amount < threshold ? threshold - amount : null;
+
+  // ---- Hero money card: one state, one sentence (mirrors the on-screen comp) ----
+  const hero = (() => {
+    if (waitingBonus > 0) {
+      return {
+        label: monthClosed ? "Bonus not paid" : "Bonus waiting to unlock",
+        value: waitingBonus,
+        lines: [
+          monthClosed
+            ? `${metCount} challenge target${metCount === 1 ? "" : "s"} were met.`
+            : `${metCount} challenge target${metCount === 1 ? "" : "s"} currently met.`,
+          monthClosed
+            ? "The shop sales target was missed, so these bonuses were not paid."
+            : "Reach the shop sales target and maintain these results until month-end.",
+        ],
+      };
+    }
+    if (earnedBonus > 0) {
+      return {
+        label: "Bonus earned",
+        value: earnedBonus,
+        lines: [
+          `${metCount} challenge target${metCount === 1 ? "" : "s"} met.`,
+          monthClosed
+            ? "Paid with this month's results."
+            : "Keep these results until month-end for the bonus to be paid.",
+        ],
+      };
+    }
+    if (!hasData) {
+      return {
+        label: inProgress || !monthClosed ? "Bonus to build" : "No bonus earned",
+        value: 0,
+        lines: [
+          "No challenge data yet this month.",
+          inProgress ? "Numbers appear as sales come in." : "This month has no recorded activity.",
+        ],
+      };
+    }
+    return {
+      label: "Bonus to build",
+      value: 0,
+      lines: ["No challenge target met yet.", "The table below shows where to push first."],
+    };
+  })();
+
+  const salesLine = !salesTargetSet
+    ? "No sales target set for this shop — every earned bonus is paid."
+    : amount === null
+      ? "No sales recorded yet this month."
+      : remaining !== null
+        ? `<strong>฿${fmt(remaining, 0)} remaining</strong> to reach the monthly target`
+        : '<span class="pass">Sales target reached — gated bonuses are unlocked ✓</span>';
+
+  const barWidth = pctOfTarget !== null ? Math.min(100, pctOfTarget) : 0;
+  const barFill = salesReached ? "#16a34a" : "#9ca3af";
 
   const tableRows = metrics
     .map((m, i) => {
-      const s = states[i];
-      const status = rowStatus(s);
-      const bonusHtml =
-        status === "earned"
-          ? `<span class="bonus-earned">฿${fmt(s.earned, 0)}</span>`
-          : status === "waiting"
-            ? `<span class="bonus-waiting">฿${fmt(s.waiting, 0)} to unlock</span>`
-            : `<span class="bonus-max">up to ฿${fmt(s.max, 0)}</span>`;
-      // Plain-language progress line under the numbers: what is missing, or confirmation.
-      const halved = s.earned > 0 && s.planned > 0 && s.earned < s.planned;
-      const progressLine =
-        status === "earned"
-          ? halved
-            ? "Target hit — bonus halved (sales target 50–75% reached)."
+      const state = states[i];
+      const status = statuses[i];
+      const cond = teamConditionLine(m, state, salesReached, monthClosed);
+      const actionLine =
+        status === "met"
+          ? state.locked
+            ? monthClosed
+              ? "Bonus not paid — sales target was missed."
+              : "Paid once the shop sales target is reached."
             : (m.gapSecondary ?? "Target hit — bonus paid.")
-          : status === "waiting"
-            ? "Target hit — paid once sales target is reached."
-            : status === "missed"
-              ? (m.gapSecondary ?? m.gapPrimary)
-              : "Waiting for data.";
+          : status === "nodata"
+            ? "Waiting for data."
+            : (m.gapSecondary ?? m.gapPrimary);
+      const bonusHtml =
+        status === "met" && !state.locked
+          ? `<div class="bonus-big bonus-earned">฿${fmt(state.earned, 0)}${state.planned > 0 && state.earned < state.planned ? `<span class="bonus-sub"> / ฿${fmt(state.planned, 0)}</span>` : ""}</div><div class="bonus-sub">${state.planned > 0 && state.earned < state.planned ? "bonus ×½ earned" : "earned"}</div>`
+          : status === "met" && state.locked
+            ? `<div class="bonus-big bonus-waiting">฿${fmt(state.waiting, 0)}</div><div class="bonus-sub">${monthClosed ? "not paid" : "to unlock"}</div>`
+            : `<div class="bonus-sub">up to</div><div class="bonus-max">฿${fmt(state.max, 0)}</div>`;
       return `<tr>
-        <td><div class="metric-name">${m.letter}. ${escHtml(m.label)}</div><div class="metric-sub">${escHtml(m.subtitle)}</div></td>
-        <td class="num">${escHtml(m.current)}</td>
-        <td class="target">${escHtml(m.target)}<div class="metric-sub">${escHtml(progressLine)}</div></td>
-        <td class="status-cell">${teamStatusPill(status)}</td>
-        <td class="bonus-cell">${bonusHtml}</td>
+        <td><div class="ch-name">${escHtml(m.label)}</div><div class="ch-sub">${escHtml(m.subtitle)}</div></td>
+        <td><span class="ch-cur">${escHtml(m.current)}</span><span class="ch-tgt">/ ${escHtml(m.target)} target</span><div class="ch-action">${escHtml(actionLine)}</div></td>
+        <td class="td-status">${teamStatusPill(status, monthClosed)}<div class="cond ${cond.tone === "warn" ? "cond-warn" : "cond-muted"}">${escHtml(cond.text)}</div></td>
+        <td class="td-bonus">${bonusHtml}</td>
       </tr>`;
     })
     .join("");
 
-  const adviceCards = metrics
-    .map((m, i) => {
-      const status = rowStatus(states[i]);
-      // Focus advice on what is not earned yet; earned cards get a short confirmation.
-      const tip = status === "earned" ? m.achievedTip : m.adviceTip;
-      const gapCls = status === "earned" ? "pill-earned" : status === "waiting" ? "pill-waiting" : "pill-missed";
-      const gapText = status === "earned" ? "Earned ✓" : escHtml(m.gapPrimary);
-      return `<div class="advice-card">
-        <div class="title">${m.letter}. ${escHtml(m.label)}</div>
-        <div><span class="gap pill ${gapCls}">${gapText}</span></div>
-        <div class="tip">${escHtml(tip)}</div>
-      </div>`;
-    })
-    .join("");
+  // ---- Focus cards: the three most useful actions, not every metric ----
+  const focusCards = (() => {
+    const actionable = metrics
+      .map((m, i) => ({ m, i, status: statuses[i] }))
+      .filter(({ m, status }) => {
+        if (status === "nodata") return false;
+        if (status === "met") return false;
+        return m.adviceTip.trim().length > 0;
+      })
+      .sort((a, b) => {
+        // Almost-there first, then the closest-to-target challenges.
+        const pa = teamProgressFor(a.m.id, loc) ?? 0;
+        const pb = teamProgressFor(b.m.id, loc) ?? 0;
+        return pb - pa;
+      })
+      .slice(0, 3);
+    if (actionable.length > 0) return actionable;
+    // Everything met (or nothing actionable): keep-the-results reminders.
+    return metrics
+      .map((m, i) => ({ m, i, status: statuses[i] }))
+      .filter(({ m }) => m.achievedTip.trim().length > 0)
+      .slice(0, 3);
+  })();
+
+  const focusHtml =
+    focusCards.length > 0
+      ? `<div class="focus-title">${monthClosed ? "Lessons for next month" : "Focus this week"}</div>
+    <div class="focus-row">${focusCards
+      .map(
+        ({ m, i }, n) => `<div class="focus-card">
+        <div class="focus-num">${n + 1}</div>
+        <div><div class="focus-label">${statuses[i] === "met" ? "Keep your good results" : escHtml(m.label)}</div>
+        <div class="focus-tip">${escHtml(statuses[i] === "met" ? m.achievedTip : m.adviceTip)}</div></div>
+      </div>`,
+      )
+      .join("")}</div>`
+      : "";
+
+  const monthState = inProgress
+    ? `<div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated ${escHtml(todayLabel)}</div>`
+    : `<div>${monthClosed ? "Month closed" : "Month not started"}</div>`;
 
   return `<div class="dashboard">
-    <div class="dash-header">
-      <div><div class="dash-title">${name}</div><div class="dash-subtitle">Monthly Challenge — your bonus, simply explained</div></div>
-      <div class="dash-logo">Capybara Coffee</div>
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">${name}</div>
+        <div class="dash-title">${escHtml(monthLabel)} challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state">${monthState}</div>
     </div>
 
-    <div class="how">
-      <strong>How your bonus works:</strong> each challenge has a target. Hit it and the bonus is
-      <span class="dot dot-earned">Earned ✓</span> — with one rule: apart from Merchandise, bonuses are only paid if the shop also reaches its <strong>monthly sales target</strong>.
-      <span class="dot dot-waiting">Waiting for sales</span> means you hit the target but sales were missed, so it is not paid.
-      <span class="dot dot-missed">Not yet</span> means the target was not hit yet.
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">${escHtml(hero.label)}</div>
+        <div class="hero-value">฿${fmt(hero.value, 0)}</div>
+        <div class="hero-line">${escHtml(hero.lines[0])}<br>${escHtml(hero.lines[1])}</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          ${pctOfTarget !== null ? `<span class="pct-pill ${salesReached ? "pct-on" : "pct-off"}">${pctOfTarget}% reached</span>` : ""}
+        </div>
+        <div class="sales-amount">${amount !== null ? `฿${fmt(amount, 0)}` : "—"}${salesTargetSet ? `<span class="of"> / ฿${fmt(threshold!, 0)}</span>` : ""}</div>
+        ${
+          salesTargetSet
+            ? `<div class="bar"><div class="bar-track"></div>${
+                pctOfTarget !== null ? `<div class="bar-fill" style="width:${barWidth}%;background:${barFill}"></div>` : ""
+              }${onTrack && !salesReached ? `<div class="bar-needle" style="left:${(onTrack.ratio * 100).toFixed(1)}%"></div>` : ""}</div>`
+            : ""
+        }
+        <div class="sales-note">${salesLine}</div>
+        ${salesTargetSet ? `<div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>` : ""}
+        ${
+          loc.entryCount !== null || loc.snacksSold !== null
+            ? `<div class="sales-visitors">${loc.entryCount !== null ? `${fmt(loc.entryCount, 0)} visitors` : "— visitors"}${loc.snacksSold !== null ? ` · ${fmt(loc.snacksSold, 0)} animal food` : ""}</div>`
+            : ""
+        }
+      </div>
     </div>
 
-    <div class="kpi-row">
-      <div class="kpi-card sales">
-        <div class="kpi-label">1 · Monthly sales — the key target</div>
-        <div class="kpi-value">${amount !== null ? `฿${fmt(amount, 0)}` : "—"}${threshold !== null ? `<span class="kpi-target"> / ฿${fmt(threshold, 0)}</span>` : ""}${pctOfTarget !== null ? ` <span class="kpi-target">${pctOfTarget}%</span>` : ""}</div>
-        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${barWidth}%;background:${barColor}"></div></div>
-        <div class="sales-status ${salesStatus.cls}">${escHtml(salesStatus.label)}</div>
-        ${visitorLine}
-      </div>
-      <div class="kpi-card earned">
-        <div class="kpi-label">2 · Bonus earned</div>
-        <div class="kpi-value small">฿${fmt(loc.totalBonus, 0)}</div>
-        <div class="kpi-sub">${earnedCount} of ${states.length} challenges earned and paid.</div>
-      </div>
-      <div class="kpi-card waiting">
-        <div class="kpi-label">3 · Would have been extra</div>
-        <div class="kpi-value small">฿${fmt(waitingBonus, 0)}</div>
-        <div class="kpi-sub">${waitingCount === 0 ? "Nothing waiting — every hit target is paid." : `${waitingCount} challenge${waitingCount === 1 ? "" : "s"} hit, but not paid because sales were missed.`}</div>
-      </div>
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your ${metrics.length} challenges</div>
+      ${hasData ? `<div class="tbl-counts"><strong>${metCount}</strong> target${metCount === 1 ? "" : "s"} met · <strong>${inProgressCount}</strong> ${monthClosed ? "missed" : "in progress"}</div>` : ""}
     </div>
-
-    <div class="section-title">Your challenges — earned or still to unlock?</div>
-    <div class="section-hint">“Earned” = target hit and paid. “Waiting for sales” = target hit but not paid because monthly sales were missed. “Not yet” = target not hit.</div>
-    <table class="metric-table">
-      <thead><tr><th>Challenge</th><th>Result</th><th>Target</th><th>Status</th><th>Bonus</th></tr></thead>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
       <tbody>${tableRows}</tbody>
     </table>
+    ${inProgress ? `<div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>` : ""}
 
-    <div class="section-title">What to focus on next</div>
-    <div class="advice-row">${adviceCards}</div>
-    <div class="footer">Small actions every day lead to big results. Let&apos;s keep growing together!</div>
+    ${focusHtml}
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
   </div>`;
 }
 
@@ -620,7 +805,7 @@ function buildTeamPrintHtml(locations: LocationOverview[], month: string): strin
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escHtml(title)}</title><style>${TEAM_PRINT_CSS}</style></head><body>
 <div class="page">
   <div class="cover">
-    <div><div class="cover-title">${escHtml(title)}</div><div class="cover-sub">${locations.length} shop${locations.length === 1 ? "" : "s"} · Green = bonus paid · Yellow = target hit but not paid (sales missed)</div></div>
+    <div><div class="cover-title">${escHtml(title)}</div><div class="cover-sub">${locations.length} shop${locations.length === 1 ? "" : "s"} · Status: Target met / Almost there / In progress / Missed · Bonuses are gated by the shop sales target (except merchandise)</div></div>
     <div class="cover-meta">Capybara Coffee<br>Generated ${escHtml(generated)}</div>
   </div>
   ${dashboards}

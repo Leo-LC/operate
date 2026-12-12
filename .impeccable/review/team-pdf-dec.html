@@ -1,0 +1,772 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Monthly Challenge — December 2026</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:10.5px;color:#111827;background:#fff}.page{padding:14px 18px}.cover{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #111827}.cover-title{font-size:16px;font-weight:800;color:#111827}.cover-sub{font-size:9.5px;color:#6b7280;margin-top:2px}.cover-meta{font-size:9px;color:#6b7280;text-align:right}.dashboard{padding-bottom:10px;page-break-after:always;break-after:page}.dashboard:last-child{page-break-after:auto;break-after:auto}.dash-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:10px}.dash-eyebrow{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:#6b7280}.dash-title{font-size:17px;font-weight:700;color:#111827;margin-top:2px}.dash-tag{font-size:9px;color:#6b7280;margin-top:1px}.dash-state{text-align:right;font-size:8.5px;color:#9ca3af;line-height:1.5}.dash-state .live{font-weight:700;color:#374151}.live-dot{display:inline-block;width:5px;height:5px;border-radius:999px;background:#16a34a;margin-right:3px;vertical-align:1px}.hero-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.hero-card{background:#1e4231;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:7px}.hero-label{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:rgba(242,247,243,0.76)}.hero-value{font-size:25px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:#f2f7f3}.hero-line{font-size:8.5px;line-height:1.45;color:rgba(242,247,243,0.76)}.sales-card{border:1px solid #e5e7eb;border-radius:10px;padding:11px 14px}.sales-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.sales-title{font-size:10.5px;font-weight:700;color:#111827}.pct-pill{border-radius:999px;padding:2px 8px;font-size:8.5px;font-weight:700;white-space:nowrap}.pct-on{background:#dcfce7;color:#15803d}.pct-off{background:#f3f4f6;color:#4b5563}.sales-amount{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px;color:#111827}.sales-amount .of{font-size:10px;font-weight:500;color:#9ca3af}.bar{position:relative;height:7px;margin-top:6px}.bar-track{position:absolute;inset:0;border-radius:999px;background:#f3f4f6}.bar-fill{position:absolute;top:0;bottom:0;left:0;border-radius:999px}.bar-needle{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:2px;background:#111827}.sales-note{font-size:8.5px;line-height:1.45;color:#6b7280;margin-top:6px}.sales-note strong{color:#111827}.sales-note .pass{color:#15803d;font-weight:600}.gate-note{font-size:8px;color:#9ca3af;margin-top:3px}.sales-visitors{font-size:8.5px;color:#9ca3af;border-top:1px solid #f3f4f6;padding-top:4px;margin-top:6px;font-variant-numeric:tabular-nums}.tbl-head-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 5px}.tbl-title{font-size:11.5px;font-weight:700;color:#111827}.tbl-counts{font-size:8.5px;color:#6b7280}.tbl-counts strong{color:#374151;font-variant-numeric:tabular-nums}.chtable{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden}.chtable th{background:#f3f4f6;font-size:7.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#9ca3af;padding:5px 9px;text-align:left}.chtable th.r{text-align:right}.chtable td{padding:7px 9px;border-top:1px solid #f3f4f6;vertical-align:top}.chtable tr:first-child td{border-top:none}.ch-name{font-size:9.5px;font-weight:700;color:#111827;line-height:1.3}.ch-sub{font-size:7.5px;color:#9ca3af;margin-top:1px;line-height:1.3}.ch-cur{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#111827}.ch-tgt{font-size:8px;color:#9ca3af;margin-left:2px}.ch-action{font-size:8px;color:#4b5563;margin-top:1px;line-height:1.35}.pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:8px;font-weight:700;white-space:nowrap}.pill-met{background:#dcfce7;color:#15803d}.pill-almost{background:#fef3c7;color:#92400e}.pill-progress{background:#f3f4f6;color:#4b5563}.pill-missed{background:#f3f4f6;color:#4b5563}.pill-nodata{background:#fff;border:1px solid #e5e7eb;color:#9ca3af}.cond{font-size:7.5px;margin-top:2px;line-height:1.3}.cond-warn{color:#92400e}.cond-muted{color:#9ca3af}.td-status{width:7rem}.td-bonus{width:5.5rem;text-align:right;white-space:nowrap}.bonus-big{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}.bonus-earned{color:#15803d}.bonus-waiting{color:#92400e}.bonus-max{color:#6b7280;font-weight:600;font-size:9px}.bonus-sub{font-size:8px;color:#9ca3af;margin-top:1px}.honesty{font-size:8.5px;color:#9ca3af;line-height:1.45;margin-top:5px}.honesty strong{color:#6b7280;font-weight:600}.focus-title{font-size:11.5px;font-weight:700;color:#111827;margin:12px 0 6px}.focus-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.focus-card{display:flex;gap:7px;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px}.focus-num{flex:none;width:14px;height:14px;border-radius:4px;background:#f3f4f6;color:#374151;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}.focus-label{font-size:9px;font-weight:700;color:#111827;line-height:1.3}.focus-tip{font-size:8px;color:#6b7280;margin-top:2px;line-height:1.45}.how{border:1px solid #e5e7eb;background:#f9fafb;border-radius:8px;padding:8px 12px;margin-top:12px;font-size:8px;line-height:1.5;color:#4b5563}.how strong{color:#111827}.pass{color:#15803d}.warn{color:#92400e}.muted{color:#6b7280}@media print{@page{margin:8mm;size:portrait}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
+<div class="page">
+  <div class="cover">
+    <div><div class="cover-title">Monthly Challenge — December 2026</div><div class="cover-sub">9 shops · Status: Target met / Almost there / In progress / Missed · Bonuses are gated by the shop sales target (except merchandise)</div></div>
+    <div class="cover-meta">Capybara Coffee<br>Generated December 11, 2026</div>
+  </div>
+  <div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">&amp; Zen Resort Spa Chiang Mai</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus to build</div>
+        <div class="hero-value">฿0</div>
+        <div class="hero-line">No challenge data yet this month.<br>Numbers appear as sales come in.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          
+        </div>
+        <div class="sales-amount">—</div>
+        
+        <div class="sales-note">No sales target set for this shop — every earned bonus is paid.</div>
+        
+        
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">—</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">Waiting for data.</div></td>
+        <td class="td-status"><span class="pill pill-nodata">No data</span><div class="cond cond-muted">No shop sales condition</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿5,000</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">—</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Waiting for data.</div></td>
+        <td class="td-status"><span class="pill pill-nodata">No data</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿2,500</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">—</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">Waiting for data.</div></td>
+        <td class="td-status"><span class="pill pill-nodata">No data</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿1,250</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">2 reviews</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Waiting for data.</div></td>
+        <td class="td-status"><span class="pill pill-nodata">No data</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿625</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">5.0★</span><span class="ch-tgt">/ Google +0.1★ target</span><div class="ch-action">Waiting for data.</div></td>
+        <td class="td-status"><span class="pill pill-nodata">No data</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿625</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Merchandise sales</div>
+        <div class="focus-tip">Point out merch to every customer — a quick mention goes a long way.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">2</div>
+        <div><div class="focus-label">Animal Food</div>
+        <div class="focus-tip">Remind guests that snacks are the best way to get up close and take cool pictures.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">3</div>
+        <div><div class="focus-label">Average spend per visitor</div>
+        <div class="focus-tip">Push drinks, snacks, and merch with every visit — average spend will climb naturally.</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div><div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">Chiang Mai</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus waiting to unlock</div>
+        <div class="hero-value">฿1,875</div>
+        <div class="hero-line">2 challenge targets currently met.<br>Reach the shop sales target and maintain these results until month-end.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          <span class="pct-pill pct-off">67% reached</span>
+        </div>
+        <div class="sales-amount">฿803,289<span class="of"> / ฿1,200,000</span></div>
+        <div class="bar"><div class="bar-track"></div><div class="bar-fill" style="width:67%;background:#9ca3af"></div><div class="bar-needle" style="left:35.5%"></div></div>
+        <div class="sales-note"><strong>฿396,711 remaining</strong> to reach the monthly target</div>
+        <div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>
+        <div class="sales-visitors">1,397 visitors · 564 animal food</div>
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      <div class="tbl-counts"><strong>2</strong> targets met · <strong>3</strong> in progress</div>
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">4.4%</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">About ฿20,521 more merch sales needed</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-muted">No shop sales condition</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿5,000</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">40/100</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Tier 1 at 45/100 → ฿1,000</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿2,500</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">฿191</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,250</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">3.5/100</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Target: 4 per 100 visitors</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿625</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">4.8★</span><span class="ch-tgt">/ 4.5★ target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Animal Food</div>
+        <div class="focus-tip">Display photos of happy customers feeding snacks to capybaras near the counter.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">2</div>
+        <div><div class="focus-label">Google reviews</div>
+        <div class="focus-tip">Make the review process fast and simple, and ask every happy customer before they leave.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">3</div>
+        <div><div class="focus-label">Merchandise sales</div>
+        <div class="focus-tip">Point out merch to every customer — a quick mention goes a long way.</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div><div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">Ekkamai</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus waiting to unlock</div>
+        <div class="hero-value">฿1,875</div>
+        <div class="hero-line">2 challenge targets currently met.<br>Reach the shop sales target and maintain these results until month-end.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          <span class="pct-pill pct-off">40% reached</span>
+        </div>
+        <div class="sales-amount">฿479,417<span class="of"> / ฿1,200,000</span></div>
+        <div class="bar"><div class="bar-track"></div><div class="bar-fill" style="width:40%;background:#9ca3af"></div><div class="bar-needle" style="left:35.5%"></div></div>
+        <div class="sales-note"><strong>฿720,584 remaining</strong> to reach the monthly target</div>
+        <div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>
+        <div class="sales-visitors">840 visitors · 328 animal food</div>
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      <div class="tbl-counts"><strong>2</strong> targets met · <strong>3</strong> in progress</div>
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">4.8%</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">About ฿10,775 more merch sales needed</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-muted">No shop sales condition</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿5,000</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">39/100</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Tier 1 at 45/100 → ฿1,000</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿2,500</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">฿194</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,250</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">3.5/100</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Target: 4 per 100 visitors</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿625</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">4.9★</span><span class="ch-tgt">/ 4.5★ target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Animal Food</div>
+        <div class="focus-tip">Remind guests that snacks are the best way to get up close and take cool pictures.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">2</div>
+        <div><div class="focus-label">Google reviews</div>
+        <div class="focus-tip">A quick, easy review for every customer makes a big difference — don&#39;t let anyone slip through!</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">3</div>
+        <div><div class="focus-label">Merchandise sales</div>
+        <div class="focus-tip">Keep merch visible and eye-catching at the counter.</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div><div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">Karon</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus waiting to unlock</div>
+        <div class="hero-value">฿1,625</div>
+        <div class="hero-line">2 challenge targets currently met.<br>Reach the shop sales target and maintain these results until month-end.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          <span class="pct-pill pct-off">67% reached</span>
+        </div>
+        <div class="sales-amount">฿798,498<span class="of"> / ฿1,200,000</span></div>
+        <div class="bar"><div class="bar-track"></div><div class="bar-fill" style="width:67%;background:#9ca3af"></div><div class="bar-needle" style="left:35.5%"></div></div>
+        <div class="sales-note"><strong>฿401,502 remaining</strong> to reach the monthly target</div>
+        <div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>
+        <div class="sales-visitors">1,652 visitors · 818 animal food</div>
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      <div class="tbl-counts"><strong>2</strong> targets met · <strong>3</strong> in progress</div>
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">5.8%</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">About ฿9,732 more merch sales needed</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-muted">No shop sales condition</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿5,000</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">50/100</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,000</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">฿119</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">About ฿116,542 more product revenue needed</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿1,250</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">3.9/100</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Target: 4 per 100 visitors</div></td>
+        <td class="td-status"><span class="pill pill-almost">↗ Almost there</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿625</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">4.9★</span><span class="ch-tgt">/ 4.5★ target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Google reviews</div>
+        <div class="focus-tip">Make the review process fast and simple, and ask every happy customer before they leave.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">2</div>
+        <div><div class="focus-label">Merchandise sales</div>
+        <div class="focus-tip">Point out merch to every customer — a quick mention goes a long way.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">3</div>
+        <div><div class="focus-label">Average spend per visitor</div>
+        <div class="focus-tip">Average spend follows drinks, snacks, and merch — nail those three and the rest takes care of itself.</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div><div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">Laguna</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus waiting to unlock</div>
+        <div class="hero-value">฿4,250</div>
+        <div class="hero-line">4 challenge targets currently met.<br>Reach the shop sales target and maintain these results until month-end.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          <span class="pct-pill pct-off">61% reached</span>
+        </div>
+        <div class="sales-amount">฿727,233<span class="of"> / ฿1,200,000</span></div>
+        <div class="bar"><div class="bar-track"></div><div class="bar-fill" style="width:61%;background:#9ca3af"></div><div class="bar-needle" style="left:35.5%"></div></div>
+        <div class="sales-note"><strong>฿472,767 remaining</strong> to reach the monthly target</div>
+        <div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>
+        <div class="sales-visitors">1,070 visitors · 589 animal food</div>
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      <div class="tbl-counts"><strong>4</strong> targets met · <strong>1</strong> in progress</div>
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">4.5%</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">About ฿18,367 more merch sales needed</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-muted">No shop sales condition</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿5,000</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">55/100</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,750</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">฿200</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,250</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">5.0/100</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">4.8★</span><span class="ch-tgt">/ 4.5★ target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Merchandise sales</div>
+        <div class="focus-tip">Keep merch visible and eye-catching at the counter.</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div><div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">Pattaya</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus waiting to unlock</div>
+        <div class="hero-value">฿5,000</div>
+        <div class="hero-line">5 challenge targets currently met.<br>Reach the shop sales target and maintain these results until month-end.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          <span class="pct-pill pct-off">39% reached</span>
+        </div>
+        <div class="sales-amount">฿346,977<span class="of"> / ฿900,000</span></div>
+        <div class="bar"><div class="bar-track"></div><div class="bar-fill" style="width:39%;background:#9ca3af"></div><div class="bar-needle" style="left:35.5%"></div></div>
+        <div class="sales-note"><strong>฿553,023 remaining</strong> to reach the monthly target</div>
+        <div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>
+        <div class="sales-visitors">594 visitors · 293 animal food</div>
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      <div class="tbl-counts"><strong>5</strong> targets met · <strong>0</strong> in progress</div>
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">7.0%</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Sales target below 50% — bonus ×0</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,500</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">49/100</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,000</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">฿209</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,250</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">6.2/100</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">4.8★</span><span class="ch-tgt">/ 4.5★ target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Keep your good results</div>
+        <div class="focus-tip">Great job! Merch target achieved.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">2</div>
+        <div><div class="focus-label">Keep your good results</div>
+        <div class="focus-tip">Great job! Animal Food target achieved.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">3</div>
+        <div><div class="focus-label">Keep your good results</div>
+        <div class="focus-tip">Great job! Spend target achieved.</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div><div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">Phangan</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus waiting to unlock</div>
+        <div class="hero-value">฿2,250</div>
+        <div class="hero-line">3 challenge targets currently met.<br>Reach the shop sales target and maintain these results until month-end.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          <span class="pct-pill pct-off">22% reached</span>
+        </div>
+        <div class="sales-amount">฿151,999<span class="of"> / ฿700,000</span></div>
+        <div class="bar"><div class="bar-track"></div><div class="bar-fill" style="width:22%;background:#9ca3af"></div><div class="bar-needle" style="left:35.5%"></div></div>
+        <div class="sales-note"><strong>฿548,001 remaining</strong> to reach the monthly target</div>
+        <div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>
+        <div class="sales-visitors">271 visitors · 135 animal food</div>
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      <div class="tbl-counts"><strong>3</strong> targets met · <strong>2</strong> in progress</div>
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">2.3%</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">About ฿7,070 more merch sales needed</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-muted">No shop sales condition</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿5,000</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">50/100</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,000</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">฿176</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">About ฿3,811 more product revenue needed</div></td>
+        <td class="td-status"><span class="pill pill-almost">↗ Almost there</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿1,250</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">6.3/100</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">4.6★</span><span class="ch-tgt">/ 4.5★ target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Average spend per visitor</div>
+        <div class="focus-tip">Average spend follows drinks, snacks, and merch — nail those three and the rest takes care of itself.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">2</div>
+        <div><div class="focus-label">Merchandise sales</div>
+        <div class="focus-tip">Keep merch visible and eye-catching at the counter.</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div><div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">Samui</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus waiting to unlock</div>
+        <div class="hero-value">฿3,000</div>
+        <div class="hero-line">1 challenge target currently met.<br>Reach the shop sales target and maintain these results until month-end.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          <span class="pct-pill pct-off">10% reached</span>
+        </div>
+        <div class="sales-amount">฿122,411<span class="of"> / ฿1,200,000</span></div>
+        <div class="bar"><div class="bar-track"></div><div class="bar-fill" style="width:10%;background:#9ca3af"></div><div class="bar-needle" style="left:35.5%"></div></div>
+        <div class="sales-note"><strong>฿1,077,589 remaining</strong> to reach the monthly target</div>
+        <div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>
+        <div class="sales-visitors">414 visitors · 170 animal food</div>
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      <div class="tbl-counts"><strong>1</strong> target met · <strong>4</strong> in progress</div>
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">8.4%</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Sales target below 50% — bonus ×0</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿3,000</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">41/100</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Tier 1 at 45/100 → ฿1,000</div></td>
+        <td class="td-status"><span class="pill pill-almost">↗ Almost there</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿2,500</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">฿105</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">About ฿35,049 more product revenue needed</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿1,250</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">2.9/100</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Target: 4 per 100 visitors</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿625</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">4.3★</span><span class="ch-tgt">/ 4.5★ target</span><div class="ch-action">Google baseline: 4.5★</div></td>
+        <td class="td-status"><span class="pill pill-almost">↗ Almost there</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿625</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Review rating</div>
+        <div class="focus-tip">Make every visit memorable — consistency is what lifts the rating.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">2</div>
+        <div><div class="focus-label">Animal Food</div>
+        <div class="focus-tip">Suggest a snack to every customer — it&#39;s the best way to interact with the capybaras!</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">3</div>
+        <div><div class="focus-label">Google reviews</div>
+        <div class="focus-tip">A quick, easy review for every customer makes a big difference — don&#39;t let anyone slip through!</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div><div class="dashboard">
+    <div class="dash-head">
+      <div>
+        <div class="dash-eyebrow">Silom</div>
+        <div class="dash-title">December challenges</div>
+        <div class="dash-tag">Your progress. Your next steps.</div>
+      </div>
+      <div class="dash-state"><div class="live"><span class="live-dot"></span>Month in progress</div><div>Updated Dec 11, 2026</div></div>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="hero-label">Bonus waiting to unlock</div>
+        <div class="hero-value">฿1,875</div>
+        <div class="hero-line">2 challenge targets currently met.<br>Reach the shop sales target and maintain these results until month-end.</div>
+      </div>
+      <div class="sales-card">
+        <div class="sales-head">
+          <div class="sales-title">Shop sales target</div>
+          <span class="pct-pill pct-off">50% reached</span>
+        </div>
+        <div class="sales-amount">฿604,643<span class="of"> / ฿1,200,000</span></div>
+        <div class="bar"><div class="bar-track"></div><div class="bar-fill" style="width:50%;background:#9ca3af"></div><div class="bar-needle" style="left:35.5%"></div></div>
+        <div class="sales-note"><strong>฿595,357 remaining</strong> to reach the monthly target</div>
+        <div class="gate-note">This target unlocks bonuses for every challenge except merchandise.</div>
+        <div class="sales-visitors">1,043 visitors · 427 animal food</div>
+      </div>
+    </div>
+
+    <div class="tbl-head-row">
+      <div class="tbl-title">Your 5 challenges</div>
+      <div class="tbl-counts"><strong>2</strong> targets met · <strong>3</strong> in progress</div>
+    </div>
+    <table class="chtable">
+      <thead><tr><th>Challenge</th><th>Current / Target</th><th>Status</th><th class="r">Bonus</th></tr></thead>
+      <tbody><tr>
+        <td><div class="ch-name">Merchandise sales</div><div class="ch-sub">% of sales from merchandise</div></td>
+        <td><span class="ch-cur">6.2%</span><span class="ch-tgt">/ 7% target</span><div class="ch-action">About ฿4,975 more merch sales needed</div></td>
+        <td class="td-status"><span class="pill pill-progress">In progress</span><div class="cond cond-muted">No shop sales condition</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿5,000</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Animal Food</div><div class="ch-sub">Animal food per 100 visits</div></td>
+        <td><span class="ch-cur">41/100</span><span class="ch-tgt">/ 45/100 target</span><div class="ch-action">Tier 1 at 45/100 → ฿1,000</div></td>
+        <td class="td-status"><span class="pill pill-almost">↗ Almost there</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿2,500</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Average spend per visitor</div><div class="ch-sub">Product revenue per visitor (excl. tickets)</div></td>
+        <td><span class="ch-cur">฿205</span><span class="ch-tgt">/ ฿190 target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿1,250</div><div class="bonus-sub">to unlock</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Google reviews</div><div class="ch-sub">New reviews per 100 visitors</div></td>
+        <td><span class="ch-cur">3.7/100</span><span class="ch-tgt">/ 4/100 target</span><div class="ch-action">Target: 4 per 100 visitors</div></td>
+        <td class="td-status"><span class="pill pill-almost">↗ Almost there</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-sub">up to</div><div class="bonus-max">฿625</div></td>
+      </tr><tr>
+        <td><div class="ch-name">Review rating</div><div class="ch-sub">Average rating this month</div></td>
+        <td><span class="ch-cur">4.9★</span><span class="ch-tgt">/ 4.5★ target</span><div class="ch-action">Paid once the shop sales target is reached.</div></td>
+        <td class="td-status"><span class="pill pill-met">✓ Target met</span><div class="cond cond-warn">Shop sales target required</div></td>
+        <td class="td-bonus"><div class="bonus-big bonus-waiting">฿625</div><div class="bonus-sub">to unlock</div></td>
+      </tr></tbody>
+    </table>
+    <div class="honesty"><strong>Targets can still change.</strong> Bonuses depend on the final month-end results; the amounts above are not confirmed payments.</div>
+
+    <div class="focus-title">Focus this week</div>
+    <div class="focus-row"><div class="focus-card">
+        <div class="focus-num">1</div>
+        <div><div class="focus-label">Google reviews</div>
+        <div class="focus-tip">Ask as many customers as you can to leave a Google review — make it quick and easy for them.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">2</div>
+        <div><div class="focus-label">Animal Food</div>
+        <div class="focus-tip">Display photos of happy customers feeding snacks to capybaras near the counter.</div></div>
+      </div><div class="focus-card">
+        <div class="focus-num">3</div>
+        <div><div class="focus-label">Merchandise sales</div>
+        <div class="focus-tip">Keep merch visible and eye-catching at the counter.</div></div>
+      </div></div>
+
+    <div class="how">
+      <strong>How the bonus works.</strong> Each challenge has a target. Hit it and the bonus is
+      <span class="pill pill-met">✓ Target met</span> — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its
+      <strong>monthly sales target</strong>. <strong>Almost there</strong> means very close to the target —
+      the action line under the number says exactly what is missing. <strong>In progress</strong> means below the target.
+      <strong>No data</strong> means the counters have not synced yet.
+    </div>
+  </div>
+</div>
+
+</body></html>
