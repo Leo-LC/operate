@@ -36,6 +36,8 @@ const buttonVariants = cva(
         icon: "size-8 rounded-(--r-sm)",
         "icon-sm": "size-7 rounded-(--r-sm)",
         "icon-lg": "size-9 rounded-(--r-sm)",
+        /* Fluid calendar nav arrows (registry: fluid-functionalism). */
+        "icon-compact": "size-7 p-0 rounded-(--r-sm) [&_svg]:size-3.5",
       },
     },
     defaultVariants: {

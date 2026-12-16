@@ -7,10 +7,13 @@ import { Toaster } from "@/components/ui/sonner";
 import { getOrgTheme } from "@/lib/theme";
 import { ACCENT_INIT_SCRIPT } from "@/lib/accent";
 
+// Inter as a VARIABLE font (no fixed weights) with the optical-size axis:
+// the Fluid components animate labels through font-variation-settings, which
+// only does anything on a variable font.
 const sans = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
-  weight: ["400", "500", "600", "700"],
+  axes: ["opsz"],
   display: "swap",
 });
 

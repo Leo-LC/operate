@@ -44,7 +44,7 @@
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
-  --color-surface-2: var(--surface-2);
+  /* --color-surface-1..8 belong to the Fluid surface ladder (see below). */
   --color-bg: var(--bg);
   --color-bg-2: var(--bg-2);
   --color-sand: var(--sand);
@@ -80,6 +80,28 @@
   --radius-md: var(--r-md);
   --radius-lg: var(--r-lg);
   --radius-xl: var(--r-xl);
+
+  /* ── Fluid Functionalism tokens (calendar / date-picker / scroll-area) ──
+     The surface + shadow ladder is namespaced to --fluid-* : the app already
+     owns --surface-2 and --overlay for its own layout tokens. */
+  --color-surface-1: var(--fluid-surface-1);
+  --color-surface-2: var(--fluid-surface-2);
+  --color-surface-3: var(--fluid-surface-3);
+  --color-surface-4: var(--fluid-surface-4);
+  --color-surface-5: var(--fluid-surface-5);
+  --color-surface-6: var(--fluid-surface-6);
+  --color-surface-7: var(--fluid-surface-7);
+  --color-surface-8: var(--fluid-surface-8);
+  --shadow-surface-1: var(--fluid-shadow-1);
+  --shadow-surface-2: var(--fluid-shadow-2);
+  --shadow-surface-3: var(--fluid-shadow-3);
+  --shadow-surface-4: var(--fluid-shadow-4);
+  --shadow-surface-5: var(--fluid-shadow-5);
+  --shadow-surface-6: var(--fluid-shadow-6);
+  --shadow-surface-7: var(--fluid-shadow-7);
+  --shadow-surface-8: var(--fluid-shadow-8);
+  --color-hover: var(--hover);
+  --color-active: var(--active);
   --radius-pill: var(--r-pill);
 
   --spacing-s-1: var(--s-1);
@@ -1190,6 +1212,54 @@
     --nav-c-knowledge: #8a5578;
     --nav-c-system: #ad5f72;
 
+    /* ── Fluid Functionalism runtime tokens (calendar / date-picker) ──────
+       Interaction tints, z-scale, type-scale and the surface + shadow
+       ladders. Plain vars are namespaced --fluid-* where the app already
+       owns the name (--surface-N, --overlay). The app's own --focus-ring is
+       kept deliberately: Fluid's fallback would repaint focus blue. */
+    --hover: rgb(0 0 0 / 0.04);
+    --active: rgb(0 0 0 / 0.07);
+    --selected: #d4d4d4;
+    --destructive-light: #fef2f2;
+    --fluid-accent: #6b97ff;
+    --tint: rgb(0 0 0 / 0.08);
+    --tint-hover: rgb(0 0 0 / 0.065);
+    --overlay-rgb: 0 0 0;
+    --z-sticky: 30; --z-overlay: 40; --z-modal: 50; --z-popover: 60; --z-tooltip: 70;
+
+    --fluid-surface-1: #fafafa;
+    --fluid-surface-2: #fcfcfc;
+    --fluid-surface-3: #ffffff;
+    --fluid-surface-4: #ffffff;
+    --fluid-surface-5: #ffffff;
+    --fluid-surface-6: #ffffff;
+    --fluid-surface-7: #ffffff;
+    --fluid-surface-8: #ffffff;
+    --fluid-shadow-color: rgb(0 0 0 / 0.06);
+    --fluid-shadow-1: 0 0 0 1px var(--fluid-shadow-color);
+    --fluid-shadow-2: 0 0 0 1px var(--fluid-shadow-color), 0 1px 1px -0.5px var(--fluid-shadow-color);
+    --fluid-shadow-3: 0 0 0 1px var(--fluid-shadow-color), 0 1px 1px -0.5px var(--fluid-shadow-color), 0 3px 3px -1.5px var(--fluid-shadow-color);
+    --fluid-shadow-4: 0 0 0 1px var(--fluid-shadow-color), 0 1px 1px -0.5px var(--fluid-shadow-color), 0 3px 3px -1.5px var(--fluid-shadow-color), 0 6px 6px -3px var(--fluid-shadow-color);
+    --fluid-shadow-5: 0 0 0 1px var(--fluid-shadow-color), 0 1px 1px -0.5px var(--fluid-shadow-color), 0 3px 3px -1.5px var(--fluid-shadow-color), 0 6px 6px -3px var(--fluid-shadow-color), 0 12px 12px -6px var(--fluid-shadow-color);
+    --fluid-shadow-6: 0 0 0 1px var(--fluid-shadow-color), 0 1px 1px -0.5px var(--fluid-shadow-color), 0 3px 3px -1.5px var(--fluid-shadow-color), 0 6px 6px -3px var(--fluid-shadow-color), 0 12px 12px -6px var(--fluid-shadow-color), 0 24px 24px -12px var(--fluid-shadow-color);
+    --fluid-shadow-7: 0 0 0 1px var(--fluid-shadow-color), 0 1px 1px -0.5px var(--fluid-shadow-color), 0 3px 3px -1.5px var(--fluid-shadow-color), 0 6px 6px -3px var(--fluid-shadow-color), 0 12px 12px -6px var(--fluid-shadow-color), 0 24px 24px -12px var(--fluid-shadow-color), 0 48px 48px -24px var(--fluid-shadow-color);
+    --fluid-shadow-8: 0 0 0 1px var(--fluid-shadow-color), 0 1px 1px -0.5px var(--fluid-shadow-color), 0 3px 3px -1.5px var(--fluid-shadow-color), 0 6px 6px -3px var(--fluid-shadow-color), 0 12px 12px -6px var(--fluid-shadow-color), 0 24px 24px -12px var(--fluid-shadow-color), 0 48px 48px -24px var(--fluid-shadow-color), 0 96px 96px -48px var(--fluid-shadow-color);
+
+    /* Fluid type scale (size-context role classes read these, with px
+       fallbacks in the generated classes). */
+    --fs-display: 28px; --lh-display: 34px;
+    --fs-display-compact: 24px; --lh-display-compact: 30px;
+    --fs-title: 16px; --lh-title: 22px;
+    --fs-title-compact: 15px; --lh-title-compact: 20px;
+    --fs-subtitle: 14px; --lh-subtitle: 20px;
+    --fs-subtitle-compact: 13px; --lh-subtitle-compact: 18px;
+    --fs-body: 13px; --lh-body: 20px;
+    --fs-body-compact: 12px; --lh-body-compact: 18px;
+    --fs-caption: 12px; --lh-caption: 16px;
+    --fs-caption-compact: 11px; --lh-caption-compact: 14px;
+    --fs-micro: 11px; --lh-micro: 14px;
+    --fs-micro-compact: 10px; --lh-micro-compact: 12px;
+
     --ui-line-width: 1px;
     --ui-radius: 10px;
     --ui-radius-md: 8px;
@@ -1331,6 +1401,40 @@
     --nav-c-knowledge: #c295b3;
     --nav-c-system: #d496a6;
 
+    /* ── Fluid Functionalism tokens, graphite calibration ───────────────── */
+    --hover: rgb(255 255 255 / 0.06);
+    --active: rgb(255 255 255 / 0.1);
+    --selected: #525252;
+    --destructive-light: #450a0a;
+    --tint: rgb(255 255 255 / 0.25);
+    --tint-hover: rgb(255 255 255 / 0.2);
+    --overlay-rgb: 255 255 255;
+
+    --fluid-surface-1: #171717;
+    --fluid-surface-2: #1e1e1e;
+    --fluid-surface-3: #252525;
+    --fluid-surface-4: #2c2c2c;
+    --fluid-surface-5: #333333;
+    --fluid-surface-6: #3a3a3a;
+    --fluid-surface-7: #414141;
+    --fluid-surface-8: #484848;
+    --fluid-hi-base: rgba(255, 255, 255, 0.01);
+    --fluid-hi-mid: rgba(255, 255, 255, 0.02);
+    --fluid-hi-high: rgba(255, 255, 255, 0.04);
+    --fluid-hi-peak: rgba(255, 255, 255, 0.06);
+    --fluid-ring-base: rgba(255, 255, 255, 0.02);
+    --fluid-ring-mid: rgba(255, 255, 255, 0.04);
+    --fluid-ring-high: rgba(255, 255, 255, 0.06);
+    --fluid-drop: rgba(0, 0, 0, 0.18);
+    --fluid-shadow-1: inset 0 0 0 1px var(--fluid-ring-base);
+    --fluid-shadow-2: inset 0 1px 0 0 var(--fluid-hi-base), inset 0 0 0 1px var(--fluid-ring-base), 0 1px 1px -0.5px var(--fluid-drop);
+    --fluid-shadow-3: inset 0 1px 0 0 var(--fluid-hi-mid), inset 0 0 0 1px var(--fluid-ring-base), 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 1px -0.5px var(--fluid-drop), 0 3px 3px -1.5px var(--fluid-drop);
+    --fluid-shadow-4: inset 0 1px 0 0 var(--fluid-hi-mid), inset 0 0 0 1px var(--fluid-ring-mid), 0 0 0 1px rgba(0, 0, 0, 0.14), 0 1px 1px -0.5px var(--fluid-drop), 0 3px 3px -1.5px var(--fluid-drop), 0 6px 6px -3px var(--fluid-drop);
+    --fluid-shadow-5: inset 0 1px 0 0 var(--fluid-hi-high), inset 0 0 0 1px var(--fluid-ring-mid), 0 0 0 1px rgba(0, 0, 0, 0.16), 0 1px 1px -0.5px var(--fluid-drop), 0 3px 3px -1.5px var(--fluid-drop), 0 6px 6px -3px var(--fluid-drop), 0 12px 12px -6px var(--fluid-drop);
+    --fluid-shadow-6: inset 0 1px 0 0 var(--fluid-hi-high), inset 0 0 0 1px var(--fluid-ring-high), 0 0 0 1px rgba(0, 0, 0, 0.18), 0 1px 1px -0.5px var(--fluid-drop), 0 3px 3px -1.5px var(--fluid-drop), 0 6px 6px -3px var(--fluid-drop), 0 12px 12px -6px var(--fluid-drop), 0 24px 24px -12px var(--fluid-drop);
+    --fluid-shadow-7: inset 0 1px 0 0 var(--fluid-hi-peak), inset 0 0 0 1px var(--fluid-ring-high), 0 0 0 1px rgba(0, 0, 0, 0.2), 0 1px 1px -0.5px var(--fluid-drop), 0 3px 3px -1.5px var(--fluid-drop), 0 6px 6px -3px var(--fluid-drop), 0 12px 12px -6px var(--fluid-drop), 0 24px 24px -12px var(--fluid-drop), 0 48px 48px -24px var(--fluid-drop);
+    --fluid-shadow-8: inset 0 1px 0 0 var(--fluid-hi-peak), inset 0 0 0 1px var(--fluid-ring-high), 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px 1px -0.5px var(--fluid-drop), 0 3px 3px -1.5px var(--fluid-drop), 0 6px 6px -3px var(--fluid-drop), 0 12px 12px -6px var(--fluid-drop), 0 24px 24px -12px var(--fluid-drop), 0 48px 48px -24px var(--fluid-drop), 0 96px 96px -48px var(--fluid-drop);
+
     --ui-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     --ui-shadow-raised: 0 12px 28px -16px rgba(0, 0, 0, 0.8);
 
@@ -1396,6 +1500,8 @@
   ::-webkit-scrollbar-thumb:hover { background: var(--fg-4); }
 }
 
+/* ── nexus-dp: the react-day-picker skin shared by SingleDatePicker and
+   WeekPicker (the DateRangePicker moved to the Fluid calendar) ── */
 .nexus-dp .rdp-root { font-family: inherit; }
 .nexus-dp .rdp-root {
   --rdp-accent-color: var(--accent);
