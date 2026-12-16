@@ -822,6 +822,17 @@
     --shop-c-plum: #8a5578;
     --shop-c-rose: #ad5f72;
 
+    /* Sidebar group identity hues (Vivaldi-style color-coded nav) —
+       deliberately separate tokens from the shop pigments so the two
+       identities never collide; calibrated for the same backgrounds. */
+    --nav-c-direction: #a8542c;
+    --nav-c-performance: #3e6b8f;
+    --nav-c-people: #a3852f;
+    --nav-c-finance: #47684f;
+    --nav-c-compliance: #5a5ea0;
+    --nav-c-knowledge: #8a5578;
+    --nav-c-system: #ad5f72;
+
     --ui-line-width: 1px;
     --ui-radius: 10px;
     --ui-radius-md: 8px;
@@ -846,7 +857,9 @@
        Every module used to carry its own scoped bridge (.revs, .dir, .acc…).
        The scale is now global: one palette app-wide, light and dark. */
     --canvas: var(--ui-canvas);
-    --sidebar: var(--ui-panel);
+    /* Sidebar is a light grey of its own (Vivaldi-menu-like), a step apart
+       from the white content panels. */
+    --sidebar: #f4f2ec;
     --surface: var(--ui-panel);
     --surface-raised: var(--ui-panel-2);
     --surface-2: var(--ui-panel-2);
@@ -952,6 +965,15 @@
     --shop-c-plum: #c295b3;
     --shop-c-rose: #d496a6;
 
+    /* Sidebar group hues, graphite calibration (same keys as light). */
+    --nav-c-direction: #d08a60;
+    --nav-c-performance: #7fa8c9;
+    --nav-c-people: #cfb05e;
+    --nav-c-finance: #8ab39a;
+    --nav-c-compliance: #9aa0d6;
+    --nav-c-knowledge: #c295b3;
+    --nav-c-system: #d496a6;
+
     --ui-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     --ui-shadow-raised: 0 12px 28px -16px rgba(0, 0, 0, 0.8);
 
@@ -959,7 +981,7 @@
        legacy name resolves through the :root aliases automatically. */
     --fg-mute: #667069;
     --line-2: #262a2c;
-    --sidebar: #1b1e20;
+    --sidebar: #232629;
     --overlay: rgba(0,0,0,0.58); --overlay-soft: rgba(0,0,0,0.40); --overlay-strong: rgba(0,0,0,0.70);
     --shadow-drawer: -12px 0 32px -12px rgba(0,0,0,0.75);
   }
@@ -1145,4 +1167,32 @@
     --ch-hero: #214634;
     --ch-hero-fg: #eef4ef;
     --ch-hero-fg-muted: color-mix(in srgb, #eef4ef 74%, transparent);
+  }
+
+  /* ── Sidebar nav scrollbar (Vivaldi-like) ────────────────────────────────
+     The long link list scrolls but never shows a resting scrollbar: the
+     track is invisible and only a thin, quiet bar fades in while hovering
+     (and for keyboard users while scrolling). */
+  .app-sidebar-nav {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .app-sidebar-nav:hover {
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  .app-sidebar-nav::-webkit-scrollbar {
+    width: 8px;
+  }
+  .app-sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .app-sidebar-nav::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: var(--r-pill);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  .app-sidebar-nav:hover::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    background-clip: content-box;
   }

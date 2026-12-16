@@ -114,10 +114,10 @@ type StatusData = {
 };
 
 /**
- * Ranked bar list shared by "Revenue mix" and "Revenue by shop".
+ * Ranked bar list shared by "Sales breakdown" and "Revenue by shop".
  *
  * - Optional per-row `qty` renders a quantity column with a header row, so the
- *   Revenue mix card shows quantity + amount + share of revenue together.
+ *   Sales breakdown card shows quantity + amount + share of revenue together.
  * - Optional per-row `color`/`dot` may only carry an identity that already
  *   exists elsewhere in the app (shop pigments for "Revenue by shop") — never
  *   index-assigned decoration, which is why the old donuts were dropped.
@@ -290,7 +290,18 @@ const FILTER_MORPH_SPRING: { type: "spring"; stiffness: number; damping: number 
 /* gap-2 between the date slot and the pills inside the bar row. */
 const ROW_GAP_PX = 8;
 
-export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync?: boolean; isOwner?: boolean }) {
+export function LoyverseDashboard({
+  canSync = true,
+  isOwner = false,
+  embedded = false,
+}: {
+  canSync?: boolean;
+  isOwner?: boolean;
+  /** Rendered inside another module (e.g. the Direction tab): skip this
+      module's own header (breadcrumb + tab strip) so the host provides the
+      only navigation. Only the dashboard content is shown. */
+  embedded?: boolean;
+}) {
   // "Analysis" est la tab produit/CA détaillée : owner uniquement (direction et
   // les autres rôles ne voient que le dashboard).
   const [activeTab, setActiveTab] = React.useState("dashboard");
@@ -864,22 +875,24 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
 
   return (
     <div className="lov flex flex-col gap-6">
-      <header className="ui-module-header">
-        <nav aria-label="Breadcrumb">
-          <ol className="ui-breadcrumb">
-            <li>
-              <span>Sales</span>
-              <span className="ui-breadcrumb-sep" aria-hidden> / </span>
-            </li>
-            <li>
-              <span aria-current="page">
-                {activeTab === "analysis" ? "Analysis" : activeTab === "price-check" ? "Price Check" : activeTab === "shifts" ? "Shifts" : "Dashboard"}
-              </span>
-            </li>
-          </ol>
-        </nav>
-        <ControlledTabs tabs={tabs} value={activeTab} onChange={setActiveTab} ariaLabel="Sales module" />
-      </header>
+      {!embedded && (
+        <header className="ui-module-header">
+          <nav aria-label="Breadcrumb">
+            <ol className="ui-breadcrumb">
+              <li>
+                <span>Sales</span>
+                <span className="ui-breadcrumb-sep" aria-hidden> / </span>
+              </li>
+              <li>
+                <span aria-current="page">
+                  {activeTab === "analysis" ? "Analysis" : activeTab === "price-check" ? "Price Check" : activeTab === "shifts" ? "Shifts" : "Dashboard"}
+                </span>
+              </li>
+            </ol>
+          </nav>
+          <ControlledTabs tabs={tabs} value={activeTab} onChange={setActiveTab} ariaLabel="Sales module" />
+        </header>
+      )}
       {activeTab === "analysis" && <AnalysisPanel key={`ana-${canSync}`} canSync={canSync} />}
       {activeTab === "shifts" && <ShiftsPreview initialDate={bangkokYesterday()} />}
       {activeTab === "price-check" && <PriceCheckPanel key={`pc-${canSync}`} canSync={canSync} />}
@@ -1126,7 +1139,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
                 falls back to two columns. */}
             <div className={cn("grid grid-cols-1 divide-y divide-[var(--line)] lg:divide-x lg:divide-y-0", perStore.length > 1 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
             <div className="flex flex-col gap-3 p-4">
-              <CardTitle>Revenue mix</CardTitle>
+              <CardTitle>Sales breakdown</CardTitle>
               {/* Quantity + amount + share of revenue per bucket, together —
                   the KPI row above stays headline-only. Surcharge is anecdotal
                   and deliberately not shown as a metric. */}
@@ -1258,41 +1271,56 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
                     </div>
                   </div>
 
-                  <div className="space-y-1.5 px-1">
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Sales breakdown</p>
-                    {bucketEntries.map((b) => (
-                      <div key={b.label} className="flex items-center gap-2">
-                        <span className="min-w-[84px] shrink-0 text-[11px] text-[var(--fg-3)]">{b.label}</span>
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line-2)]">
-                          <div className="h-full rounded-full" style={{ width: `${(b.value / bucketMax) * 100}%`, background: "var(--accent)" }} />
+                  {/* Sales breakdown and Payment mix side by side, divided
+                      like the Breakdown panel above: a shop card reads as a
+                      miniature of it — same zones, same names. Bars scale
+                      within their own column (max of the column); the % is
+                      the share of the shop's revenue (left) / payments
+                      (right). Payment colors are the Reports payment-method
+                      identities, as in the PaymentDonut. */}
+                  <div className="grid grid-cols-1 divide-y divide-[var(--line)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                    <div className="flex flex-col gap-1.5 px-1 py-2 sm:py-1 sm:pr-3">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Sales breakdown</p>
+                      {bucketEntries.map((b) => (
+                        <div key={b.label} className="flex items-center gap-2">
+                          <span className="min-w-[72px] shrink-0 text-[11px] text-[var(--fg-3)]">{b.label}</span>
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line-2)]">
+                            <div className="h-full rounded-full" style={{ width: `${(b.value / bucketMax) * 100}%`, background: "var(--accent)" }} />
+                          </div>
+                          <span className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-[11px] tabular-nums">
+                            <span className="text-[var(--fg-2)]">{fmtTHB(b.value)}</span>
+                            <span className="w-[44px] text-right text-[var(--fg-4)]">{fmtPct(b.value, store.revenue_total)}</span>
+                          </span>
                         </div>
-                        <span className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-[11px] tabular-nums">
-                          <span className="text-[var(--fg-2)]">{fmtTHB(b.value)}</span>
-                          <span className="w-[44px] text-right text-[var(--fg-4)]">{fmtPct(b.value, store.revenue_total)}</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* One compact payments line (non-zero methods only); the
-                      full mix lives in the "Payment mix" card above. */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--line)] px-1 pt-2">
-                    {(() => {
-                      const parts = [
-                        { label: "Cash", value: store.payments.cash },
-                        { label: "Scan", value: store.payments.scan },
-                        { label: "Card", value: store.payments.credit_card },
-                      ].filter((p) => p.value > 0);
-                      if (parts.length === 0) {
-                        return <span className="text-[11px] text-[var(--fg-4)]">No payments</span>;
-                      }
-                      return parts.map((p) => (
-                        <span key={p.label} className="flex items-baseline gap-1.5 text-[11px]">
-                          <span className="text-[var(--fg-4)]">{p.label}</span>
-                          <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--fg-2)]">{fmtTHB(p.value)}</span>
-                        </span>
-                      ));
-                    })()}
+                      ))}
+                    </div>
+                    <div className="flex flex-col gap-1.5 px-1 py-2 sm:py-1 sm:pl-3">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Payment mix</p>
+                      {(() => {
+                        const parts = [
+                          { label: "Cash", value: store.payments.cash, color: "var(--good)" },
+                          { label: "Scan", value: store.payments.scan, color: "var(--info)" },
+                          { label: "Card", value: store.payments.credit_card, color: "var(--bronze)" },
+                        ];
+                        const total = parts.reduce((s, p) => s + p.value, 0);
+                        const max = Math.max(...parts.map((p) => p.value), 0);
+                        if (total === 0) {
+                          return <span className="text-[11px] text-[var(--fg-4)]">No payments</span>;
+                        }
+                        return parts.map((p) => (
+                          <div key={p.label} className="flex items-center gap-2">
+                            <span className="min-w-[72px] shrink-0 text-[11px] text-[var(--fg-3)]">{p.label}</span>
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line-2)]">
+                              <div className="h-full rounded-full" style={{ width: `${max > 0 ? (p.value / max) * 100 : 0}%`, background: p.color }} />
+                            </div>
+                            <span className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-[11px] tabular-nums">
+                              <span className="text-[var(--fg-2)]">{fmtTHB(p.value)}</span>
+                              <span className="w-[44px] text-right text-[var(--fg-4)]">{fmtPct(p.value, total)}</span>
+                            </span>
+                          </div>
+                        ));
+                      })()}
+                    </div>
                   </div>
 
                   {failingAccount?.error && (

@@ -21,7 +21,7 @@ type TabKey = "overview" | "coffre" | "loyverse" | "comparaison" | "daily" | "de
 type TabDef = { value: TabKey; label: string; icon: React.ElementType };
 
 const ALL_TABS: TabDef[] = [
-  { value: "loyverse", label: "Loyverse", icon: PlugIcon },
+  { value: "loyverse", label: "Dashboard", icon: PlugIcon },
   // Cash & Dépôts : soldes de coffre par boutique + dépôts aux boss & associés.
   { value: "coffre", label: "Cash & Dépôts", icon: VaultIcon },
   // La Vue d'ensemble a absorbé l'ancien onglet Dashboard (une seule lecture,
@@ -114,10 +114,13 @@ export function DirectionClient({
         </div>
       </div>
 
-      {/* The Loyverse tab keeps its own page rhythm (module header + KPIs),
-          so it renders as a sibling of the Direction panel stack. */}
+      {/* The Loyverse dashboard renders as a sibling of the Direction panel
+          stack. `embedded` drops its own module header: the Direction tab bar
+          above is the only navigation (no "Sales / Dashboard" inception), and
+          only the dashboard content shows here — Shifts / Price Check /
+          Analysis stay on the standalone /loyverse page. */}
       {active === "loyverse" ? (
-        <LoyverseDashboard canSync={canSync} />
+        <LoyverseDashboard canSync={canSync} embedded />
       ) : (
         <div className="dir dir-body">
           {active === "overview" && <DirectionOverview />}

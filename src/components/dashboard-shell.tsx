@@ -46,18 +46,23 @@ type NavItem = {
 
 type NavGroup = {
   label: string;
+  /** Sidebar group identity hue (Vivaldi-style color-coded nav) — a CSS
+   *  custom property from globals.css (`--nav-c-*`), never a raw color. */
+  hue?: string;
   items: NavItem[];
 };
 
 const NAV_GROUPS: NavGroup[] = [
   {
     label: "Direction",
+    hue: "var(--nav-c-direction)",
     items: [
       { id: "direction", label: "Direction", href: "/direction", icon: CrownIcon, module: "direction" },
     ],
   },
   {
     label: "Performance",
+    hue: "var(--nav-c-performance)",
     items: [
       { id: "loyverse", label: "Sales", href: "/loyverse", icon: PlugIcon, module: "loyverse" },
       { id: "loyverse-preview", label: "Shifts & Sales", href: "/shift-sales", icon: ClockIcon, module: "loyverse_preview" },
@@ -70,6 +75,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "People",
+    hue: "var(--nav-c-people)",
     items: [
       { id: "employees",  label: "Team",      href: "/employees",  icon: UsersIcon,        module: "admin" },
       { id: "attendance", label: "Attendance", href: "/attendance", icon: ClockIcon,        module: "attendance" },
@@ -79,6 +85,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Finance",
+    hue: "var(--nav-c-finance)",
     items: [
       { id: "recurring-costs", label: "Recurring costs", href: "/finance/recurring-costs", icon: ReceiptTextIcon, module: "reports" },
       { id: "shop-settings", label: "Shop settings", href: "/finance/shop-settings", icon: SlidersHorizontalIcon, module: "reports" },
@@ -89,6 +96,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Compliance",
+    hue: "var(--nav-c-compliance)",
     items: [
       { id: "documents", label: "Documents", href: "/documents", icon: FileTextIcon, module: "documents" },
       { id: "animals", label: "Animals", href: "/animals", icon: PawPrintIcon, module: "animals" },
@@ -96,6 +104,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Knowledge",
+    hue: "var(--nav-c-knowledge)",
     items: [
       { id: "directory", label: "Directory", href: "/directory", icon: StoreIcon, module: "contacts" },
       { id: "wiki",     label: "Wiki",     href: "/wiki",     icon: BookOpenIcon, module: "wiki" },
@@ -104,6 +113,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "System",
+    hue: "var(--nav-c-system)",
     items: [
       { id: "admin", label: "Admin", href: "/admin", icon: ShieldIcon, module: "admin" },
     ],
@@ -368,6 +378,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
 
         {/* Nav */}
         <nav
+          className="app-sidebar-nav"
           style={{
             flex: 1,
             padding: "8px 8px",
@@ -396,6 +407,9 @@ export function DashboardShell({ email, permissions, initialVisibility, children
                 <div
                   className="app-sidebar-group-label"
                   style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
                     fontSize: 10,
                     fontWeight: 600,
                     letterSpacing: "0.07em",
@@ -406,6 +420,19 @@ export function DashboardShell({ email, permissions, initialVisibility, children
                     whiteSpace: "nowrap",
                   }}
                 >
+                  {group.hue && (
+                    <span
+                      aria-hidden
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: "50%",
+                        background: group.hue,
+                        flexShrink: 0,
+                        opacity: 0.9,
+                      }}
+                    />
+                  )}
                   {group.label}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
@@ -472,7 +499,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
                         <Icon
                           size={15}
                           style={{
-                            color: "currentColor",
+                            color: active ? "currentColor" : group.hue,
                             flexShrink: 0,
                             strokeWidth: 1.75,
                           }}
