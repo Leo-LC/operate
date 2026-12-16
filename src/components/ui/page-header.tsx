@@ -19,7 +19,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--line)] mb-4",
+        "flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-(--line) mb-4",
         className,
       )}
       {...props}

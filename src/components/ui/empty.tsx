@@ -18,12 +18,12 @@ export function Empty({ icon, title, body, action, className, ...props }: EmptyP
       {...props}
     >
       {icon && (
-        <div className="text-[var(--fg-4)] mb-1">{icon}</div>
+        <div className="text-(--fg-4) mb-1">{icon}</div>
       )}
       <div>
-        <p className="text-[14px] font-medium text-[var(--fg-2)]">{title}</p>
+        <p className="text-[14px] font-medium text-(--fg-2)">{title}</p>
         {body && (
-          <p className="mt-1 text-[13px] text-[var(--fg-4)] max-w-[320px]">{body}</p>
+          <p className="mt-1 text-[13px] text-(--fg-4) max-w-[320px]">{body}</p>
         )}
       </div>
       {action && <div className="mt-1">{action}</div>}

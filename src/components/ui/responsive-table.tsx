@@ -19,8 +19,8 @@ export function ResponsiveTable({
   return (
     <div
       className={cn(
-        "overflow-x-auto -mx-3 md:mx-0 rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)]",
-        "[&>table]:w-full [&>table]:min-w-[var(--rt-min)]",
+        "overflow-x-auto -mx-3 md:mx-0 rounded-(--r-md) border border-(--line) bg-(--surface)",
+        "[&>table]:w-full [&>table]:min-w-(--rt-min)",
         className
       )}
       style={

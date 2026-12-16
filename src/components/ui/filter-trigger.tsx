@@ -39,12 +39,12 @@ export const FilterTrigger = React.forwardRef<HTMLButtonElement, FilterTriggerPr
       type="button"
       disabled={disabled}
       className={cn(
-        "inline-flex h-8 items-center gap-[7px] rounded-[var(--r-sm)] border border-[var(--line)]",
-        "bg-[var(--bg)] px-[var(--s-3)] text-left text-[13px] text-[var(--fg)]",
-        "transition-colors hover:bg-[var(--row-hover)]",
+        "inline-flex h-8 items-center gap-[7px] rounded-(--r-sm) border border-(--line)",
+        "bg-(--bg) px-(--s-3) text-left text-[13px] text-(--fg)",
+        "transition-colors hover:bg-(--row-hover)",
         "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
         disabled && "cursor-not-allowed opacity-50",
-        !filled && "text-[var(--fg-4)]",
+        !filled && "text-(--fg-4)",
         className,
       )}
       style={{ minWidth, ...style }}

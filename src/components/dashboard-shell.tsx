@@ -340,7 +340,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
             onClick={() => setSidebarCollapsed((v) => !v)}
             aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
             title={sidebarCollapsed ? "Expand" : "Collapse"}
-            className="app-collapse-btn hover:!bg-[var(--row-hover)]"
+            className="app-collapse-btn hover:bg-(--row-hover)!"
             style={{
               width: 26,
               height: 26,
@@ -494,7 +494,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
                           transition: "background var(--dur) var(--ease), color var(--dur) var(--ease)",
                           justifyContent: sidebarCollapsed ? "center" : "flex-start",
                         }}
-                        className="group hover:!bg-[var(--row-hover)] hover:!text-[var(--fg)] hover:!border-[var(--line)] active:!bg-[var(--row-active)]"
+                        className="group hover:bg-(--row-hover)! hover:text-(--fg)! hover:border-(--line)! active:bg-(--row-active)!"
                       >
                         <Icon
                           size={15}
@@ -554,7 +554,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
               color: "inherit",
               textAlign: "left",
             }}
-            className="hover:!bg-[var(--row-hover)]"
+            className="hover:bg-(--row-hover)!"
           >
             <span
               style={{
@@ -613,7 +613,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
               transition: "color var(--dur) var(--ease), background var(--dur) var(--ease)",
               flexShrink: 0,
             }}
-            className="hover:!bg-[var(--row-hover)] hover:!text-[var(--fg-2)]"
+            className="hover:bg-(--row-hover)! hover:text-(--fg-2)!"
           >
             <LogOutIcon size={15} strokeWidth={1.5} />
           </button>
@@ -641,7 +641,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
           <button
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open navigation"
-            className="app-mobile-menu-btn hover:!bg-[var(--row-hover)]"
+            className="app-mobile-menu-btn hover:bg-(--row-hover)!"
             style={{
               width: 34,
               height: 34,
@@ -660,7 +660,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
 
           <button
             onClick={() => setCmdOpen(true)}
-            className="app-search-btn hover:!border-[var(--line-strong)]"
+            className="app-search-btn hover:border-(--line-strong)!"
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -713,7 +713,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
               cursor: "pointer",
               transition: "background var(--dur) var(--ease)",
             }}
-            className="hover:!bg-[var(--row-hover)]"
+            className="hover:bg-(--row-hover)!"
           >
             <kbd
               style={{
@@ -749,7 +749,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
               cursor: "pointer",
               transition: "background var(--dur) var(--ease), color var(--dur) var(--ease)",
             }}
-            className="hover:!bg-[var(--row-hover)] hover:!text-[var(--fg)]"
+            className="hover:bg-(--row-hover)! hover:text-(--fg)!"
           >
             {mounted ? (
               theme === "dark" ? (

@@ -86,7 +86,7 @@ export default async function Home() {
           </div>
 
           {/* Right: sign-in (shown first on mobile so it's not below the fold) */}
-          <div className="order-first flex flex-col gap-4 lg:order-none lg:pt-4">
+          <div className="order-first flex flex-col gap-4 lg:order-0 lg:pt-4">
             <div className="rounded-xl border border-border/70 bg-card shadow-lg shadow-foreground/5 backdrop-blur-sm">
               <div className="px-7 pt-7 pb-5 text-center">
                 <h2 className="font-serif text-xl text-foreground">Sign in to continue</h2>

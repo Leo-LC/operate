@@ -17,11 +17,11 @@ export function PillButton({ active = false, type = "button", className, ...prop
       aria-pressed={active}
       className={cn(
         "inline-flex h-7 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap",
-        "rounded-[var(--ui-radius-sm)] px-2.5 text-[12.5px] transition-colors outline-none",
-        "focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+        "rounded-(--ui-radius-sm) px-2.5 text-[12.5px] transition-colors outline-none",
+        "focus-visible:ring-2 focus-visible:ring-(--focus-ring)",
         active
-          ? "border border-[var(--ui-accent)] bg-[var(--ui-accent-soft)] font-semibold text-[var(--ui-accent-text)]"
-          : "border border-[var(--ui-line-strong)] bg-[var(--ui-panel)] text-[var(--ui-fg-2)] hover:border-[var(--ui-control-line)] hover:text-[var(--ui-fg-1)]",
+          ? "border border-(--ui-accent) bg-(--ui-accent-soft) font-semibold text-(--ui-accent-text)"
+          : "border border-(--ui-line-strong) bg-(--ui-panel) text-(--ui-fg-2) hover:border-(--ui-control-line) hover:text-(--ui-fg-1)",
         className,
       )}
       {...props}

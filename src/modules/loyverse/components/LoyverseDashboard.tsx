@@ -50,11 +50,11 @@ function SectionHeading({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <h2 className="flex items-center gap-1.5 text-[13px] font-medium leading-snug text-[var(--fg)]">
-        <Icon className="size-3.5 shrink-0 text-[var(--fg-4)]" aria-hidden="true" />
+      <h2 className="flex items-center gap-1.5 text-[13px] font-medium leading-snug text-(--fg)">
+        <Icon className="size-3.5 shrink-0 text-(--fg-4)" aria-hidden="true" />
         {title}
       </h2>
-      {note ? <span className="text-[11px] text-[var(--fg-4)]">{note}</span> : null}
+      {note ? <span className="text-[11px] text-(--fg-4)">{note}</span> : null}
     </div>
   );
 }
@@ -132,7 +132,7 @@ type RankedBarDatum = {
 
 function RankedBars({ data }: { data: RankedBarDatum[] }) {
   const total = data.reduce((s, d) => s + d.value, 0);
-  if (total === 0) return <div className="py-6 text-center text-sm text-[var(--fg-4)]">No data</div>;
+  if (total === 0) return <div className="py-6 text-center text-sm text-(--fg-4)">No data</div>;
   const sorted = [...data].filter((d) => d.value > 0).sort((a, b) => b.value - a.value);
   const max = Math.max(...sorted.map((d) => d.value));
   const showQty = sorted.some((d) => d.qty !== undefined);
@@ -140,14 +140,14 @@ function RankedBars({ data }: { data: RankedBarDatum[] }) {
     <div className="flex flex-col gap-2 py-1">
       {showQty && (
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "2px 0 6px", borderBottom: "1px solid var(--line)" }}>
-          <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]" style={{ flex: "0 0 28%" }}>
+          <span className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)" style={{ flex: "0 0 28%" }}>
             Bucket
           </span>
-          <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]" style={{ flex: "0 0 34px", textAlign: "right" }}>
+          <span className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)" style={{ flex: "0 0 34px", textAlign: "right" }}>
             Qty
           </span>
           <span style={{ flex: 1 }} aria-hidden="true" />
-          <span className="flex items-baseline gap-1.5 text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]" style={{ flex: "0 0 auto" }}>
+          <span className="flex items-baseline gap-1.5 text-[10px] font-medium uppercase tracking-wide text-(--fg-4)" style={{ flex: "0 0 auto" }}>
             <span style={{ width: 64, textAlign: "right" }}>THB</span>
             <span style={{ width: 40, textAlign: "right" }}>%</span>
           </span>
@@ -155,12 +155,12 @@ function RankedBars({ data }: { data: RankedBarDatum[] }) {
       )}
       {sorted.map((d) => (
         <div key={d.label} style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 0" }}>
-          <span className="flex items-center gap-1.5 text-xs text-[var(--fg-3)]" style={{ flex: "0 0 28%", minWidth: 0 }}>
+          <span className="flex items-center gap-1.5 text-xs text-(--fg-3)" style={{ flex: "0 0 28%", minWidth: 0 }}>
             {d.dot && <span className="shop-dot" style={{ "--shop-color": d.dot } as React.CSSProperties} aria-hidden="true" />}
             <span style={{ whiteSpace: "normal", lineHeight: 1.25 }}>{d.label}</span>
           </span>
           {showQty && (
-            <span className="font-mono text-[10px] tabular-nums text-[var(--fg-4)]" style={{ flex: "0 0 34px", textAlign: "right" }}>
+            <span className="font-mono text-[10px] tabular-nums text-(--fg-4)" style={{ flex: "0 0 34px", textAlign: "right" }}>
               {d.qty !== undefined ? fmtInt(d.qty) : "—"}
             </span>
           )}
@@ -176,8 +176,8 @@ function RankedBars({ data }: { data: RankedBarDatum[] }) {
             />
           </span>
           <span className="flex items-center justify-end gap-1.5" style={{ flex: "0 0 auto" }}>
-            <span className="font-mono text-xs tabular-nums text-[var(--fg-2)]">{fmtTHB(d.value)}</span>
-            <span className="font-mono text-[10px] tabular-nums text-[var(--fg-4)]" style={{ width: 40, textAlign: "right" }}>{fmtPct(d.value, total)}</span>
+            <span className="font-mono text-xs tabular-nums text-(--fg-2)">{fmtTHB(d.value)}</span>
+            <span className="font-mono text-[10px] tabular-nums text-(--fg-4)" style={{ width: 40, textAlign: "right" }}>{fmtPct(d.value, total)}</span>
           </span>
         </div>
       ))}
@@ -193,7 +193,7 @@ function HourlyBarChart({ data, avgMode = false, nowHour }: { data: { hour: numb
   // as "quiet day" instead of "day not finished yet".
   const showNow = nowHour !== undefined && display.some((d) => d.hour === nowHour);
   return (
-    <div className="h-[220px] w-full outline-none [&:focus]:outline-none [&_*:focus]:outline-none" tabIndex={-1} style={{ outline: "none" }}>
+    <div className="h-[220px] w-full outline-none focus:outline-none [&_*:focus]:outline-none" tabIndex={-1} style={{ outline: "none" }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 14, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--line-2)" vertical={false} />
@@ -213,12 +213,12 @@ function HourlyBarChart({ data, avgMode = false, nowHour }: { data: { hour: numb
               if (!active || !payload?.[0]) return null;
               const p = payload[0].payload as { hour: string; revenue: number; count: number };
               return (
-                <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-md">
-                  <div className="text-xs font-medium text-[var(--fg)]">{p.hour}</div>
-                  <div className="font-mono text-xs tabular-nums text-[var(--bronze)]">
+                <div className="rounded-md border border-(--line) bg-(--surface) px-3 py-2 shadow-md">
+                  <div className="text-xs font-medium text-(--fg)">{p.hour}</div>
+                  <div className="font-mono text-xs tabular-nums text-(--bronze)">
                     {fmtTHB(p.revenue)}{avgMode ? " / day" : ""}
                   </div>
-                  <div className="text-[11px] text-[var(--fg-4)]">
+                  <div className="text-[11px] text-(--fg-4)">
                     {avgMode ? `${p.count.toFixed(1)} tickets / day` : `${p.count} receipts`}
                   </div>
                 </div>
@@ -233,10 +233,10 @@ function HourlyBarChart({ data, avgMode = false, nowHour }: { data: { hour: numb
 }
 
 function DailyBarChart({ data, onSelectDate }: { data: { date: string; revenue: number }[]; onSelectDate?: (date: string) => void }) {
-  if (data.length === 0) return <div className="py-6 text-center text-sm text-[var(--fg-4)]">No data</div>;
+  if (data.length === 0) return <div className="py-6 text-center text-sm text-(--fg-4)">No data</div>;
   const chartData = data.map((d) => ({ date: d.date.slice(5), fullDate: d.date, revenue: d.revenue }));
   return (
-    <div className="h-[240px] w-full outline-none [&:focus]:outline-none [&_*:focus]:outline-none" tabIndex={-1} style={{ outline: "none" }}>
+    <div className="h-[240px] w-full outline-none focus:outline-none [&_*:focus]:outline-none" tabIndex={-1} style={{ outline: "none" }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barCategoryGap={chartData.length < 10 ? "22%" : "14%"}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--line-2)" vertical={false} />
@@ -248,10 +248,10 @@ function DailyBarChart({ data, onSelectDate }: { data: { date: string; revenue: 
               if (!active || !payload?.[0]) return null;
               const p = payload[0].payload as { fullDate: string; revenue: number };
               return (
-                <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-md">
-                  <div className="text-xs font-medium text-[var(--fg)]">{p.fullDate}</div>
-                  <div className="font-mono text-xs tabular-nums text-[var(--bronze)]">{fmtTHB(p.revenue)}</div>
-                  {onSelectDate && <div className="text-[10px] text-[var(--fg-4)]">Click to view day</div>}
+                <div className="rounded-md border border-(--line) bg-(--surface) px-3 py-2 shadow-md">
+                  <div className="text-xs font-medium text-(--fg)">{p.fullDate}</div>
+                  <div className="font-mono text-xs tabular-nums text-(--bronze)">{fmtTHB(p.revenue)}</div>
+                  {onSelectDate && <div className="text-[10px] text-(--fg-4)">Click to view day</div>}
                 </div>
               );
             }}
@@ -800,8 +800,8 @@ export function LoyverseDashboard({
       <div className="flex flex-col gap-6">
         <Card>
           <CardContent className="py-10 text-center">
-            <p className="text-sm text-[var(--fg-3)]">Loyverse is not configured.</p>
-            <p className="mt-1 text-xs text-[var(--fg-4)]">Add LOYVERSE_ACCOUNTS in Vercel.</p>
+            <p className="text-sm text-(--fg-3)">Loyverse is not configured.</p>
+            <p className="mt-1 text-xs text-(--fg-4)">Add LOYVERSE_ACCOUNTS in Vercel.</p>
           </CardContent>
         </Card>
       </div>
@@ -914,7 +914,7 @@ export function LoyverseDashboard({
           {lastRun && lastRunAt && (
             /* Quiet status: date only when the sync did not happen today
                (Bangkok day, the module's reference). */
-            <span className="whitespace-nowrap text-xs text-[var(--fg-4)]" role="status">
+            <span className="whitespace-nowrap text-xs text-(--fg-4)" role="status">
               {lastRun.status === "completed" ? "✓ Mis à jour" : "● Dernière synchro"}
               {lastRunDay === bangkokToday() ? "" : ` le ${lastRunDay}`} {`à ${lastRunTime}`}
             </span>
@@ -922,7 +922,7 @@ export function LoyverseDashboard({
          </div>
        </div>
        {hiddenSnapCount > 0 && (
-        <p className="text-xs text-[var(--warn)]">
+        <p className="text-xs text-(--warn)">
           {hiddenSnapCount} Loyverse row(s) without an attached shop in this period — hidden here. Attach them in Admin › Locations (Loyverse: account key + store ID).
         </p>
       )}
@@ -955,9 +955,9 @@ export function LoyverseDashboard({
         className={cn(
           // The CSS transition covers the stuck paint only: the transform
           // and opacity are spring-driven and must not be double-animated.
-          "z-20 -mx-3 mb-1 w-fit max-w-full rounded-[var(--r-lg)] border border-transparent px-3 py-2 transition-[background-color,border-color,box-shadow] duration-200",
+          "z-20 -mx-3 mb-1 w-fit max-w-full rounded-(--r-lg) border border-transparent px-3 py-2 transition-[background-color,border-color,box-shadow] duration-200",
           shopFilterActive || releasing || filterBarStuck ? "sticky" : "relative",
-          filterBarStuck && "border-[var(--line)] bg-[var(--surface)] shadow-md",
+          filterBarStuck && "border-(--line) bg-(--surface) shadow-md",
         )}
       >
         <div ref={barRowRef} className="flex flex-wrap items-center gap-2">
@@ -996,20 +996,20 @@ export function LoyverseDashboard({
         </div>
       </motion.div>
 
-      {syncError && <div className="rounded-[var(--r-sm)] border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{syncError}</div>}
-      {error && <div className="rounded-[var(--r-sm)] border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>}
+      {syncError && <div className="rounded-(--r-sm) border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-sm text-(--bad)">{syncError}</div>}
+      {error && <div className="rounded-(--r-sm) border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-sm text-(--bad)">{error}</div>}
 
       {loading ? (
         <div aria-busy="true">
-          <p role="status" className="mb-3 text-sm text-[var(--fg-3)]">
+          <p role="status" className="mb-3 text-sm text-(--fg-3)">
             Loading sales data…
           </p>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-2">
             {Array.from({ length: 2 }).map((_, i) => (
               <Card key={i} className="animate-pulse">
                 <CardContent className="py-6">
-                  <div className="h-4 w-20 rounded bg-[var(--line-2)]" />
-                  <div className="mt-3 h-6 w-24 rounded bg-[var(--line)]" />
+                  <div className="h-4 w-20 rounded bg-(--line-2)" />
+                  <div className="mt-3 h-6 w-24 rounded bg-(--line)" />
                 </CardContent>
               </Card>
             ))}
@@ -1031,8 +1031,8 @@ export function LoyverseDashboard({
       ) : (
         <Card>
           <CardContent className="py-10 text-center">
-            <p className="text-sm text-[var(--fg-4)]">No sales data for this period.</p>
-            <p className="mt-1 text-xs text-[var(--fg-4)]">
+            <p className="text-sm text-(--fg-4)">No sales data for this period.</p>
+            <p className="mt-1 text-xs text-(--fg-4)">
               Use the Sync button above to fetch the latest numbers.
             </p>
           </CardContent>
@@ -1045,18 +1045,18 @@ export function LoyverseDashboard({
           <Card>
             <CardContent>
               {hourlyLoading ? (
-                <div className="h-[220px] animate-pulse rounded bg-[var(--line-2)]" />
+                <div className="h-[220px] animate-pulse rounded bg-(--line-2)" />
               ) : hourlyData && hourlyData.some((h) => h.revenue > 0) ? (
                 <HourlyBarChart
                   data={hourlyData}
                   nowHour={effectiveEnd === bangkokToday() ? bangkokNow().getUTCHours() : undefined}
                 />
               ) : (
-                <div className="py-8 text-center text-sm text-[var(--fg-4)]">No hourly data</div>
+                <div className="py-8 text-center text-sm text-(--fg-4)">No hourly data</div>
               )}
               {/* Legend of the chart: which day, which shops — attached to the
                   graph it describes, not to the section title above it. */}
-              <p className="mt-3 text-center text-[11px] text-[var(--fg-4)]">
+              <p className="mt-3 text-center text-[11px] text-(--fg-4)">
                 {hourlyLegendDate} · {hourlyScope}
               </p>
             </CardContent>
@@ -1065,30 +1065,30 @@ export function LoyverseDashboard({
       )}
 
       {!loading && rangeDays > 1 && (
-        <Card className="outline-none focus:outline-none focus-visible:outline-none [&:focus]:outline-none" tabIndex={-1} style={{ outline: "none" }}>
+        <Card className="outline-none focus:outline-none focus-visible:outline-none focus:outline-none" tabIndex={-1} style={{ outline: "none" }}>
           <CardHeader>
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle>
                 {chartView === "day" ? `Revenue per day — ${rangeDays}d` : `Revenue per hour — ${rangeDays}d`}
               </CardTitle>
-              <div className="ml-auto flex items-center gap-1 rounded-[var(--r-sm)] bg-[var(--bg-2)] p-1">
-                <PillButton active={chartView === "day"} onClick={() => setChartView("day")} className="!py-1">
+              <div className="ml-auto flex items-center gap-1 rounded-(--r-sm) bg-(--bg-2) p-1">
+                <PillButton active={chartView === "day"} onClick={() => setChartView("day")} className="py-1!">
                   By day
                 </PillButton>
-                <PillButton active={chartView === "hour"} onClick={() => setChartView("hour")} className="!py-1">
+                <PillButton active={chartView === "hour"} onClick={() => setChartView("hour")} className="py-1!">
                   By hour
                 </PillButton>
               </div>
             </div>
             {chartView === "hour" && (
               <div className="mt-2 flex flex-wrap items-center gap-1">
-                <PillButton active={hourlyMode === "avg"} onClick={() => setHourlyMode("avg")} className="!py-1">
+                <PillButton active={hourlyMode === "avg"} onClick={() => setHourlyMode("avg")} className="py-1!">
                   Daily average
                 </PillButton>
-                <PillButton active={hourlyMode === "total"} onClick={() => setHourlyMode("total")} className="!py-1">
+                <PillButton active={hourlyMode === "total"} onClick={() => setHourlyMode("total")} className="py-1!">
                   Period total
                 </PillButton>
-                <span className="text-[11px] text-[var(--fg-4)]">
+                <span className="text-[11px] text-(--fg-4)">
                   {hourlyMode === "avg"
                     ? "Typical day: cumulative ÷ days — ideal for staffing decisions."
                     : "Cumulative over the whole period — grows with the selected duration."}
@@ -1100,7 +1100,7 @@ export function LoyverseDashboard({
             {chartView === "day" ? (
               <DailyBarChart data={dailyChartData} onSelectDate={(d) => setDateRange({ from: d, to: d })} />
             ) : rangeHourlyLoading ? (
-              <div className="h-[220px] animate-pulse rounded bg-[var(--line-2)]" />
+              <div className="h-[220px] animate-pulse rounded bg-(--line-2)" />
             ) : rangeHourlyData && rangeHourlyData.some((h) => h.revenue > 0) ? (
               <HourlyBarChart
                 data={
@@ -1111,7 +1111,7 @@ export function LoyverseDashboard({
                 avgMode={hourlyMode === "avg"}
               />
             ) : (
-              <div className="py-8 text-center text-sm text-[var(--fg-4)]">No hourly data</div>
+              <div className="py-8 text-center text-sm text-(--fg-4)">No hourly data</div>
             )}
           </CardContent>
         </Card>
@@ -1128,7 +1128,7 @@ export function LoyverseDashboard({
             {/* "Revenue by shop" only means something with several shops: one
                 shop selected (or only one selling) drops the zone and the grid
                 falls back to two columns. */}
-            <div className={cn("grid grid-cols-1 divide-y divide-[var(--line)] lg:divide-x lg:divide-y-0", perStore.length > 1 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
+            <div className={cn("grid grid-cols-1 divide-y divide-(--line) lg:divide-x lg:divide-y-0", perStore.length > 1 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
             <div className="flex flex-col gap-3 p-4">
               <CardTitle>Sales breakdown</CardTitle>
               {/* Quantity + amount + share of revenue per bucket, together —
@@ -1178,7 +1178,7 @@ export function LoyverseDashboard({
       {!loading && perStore.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center">
-            <p className="text-sm text-[var(--fg-3)]">No data for this period.</p>
+            <p className="text-sm text-(--fg-3)">No data for this period.</p>
             {canSync && (
               <Button size="sm" variant="secondary" className="mt-3" onClick={handleSync} disabled={syncing}>
                 Sync Loyverse {rangeDays > 1 ? `${rangeDays}d` : effectiveEnd}
@@ -1227,18 +1227,18 @@ export function LoyverseDashboard({
                 onClick={() => toggleShop(store)}
                 className={cn(
                   "group cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99]",
-                  isDegraded && "border-[var(--warn)]/40",
-                  isSelected && "ring-2 ring-[var(--bronze)] ring-offset-0 border-[var(--bronze)]"
+                  isDegraded && "border-(--warn)/40",
+                  isSelected && "ring-2 ring-(--bronze) ring-offset-0 border-(--bronze)"
                 )}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3">
+                <div className="flex items-center justify-between gap-2 border-b border-(--line) px-4 py-3">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-2 truncate text-[13px] font-semibold leading-none text-[var(--fg)]" style={{ textTransform: "capitalize" }}>
+                    <p className="flex items-center gap-2 truncate text-[13px] font-semibold leading-none text-(--fg)" style={{ textTransform: "capitalize" }}>
                       <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(store.account_key)) ?? undefined} aria-hidden="true" />
                       {store.account_key}
                     </p>
                     {store.store_ids.length > 1 && (
-                      <p className="mt-1 text-[11px] text-[var(--fg-4)]">{store.store_ids.length} merged registers</p>
+                      <p className="mt-1 text-[11px] text-(--fg-4)">{store.store_ids.length} merged registers</p>
                     )}
                   </div>
                   {isDegraded && (
@@ -1251,14 +1251,14 @@ export function LoyverseDashboard({
                 </div>
 
                 <CardContent className="space-y-3 px-4 pb-4 pt-3">
-                  <div className="grid grid-cols-2 gap-0 divide-x divide-[var(--line)] border-b border-[var(--line)]">
+                  <div className="grid grid-cols-2 gap-0 divide-x divide-(--line) border-b border-(--line)">
                     <div className="px-3 py-2">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Revenue</p>
-                      <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">{fmtTHB(store.revenue_total)}</p>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Revenue</p>
+                      <p className="font-mono text-[13px] font-semibold tabular-nums text-(--fg)">{fmtTHB(store.revenue_total)}</p>
                     </div>
                     <div className="px-3 py-2">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Customers</p>
-                      <p className="font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">{fmtInt(store.ticket_count)}</p>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Customers</p>
+                      <p className="font-mono text-[13px] font-semibold tabular-nums text-(--fg)">{fmtInt(store.ticket_count)}</p>
                     </div>
                   </div>
 
@@ -1269,24 +1269,24 @@ export function LoyverseDashboard({
                       the share of the shop's revenue (left) / payments
                       (right). Payment colors are the Reports payment-method
                       identities, as in the PaymentDonut. */}
-                  <div className="grid grid-cols-1 divide-y divide-[var(--line)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                  <div className="grid grid-cols-1 divide-y divide-(--line) sm:grid-cols-2 sm:divide-x sm:divide-y-0">
                     <div className="flex flex-col gap-1.5 px-1 py-2 sm:py-1 sm:pr-3">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Sales breakdown</p>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Sales breakdown</p>
                       {bucketEntries.map((b) => (
                         <div key={b.label} className="flex items-center gap-2">
-                          <span className="min-w-[72px] shrink-0 text-[11px] text-[var(--fg-3)]">{b.label}</span>
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line-2)]">
+                          <span className="min-w-[72px] shrink-0 text-[11px] text-(--fg-3)">{b.label}</span>
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--line-2)">
                             <div className="h-full rounded-full" style={{ width: `${(b.value / bucketMax) * 100}%`, background: "var(--accent)" }} />
                           </div>
                           <span className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-[11px] tabular-nums">
-                            <span className="text-[var(--fg-2)]">{fmtTHB(b.value)}</span>
-                            <span className="w-[44px] text-right text-[var(--fg-4)]">{fmtPct(b.value, store.revenue_total)}</span>
+                            <span className="text-(--fg-2)">{fmtTHB(b.value)}</span>
+                            <span className="w-[44px] text-right text-(--fg-4)">{fmtPct(b.value, store.revenue_total)}</span>
                           </span>
                         </div>
                       ))}
                     </div>
                     <div className="flex flex-col gap-1.5 px-1 py-2 sm:py-1 sm:pl-3">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Payment mix</p>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Payment mix</p>
                       {(() => {
                         const parts = [
                           { label: "Cash", value: store.payments.cash, color: "var(--good)" },
@@ -1296,17 +1296,17 @@ export function LoyverseDashboard({
                         const total = parts.reduce((s, p) => s + p.value, 0);
                         const max = Math.max(...parts.map((p) => p.value), 0);
                         if (total === 0) {
-                          return <span className="text-[11px] text-[var(--fg-4)]">No payments</span>;
+                          return <span className="text-[11px] text-(--fg-4)">No payments</span>;
                         }
                         return parts.map((p) => (
                           <div key={p.label} className="flex items-center gap-2">
-                            <span className="min-w-[72px] shrink-0 text-[11px] text-[var(--fg-3)]">{p.label}</span>
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line-2)]">
+                            <span className="min-w-[72px] shrink-0 text-[11px] text-(--fg-3)">{p.label}</span>
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--line-2)">
                               <div className="h-full rounded-full" style={{ width: `${max > 0 ? (p.value / max) * 100 : 0}%`, background: p.color }} />
                             </div>
                             <span className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-[11px] tabular-nums">
-                              <span className="text-[var(--fg-2)]">{fmtTHB(p.value)}</span>
-                              <span className="w-[44px] text-right text-[var(--fg-4)]">{fmtPct(p.value, total)}</span>
+                              <span className="text-(--fg-2)">{fmtTHB(p.value)}</span>
+                              <span className="w-[44px] text-right text-(--fg-4)">{fmtPct(p.value, total)}</span>
                             </span>
                           </div>
                         ));
@@ -1315,7 +1315,7 @@ export function LoyverseDashboard({
                   </div>
 
                   {failingAccount?.error && (
-                    <p className="rounded bg-[var(--bad-soft)] px-2 py-1 text-xs text-[var(--bad)]">{failingAccount.error.slice(0, 120)}</p>
+                    <p className="rounded bg-(--bad-soft) px-2 py-1 text-xs text-(--bad)">{failingAccount.error.slice(0, 120)}</p>
                   )}
                 </CardContent>
               </Card>
@@ -1324,7 +1324,7 @@ export function LoyverseDashboard({
           </div>
           )}
           {idleStores.length > 0 && (
-            <p className="text-xs text-[var(--fg-4)]">
+            <p className="text-xs text-(--fg-4)">
               No sales: {idleStores.map((s) => capitalizeShop(s.account_key)).join(" · ")}
             </p>
           )}

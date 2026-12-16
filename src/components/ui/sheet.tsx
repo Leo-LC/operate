@@ -65,22 +65,22 @@ function SheetContent({
           "data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full",
           "data-[side=right]:w-[540px] data-[side=right]:max-w-[92vw]",
           "data-[side=right]:border-l",
-          "data-[side=right]:data-ending-style:translate-x-[2.5rem]",
-          "data-[side=right]:data-starting-style:translate-x-[2.5rem]",
+          "data-[side=right]:data-ending-style:translate-x-10",
+          "data-[side=right]:data-starting-style:translate-x-10",
           /* left drawer */
           "data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full",
           "data-[side=left]:w-[540px] data-[side=left]:max-w-[92vw]",
           "data-[side=left]:border-r",
-          "data-[side=left]:data-ending-style:translate-x-[-2.5rem]",
-          "data-[side=left]:data-starting-style:translate-x-[-2.5rem]",
+          "data-[side=left]:data-ending-style:-translate-x-10",
+          "data-[side=left]:data-starting-style:-translate-x-10",
           /* bottom drawer */
           "data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t",
-          "data-[side=bottom]:data-ending-style:translate-y-[2.5rem]",
-          "data-[side=bottom]:data-starting-style:translate-y-[2.5rem]",
+          "data-[side=bottom]:data-ending-style:translate-y-10",
+          "data-[side=bottom]:data-starting-style:translate-y-10",
           /* top drawer */
           "data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b",
-          "data-[side=top]:data-ending-style:translate-y-[-2.5rem]",
-          "data-[side=top]:data-starting-style:translate-y-[-2.5rem]",
+          "data-[side=top]:data-ending-style:-translate-y-10",
+          "data-[side=top]:data-starting-style:-translate-y-10",
           className
         )}
         style={{

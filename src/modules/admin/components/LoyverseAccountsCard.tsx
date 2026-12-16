@@ -137,21 +137,21 @@ export function LoyverseAccountsCard() {
         <CardTitle>Shops Loyverse (comptes API)</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-xs text-[var(--fg-4)]">
+        <p className="text-xs text-(--fg-4)">
           Source of truth: the <code>loyverse_accounts</code> table (editable here, no redeploy).
           Tokens are never displayed — only the last 4 characters for identification.
           After adding, map each store in <code>locations</code> then run a sync.
         </p>
 
-        {loading && <p className="text-sm text-[var(--fg-4)]">Loading…</p>}
-        {error && <p className="text-sm text-[var(--bad)]">{error}</p>}
+        {loading && <p className="text-sm text-(--fg-4)">Loading…</p>}
+        {error && <p className="text-sm text-(--bad)">{error}</p>}
 
         {accounts && (
           <div className="space-y-2">
             {accounts.map((a) => (
-              <div key={a.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--line)] p-2">
+              <div key={a.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-(--line) p-2">
                 <span className="font-medium">{a.label}</span>
-                <code className="text-xs text-[var(--fg-4)]">{a.key}</code>
+                <code className="text-xs text-(--fg-4)">{a.key}</code>
                 <Pill size="sm" tone={a.source === "db" ? "info" : "warn"}>
                   {a.source === "db" ? "DB" : "ENV"}
                 </Pill>
@@ -160,9 +160,9 @@ export function LoyverseAccountsCard() {
                     disabled
                   </Pill>
                 )}
-                {a.masked && <code className="text-xs text-[var(--fg-4)]">{a.masked}</code>}
+                {a.masked && <code className="text-xs text-(--fg-4)">{a.masked}</code>}
                 {a.env_fallback && (
-                  <span className="text-xs text-[var(--warn)]">env-only — add it to the DB to make it editable</span>
+                  <span className="text-xs text-(--warn)">env-only — add it to the DB to make it editable</span>
                 )}
                 {canEdit && a.source === "db" && (
                   <span className="ml-auto flex items-center gap-1">
@@ -171,7 +171,7 @@ export function LoyverseAccountsCard() {
                       placeholder="Nouveau token…"
                       value={editToken[a.key] ?? ""}
                       onChange={(e) => setEditToken((m) => ({ ...m, [a.key]: e.target.value }))}
-                      className="h-8 w-40 rounded-md border border-[var(--line)] bg-transparent px-2 text-xs"
+                      className="h-8 w-40 rounded-md border border-(--line) bg-transparent px-2 text-xs"
                     />
                     <Button size="sm" variant="outline" onClick={() => handleUpdateToken(a.key)}>
                       Token
@@ -187,13 +187,13 @@ export function LoyverseAccountsCard() {
               </div>
             ))}
             {accounts.length === 0 && (
-              <p className="text-sm text-[var(--fg-4)]">No account configured.</p>
+              <p className="text-sm text-(--fg-4)">No account configured.</p>
             )}
           </div>
         )}
 
         {storesHint && storesHint.stores.length > 0 && (
-          <div className="rounded-lg border border-[var(--info)]/30 bg-[var(--info-soft)] p-2 text-xs">
+          <div className="rounded-lg border border-(--info)/30 bg-(--info-soft) p-2 text-xs">
             <p className="font-medium">
               Stores detected for “{storesHint.key}” — copy their IDs into `locations`:
             </p>
@@ -208,7 +208,7 @@ export function LoyverseAccountsCard() {
         )}
 
         {canEdit && (
-          <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-2 border-t border-[var(--line)] pt-3">
+          <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-2 border-t border-(--line) pt-3">
             <label className="grid gap-1 text-xs">
               Key
               <input
@@ -217,7 +217,7 @@ export function LoyverseAccountsCard() {
                 value={form.key}
                 onChange={(e) => setForm((f) => ({ ...f, key: e.target.value.toLowerCase() }))}
                 pattern="[a-z0-9_-]+"
-                className="h-8 w-32 rounded-md border border-[var(--line)] bg-transparent px-2"
+                className="h-8 w-32 rounded-md border border-(--line) bg-transparent px-2"
               />
             </label>
             <label className="grid gap-1 text-xs">
@@ -226,7 +226,7 @@ export function LoyverseAccountsCard() {
                 placeholder="Pattaya"
                 value={form.label}
                 onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
-                className="h-8 w-32 rounded-md border border-[var(--line)] bg-transparent px-2"
+                className="h-8 w-32 rounded-md border border-(--line) bg-transparent px-2"
               />
             </label>
             <label className="grid gap-1 text-xs">
@@ -237,7 +237,7 @@ export function LoyverseAccountsCard() {
                 placeholder="Token Back Office → Access Tokens"
                 value={form.token}
                 onChange={(e) => setForm((f) => ({ ...f, token: e.target.value }))}
-                className="h-8 w-64 rounded-md border border-[var(--line)] bg-transparent px-2"
+                className="h-8 w-64 rounded-md border border-(--line) bg-transparent px-2"
               />
             </label>
             <Button type="submit" size="sm" disabled={saving}>
@@ -246,7 +246,7 @@ export function LoyverseAccountsCard() {
           </form>
         )}
 
-        {msg && <p className="text-xs text-[var(--fg-3)]">{msg}</p>}
+        {msg && <p className="text-xs text-(--fg-3)">{msg}</p>}
       </CardContent>
     </Card>
   );

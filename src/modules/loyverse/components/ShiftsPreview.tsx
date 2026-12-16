@@ -71,14 +71,14 @@ type SnapshotRow = {
 
 function AmountCell({ value, strong = false }: { value: number; strong?: boolean }) {
   return (
-    <td className={`px-2 py-1.5 text-right font-mono tabular-nums ${strong ? "font-semibold text-[var(--fg)]" : "text-[var(--fg-2)]"}`}>
+    <td className={`px-2 py-1.5 text-right font-mono tabular-nums ${strong ? "font-semibold text-(--fg)" : "text-(--fg-2)"}`}>
       {fmtNum(value)}
     </td>
   );
 }
 
 function BlockTitle({ children }: { children: React.ReactNode }) {
-  return <p className="px-1 text-xs font-semibold text-[var(--fg-3)]">{children}</p>;
+  return <p className="px-1 text-xs font-semibold text-(--fg-3)">{children}</p>;
 }
 
 function ShiftSummary({ shifts, paymentMap }: { shifts: ShiftLike[]; paymentMap: Map<string, string> }) {
@@ -116,16 +116,16 @@ function ShiftSummary({ shifts, paymentMap }: { shifts: ShiftLike[]; paymentMap:
         <div className="flex flex-col gap-1.5">
           <BlockTitle>Sales</BlockTitle>
           {salesRows.length === 0 ? (
-            <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">No sales totals in this shift.</p>
+            <p className="rounded bg-(--bg-2) px-3 py-3 text-center text-xs text-(--fg-4)">No sales totals in this shift.</p>
           ) : (
-            <div className="overflow-hidden rounded border border-[var(--line)]">
+            <div className="overflow-hidden rounded border border-(--line)">
               <table className="w-full text-xs">
-                <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
+                <thead className="bg-(--bg-2) text-[11px] uppercase tracking-wide text-(--fg-4)">
                   <tr><th className="px-2 py-1.5 text-left font-medium">Item</th><th className="px-2 py-1.5 text-right font-medium">THB</th></tr>
                 </thead>
                 <tbody>
                   {salesRows.map((r) => (
-                    <tr key={r.label} className={`border-t border-[var(--line)] first:border-t-0 ${r.strong ? "bg-[var(--bg-2)]" : ""}`}>
+                    <tr key={r.label} className={`border-t border-(--line) first:border-t-0 ${r.strong ? "bg-(--bg-2)" : ""}`}>
                       <td className={`px-2 py-1.5 ${r.strong ? "font-semibold" : "font-medium"}`}>{r.label}</td>
                       <AmountCell value={r.value as number} strong={r.strong} />
                     </tr>
@@ -138,21 +138,21 @@ function ShiftSummary({ shifts, paymentMap }: { shifts: ShiftLike[]; paymentMap:
         <div className="flex flex-col gap-1.5">
           <BlockTitle>Payments</BlockTitle>
           {payments.length === 0 ? (
-            <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">No payments in this shift.</p>
+            <p className="rounded bg-(--bg-2) px-3 py-3 text-center text-xs text-(--fg-4)">No payments in this shift.</p>
           ) : (
-            <div className="overflow-hidden rounded border border-[var(--line)]">
+            <div className="overflow-hidden rounded border border-(--line)">
               <table className="w-full text-xs">
-                <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
+                <thead className="bg-(--bg-2) text-[11px] uppercase tracking-wide text-(--fg-4)">
                   <tr><th className="px-2 py-1.5 text-left font-medium">Payment method</th><th className="px-2 py-1.5 text-right font-medium">THB</th></tr>
                 </thead>
                 <tbody>
                   {payments.map((p) => (
-                    <tr key={p.id} className="border-t border-[var(--line)] first:border-t-0">
+                    <tr key={p.id} className="border-t border-(--line) first:border-t-0">
                       <td className="px-2 py-1.5 font-medium">{p.label}</td>
                       <AmountCell value={p.amount} />
                     </tr>
                   ))}
-                  <tr className="border-t border-[var(--line)] bg-[var(--bg-2)]">
+                  <tr className="border-t border-(--line) bg-(--bg-2)">
                     <td className="px-2 py-1.5 font-semibold">Total collected</td>
                     <AmountCell value={paymentTotal} strong />
                   </tr>
@@ -166,31 +166,31 @@ function ShiftSummary({ shifts, paymentMap }: { shifts: ShiftLike[]; paymentMap:
       <div className="flex flex-col gap-1.5">
         <BlockTitle>Cash control</BlockTitle>
         {cashRows.length === 0 && cash.difference === null ? (
-          <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">No cash control data in this shift.</p>
+          <p className="rounded bg-(--bg-2) px-3 py-3 text-center text-xs text-(--fg-4)">No cash control data in this shift.</p>
         ) : (
-          <div className="overflow-hidden rounded border border-[var(--line)]">
+          <div className="overflow-hidden rounded border border-(--line)">
             <table className="w-full text-xs">
-              <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
+              <thead className="bg-(--bg-2) text-[11px] uppercase tracking-wide text-(--fg-4)">
                 <tr><th className="px-2 py-1.5 text-left font-medium">Item</th><th className="px-2 py-1.5 text-right font-medium">THB</th></tr>
               </thead>
               <tbody>
                 {cashRows.map((r) => (
-                  <tr key={r.label} className={`border-t border-[var(--line)] first:border-t-0 ${r.strong ? "bg-[var(--bg-2)]" : ""}`}>
+                  <tr key={r.label} className={`border-t border-(--line) first:border-t-0 ${r.strong ? "bg-(--bg-2)" : ""}`}>
                     <td className={`px-2 py-1.5 ${r.strong ? "font-semibold" : ""}`}>
-                      {r.prefix ? <span className="mr-1 text-[var(--fg-4)]">{r.prefix}</span> : null}{r.label}
+                      {r.prefix ? <span className="mr-1 text-(--fg-4)">{r.prefix}</span> : null}{r.label}
                     </td>
                     <AmountCell value={r.value as number} strong={r.strong} />
                   </tr>
                 ))}
                 {cash.difference !== null && (
-                  <tr className="border-t border-[var(--line)]">
+                  <tr className="border-t border-(--line)">
                     <td className="px-2 py-1.5">
                       <span className="inline-flex items-center gap-2 font-semibold">
                         Cash difference
                         <Pill tone={diffOk ? "good" : "bad"} size="sm" dot>{diffOk ? "OK" : "Mismatch"}</Pill>
                       </span>
                     </td>
-                    <td className={`px-2 py-1.5 text-right font-mono tabular-nums font-semibold ${diffOk ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>
+                    <td className={`px-2 py-1.5 text-right font-mono tabular-nums font-semibold ${diffOk ? "text-(--good)" : "text-(--bad)"}`}>
                       {fmtNum(cash.difference)}
                     </td>
                   </tr>
@@ -204,29 +204,29 @@ function ShiftSummary({ shifts, paymentMap }: { shifts: ShiftLike[]; paymentMap:
       <div className="flex flex-col gap-1.5">
         <BlockTitle>Cash movements</BlockTitle>
         {movements.length === 0 ? (
-          <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">No cash movements.</p>
+          <p className="rounded bg-(--bg-2) px-3 py-3 text-center text-xs text-(--fg-4)">No cash movements.</p>
         ) : (
-          <div className="overflow-hidden rounded border border-[var(--line)]">
+          <div className="overflow-hidden rounded border border-(--line)">
             <table className="w-full text-xs">
-              <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
+              <thead className="bg-(--bg-2) text-[11px] uppercase tracking-wide text-(--fg-4)">
                 <tr><th className="px-2 py-1.5 text-left font-medium">Movement</th><th className="px-2 py-1.5 text-left font-medium">Comment</th><th className="px-2 py-1.5 text-right font-medium">THB</th></tr>
               </thead>
               <tbody>
                 {movements.map((m, i) => (
-                  <tr key={`${m.label}-${m.reason}-${i}`} className="border-t border-[var(--line)] first:border-t-0">
+                  <tr key={`${m.label}-${m.reason}-${i}`} className="border-t border-(--line) first:border-t-0">
                     <td className="px-2 py-1.5 font-medium whitespace-nowrap">{m.label}</td>
-                    <td className="px-2 py-1.5 text-[var(--fg-2)]">{m.reason}</td>
+                    <td className="px-2 py-1.5 text-(--fg-2)">{m.reason}</td>
                     <AmountCell value={m.amount} />
                   </tr>
                 ))}
                 {inTotal > 0 && (
-                  <tr className="border-t border-[var(--line)] bg-[var(--bg-2)]">
+                  <tr className="border-t border-(--line) bg-(--bg-2)">
                     <td className="px-2 py-1.5 font-semibold" colSpan={2}>Total in</td>
                     <AmountCell value={inTotal} strong />
                   </tr>
                 )}
                 {outTotal > 0 && (
-                  <tr className="border-t border-[var(--line)] bg-[var(--bg-2)]">
+                  <tr className="border-t border-(--line) bg-(--bg-2)">
                     <td className="px-2 py-1.5 font-semibold" colSpan={2}>Total out</td>
                     <AmountCell value={outTotal} strong />
                   </tr>
@@ -244,8 +244,8 @@ function ShiftSummary({ shifts, paymentMap }: { shifts: ShiftLike[]; paymentMap:
 function KpiBandItem({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] text-[var(--fg-4)]">{label}</span>
-      <span className="font-mono text-sm font-medium tabular-nums text-[var(--fg)]">{children}</span>
+      <span className="text-[11px] text-(--fg-4)">{label}</span>
+      <span className="font-mono text-sm font-medium tabular-nums text-(--fg)">{children}</span>
     </div>
   );
 }
@@ -258,7 +258,7 @@ function CollapsibleSection({ title, icon, defaultOpen = true, children }: { tit
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left text-xs font-semibold text-[var(--fg-3)] hover:bg-[var(--bg-2)]"
+        className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left text-xs font-semibold text-(--fg-3) hover:bg-(--bg-2)"
       >
         {icon}
         <span className="flex-1">{title}</span>
@@ -488,7 +488,7 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
           </DropdownMenuContent>
         </DropdownMenu>
         {shops.length === 0 ? (
-          <span className="text-xs text-[var(--fg-4)]">Chargement shops…</span>
+          <span className="text-xs text-(--fg-4)">Chargement shops…</span>
         ) : (
           <ShopSingleSelect
             options={shops.map((shop) => ({ id: shop.key, name: shop.name }))}
@@ -498,21 +498,21 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
         )}
         <span className="ml-auto flex items-center gap-2 text-xs">
           {isArchived ? <Pill tone="good" size="sm" dot>Archived</Pill> : date === todayStr ? <Pill tone="neutral" size="sm" dot>Open</Pill> : <Pill tone="warn" size="sm" dot>To sync</Pill>}
-          <span className="text-[var(--fg-4)]">{date}</span>
+          <span className="text-(--fg-4)">{date}</span>
         </span>
       </div>
 
-      {error && <div className="rounded-[var(--r-sm)] border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>}
+      {error && <div className="rounded-(--r-sm) border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-sm text-(--bad)">{error}</div>}
 
       {!selectedStore ? (
-        <Card><CardContent className="py-10 text-center text-sm text-[var(--fg-4)]">Select a shop above.</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-(--fg-4)">Select a shop above.</CardContent></Card>
       ) : loading ? (
-        <Card className="animate-pulse"><CardContent className="py-6"><div className="h-4 w-32 rounded bg-[var(--line-2)]" /><div className="mt-3 h-20 rounded bg-[var(--line)]" /></CardContent></Card>
+        <Card className="animate-pulse"><CardContent className="py-6"><div className="h-4 w-32 rounded bg-(--line-2)" /><div className="mt-3 h-20 rounded bg-(--line)" /></CardContent></Card>
       ) : !hasShift && !hasSales ? (
         <Card shopName={selectedShop?.name ?? selectedStore}>
           <CardContent className="py-10 text-center">
-            <p className="text-sm font-medium text-[var(--fg-3)]">No archived data for {selectedShop ? selectedShop.name : selectedStore} on {date}</p>
-            <p className="mt-1 text-xs text-[var(--fg-4)]">The day is saved on the first sync (shift + sales) and stays accessible even at D+60.</p>
+            <p className="text-sm font-medium text-(--fg-3)">No archived data for {selectedShop ? selectedShop.name : selectedStore} on {date}</p>
+            <p className="mt-1 text-xs text-(--fg-4)">The day is saved on the first sync (shift + sales) and stays accessible even at D+60.</p>
             <Button size="sm" className="mt-3" onClick={handleSync} disabled={syncing}>{syncing ? "…" : `Synchroniser ${date}`}</Button>
           </CardContent>
         </Card>
@@ -522,30 +522,30 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
           <CardHeader className="pb-3">
             <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
               <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(selectedShop?.name ?? selectedStore)) ?? undefined} aria-hidden="true" />
-              <StoreIcon className="size-4 text-[var(--bronze)]" />
+              <StoreIcon className="size-4 text-(--bronze)" />
               <span className="capitalize">{selectedShop ? selectedShop.name : shiftForStore[0]?.account_key ?? salesForStore[0]?.account_key ?? "—"}</span>
-              <span className="font-mono text-xs font-normal text-[var(--fg-4)]">· {date}</span>
+              <span className="font-mono text-xs font-normal text-(--fg-4)">· {date}</span>
               <Pill tone={totalShifts ? "good" : "neutral"} size="sm" dot>{totalShifts} {totalShifts === 1 ? "shift" : "shifts"}</Pill>
-              <span className="ml-auto text-xs font-normal text-[var(--fg-4)]">fetch {fmtDateTime(shiftForStore[0]?.fetched_at ?? salesForStore[0]?.fetched_at ?? null)}</span>
+              <span className="ml-auto text-xs font-normal text-(--fg-4)">fetch {fmtDateTime(shiftForStore[0]?.fetched_at ?? salesForStore[0]?.fetched_at ?? null)}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {/* KPI band — the four numbers this page exists to answer,
                 before any table: net, tickets, payments, cash gap. */}
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-[var(--r-md)] bg-[var(--bg-2)] px-3 py-2.5 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-(--r-md) bg-(--bg-2) px-3 py-2.5 md:grid-cols-4">
               <KpiBandItem label="Net du jour">
                 {salesSummary.net_sales === null ? "—" : fmtNum(salesSummary.net_sales)}
               </KpiBandItem>
               <KpiBandItem label="Tickets">{Math.round(receiptCount).toLocaleString("en-US")}</KpiBandItem>
               <KpiBandItem label="Paiements">{fmtNum(paymentTotal)}</KpiBandItem>
               <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] text-[var(--fg-4)]">Écart caisse</span>
+                <span className="text-[11px] text-(--fg-4)">Écart caisse</span>
                 {cashControl.difference === null ? (
-                  <span className="font-mono text-sm font-medium tabular-nums text-[var(--fg-4)]">—</span>
+                  <span className="font-mono text-sm font-medium tabular-nums text-(--fg-4)">—</span>
                 ) : (
                   <span className="flex items-center gap-1.5">
                     <span
-                      className={`font-mono text-sm font-medium tabular-nums ${isZeroDiff(cashControl.difference) ? "text-[var(--good)]" : "text-[var(--bad)]"}`}
+                      className={`font-mono text-sm font-medium tabular-nums ${isZeroDiff(cashControl.difference) ? "text-(--good)" : "text-(--bad)"}`}
                     >
                       {fmtNum(cashControl.difference)}
                     </span>
@@ -558,19 +558,19 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
             </div>
 
             {anomaly.warning && (
-              <div className="rounded border border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2 text-xs text-[var(--warn)]">
+              <div className="rounded border border-(--warn) bg-(--warn-soft) px-3 py-2 text-xs text-(--warn)">
                 ⚠️ {anomaly.warning}
               </div>
             )}
 
             <CollapsibleSection title="Résumé du shift" icon={<ClockIcon className="size-3.5" />} defaultOpen={false}>
               {allShifts.length === 0 ? (
-                <p className="rounded bg-[var(--bg-2)] px-3 py-3 text-center text-xs text-[var(--fg-4)]">Pas de shift Loyverse pour ce jour.</p>
+                <p className="rounded bg-(--bg-2) px-3 py-3 text-center text-xs text-(--fg-4)">Pas de shift Loyverse pour ce jour.</p>
               ) : (
                 <>
                   <ShiftSummary shifts={allShifts} paymentMap={paymentMap} />
                   {totalShifts > 1 && (
-                    <p className="px-1 text-[11px] text-[var(--fg-4)]">{totalShifts} shifts aggregated for this day.</p>
+                    <p className="px-1 text-[11px] text-(--fg-4)">{totalShifts} shifts aggregated for this day.</p>
                   )}
                 </>
               )}

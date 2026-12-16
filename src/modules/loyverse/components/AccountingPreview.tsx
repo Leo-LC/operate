@@ -58,20 +58,20 @@ export function AccountingPreview({ date }: { date: string }) {
         {Array.from({ length: 2 }).map((_, i) => (
           <Card key={i} className="animate-pulse">
             <CardContent className="py-8">
-              <div className="h-4 w-32 rounded bg-[var(--line-2)]" />
+              <div className="h-4 w-32 rounded bg-(--line-2)" />
             </CardContent>
           </Card>
         ))}
       </div>
     );
   }
-  if (error) return <div className="rounded border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>;
+  if (error) return <div className="rounded border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-sm text-(--bad)">{error}</div>;
   if (rows.length === 0) {
     return (
       <Card>
         <CardContent className="py-8 text-center">
-          <p className="text-sm text-[var(--fg-3)]">Pas de snapshots pour {date}.</p>
-          <p className="mt-1 text-xs text-[var(--fg-4)]">Lance une synchronisation depuis le dashboard.</p>
+          <p className="text-sm text-(--fg-3)">Pas de snapshots pour {date}.</p>
+          <p className="mt-1 text-xs text-(--fg-4)">Lance une synchronisation depuis le dashboard.</p>
         </CardContent>
       </Card>
     );
@@ -79,7 +79,7 @@ export function AccountingPreview({ date }: { date: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs text-[var(--fg-4)]">
+      <p className="text-xs text-(--fg-4)">
         Read-only — Proposed (Loyverse) vs manual entry (Google Sheets via <code>daily_entries</code>). Gap = proposed − existing.
       </p>
       {rows.map((row) => (
@@ -90,7 +90,7 @@ export function AccountingPreview({ date }: { date: string }) {
                 <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(row.location_name ?? row.store_id)) ?? undefined} aria-hidden="true" />
                 {row.location_name ?? row.store_id}
               </CardTitle>
-              <span className="text-xs text-[var(--fg-4)]">
+              <span className="text-xs text-(--fg-4)">
                 {row.account_key} · {row.location_id ? row.location_id.slice(0, 8) : "unmapped"} · {row.meta.receipt_count} receipts
               </span>
               {(row.meta.unmapped_line_items > 0 || row.meta.unmapped_payments > 0) && (
@@ -104,7 +104,7 @@ export function AccountingPreview({ date }: { date: string }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-[var(--line)] text-left text-xs text-[var(--fg-4)]">
+                  <tr className="border-b border-(--line) text-left text-xs text-(--fg-4)">
                     <th className="pb-2 pr-3 font-medium">Champ</th>
                     <th className="pb-2 pr-3 text-right font-medium">Proposed (Loyverse)</th>
                     <th className="pb-2 pr-3 text-right font-medium">Existant (Sheets)</th>
@@ -116,10 +116,10 @@ export function AccountingPreview({ date }: { date: string }) {
                     const isZeroDelta = d.delta === 0;
                     const hasExisting = d.existing !== null;
                     return (
-                      <tr key={d.field} className="border-b border-[var(--line-2)] last:border-0">
-                        <td className="py-1.5 pr-3 text-[13px] text-[var(--fg-2)]">{d.label}</td>
-                        <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-[var(--fg)]">{fmt(d.proposed)}</td>
-                        <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-[var(--fg-3)]">{fmt(d.existing as number | null)}</td>
+                      <tr key={d.field} className="border-b border-(--line-2) last:border-0">
+                        <td className="py-1.5 pr-3 text-[13px] text-(--fg-2)">{d.label}</td>
+                        <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-(--fg)">{fmt(d.proposed)}</td>
+                        <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-(--fg-3)">{fmt(d.existing as number | null)}</td>
                         <td className="py-1.5 text-right">
                           {!hasExisting ? (
                             <Pill tone="neutral" size="sm">
@@ -140,7 +140,7 @@ export function AccountingPreview({ date }: { date: string }) {
                 </tbody>
               </table>
             </div>
-            {!row.location_id && <p className="mt-3 text-xs text-[var(--warn)]">Unmapped store → no daily_entries to compare. Fill in LOYVERSE_STORE_TO_LOCATION.</p>}
+            {!row.location_id && <p className="mt-3 text-xs text-(--warn)">Unmapped store → no daily_entries to compare. Fill in LOYVERSE_STORE_TO_LOCATION.</p>}
           </CardContent>
         </Card>
       ))}

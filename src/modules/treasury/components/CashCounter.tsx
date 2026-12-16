@@ -56,7 +56,7 @@ function breakdown(counts: DenomCounts): string {
 }
 
 const focusRing =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)";
 
 export function CashCounter({
   locations,
@@ -250,19 +250,19 @@ export function CashCounter({
 
   const fieldClass = [
     "h-9 w-[72px] shrink-0 px-1 text-center mono text-[14px]",
-    "bg-[var(--bg-2)] border border-[var(--line)] rounded-[var(--r-sm)]",
-    "hover:border-[var(--line-strong)] focus:border-[var(--accent)]",
+    "bg-(--bg-2) border border-(--line) rounded-(--r-sm)",
+    "hover:border-(--line-strong) focus:border-(--accent)",
     focusRing,
   ].join(" ");
 
   return (
     <div ref={rootRef} className="scroll-mt-4 trs-counter-layout">
-      <div className="trs-counter-surface overflow-hidden rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)]" style={{ boxShadow: "var(--shadow-1)" }}>
+      <div className="trs-counter-surface overflow-hidden rounded-(--r-lg) border border-(--line) bg-(--surface)" style={{ boxShadow: "var(--shadow-1)" }}>
         {/* Header: title + context controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--line) px-4 py-3">
           <div className="min-w-0">
-            <h3 className="m-0 text-[14px] font-semibold text-[var(--fg)]">Cash counter</h3>
-            <p className="m-0 mt-0.5 text-[12px] text-[var(--fg-3)]">Count and record the cash in the till.</p>
+            <h3 className="m-0 text-[14px] font-semibold text-(--fg)">Cash counter</h3>
+            <p className="m-0 mt-0.5 text-[12px] text-(--fg-3)">Count and record the cash in the till.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <ShopSingleSelect
@@ -284,14 +284,14 @@ export function CashCounter({
               </Button>
               {shortcutsOpen && (
                 <div
-                  className="absolute right-0 top-full z-10 mt-1 w-64 rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] p-3"
+                  className="absolute right-0 top-full z-10 mt-1 w-64 rounded-(--r-md) border border-(--line) bg-(--surface) p-3"
                   style={{ boxShadow: "var(--shadow-2)" }}
                   role="dialog"
                   aria-label="Quick entry shortcuts"
                   onKeyDown={(e) => { if (e.key === "Escape") setShortcutsOpen(false); }}
                 >
                   <p className="eyebrow mb-2">Quick entry</p>
-                  <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[12px] text-[var(--fg-3)]">
+                  <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[12px] text-(--fg-3)">
                     <li className="flex items-center justify-between gap-2"><span>Add (possibly in several goes)</span><span><Kbd>23</Kbd> <Kbd>+2</Kbd></span></li>
                     <li className="flex items-center justify-between gap-2"><span>Remove</span><Kbd>-3</Kbd></li>
                     <li className="flex items-center justify-between gap-2"><span>Set exact</span><Kbd>=500</Kbd></li>
@@ -307,11 +307,11 @@ export function CashCounter({
 
         {/* Counting surface: one row per denomination */}
         {(["note", "coin"] as const).map((kind, gi) => (
-          <div key={kind} className={gi > 0 ? "border-t border-[var(--line-2)]" : undefined}>
+          <div key={kind} className={gi > 0 ? "border-t border-(--line-2)" : undefined}>
             <p className="eyebrow px-4 pb-0.5 pt-2">
               {kind === "note" ? "Banknotes" : "Coins"}
             </p>
-            <div className="divide-y divide-[var(--line-2)]">
+            <div className="divide-y divide-(--line-2)">
               {THB_DENOMINATIONS.filter((d) => d.kind === kind).map((d) => {
                 const key = String(d.value);
                 const qty = qtys[key] ?? 0;
@@ -319,7 +319,7 @@ export function CashCounter({
                 const kindWord = d.kind === "note" ? "note" : "coin";
                 return (
                   <div key={key} className="flex items-center gap-3 px-4 py-2">
-                    <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--fg)]">
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-(--fg)">
                       {d.label}
                     </span>
                     <input
@@ -353,14 +353,14 @@ export function CashCounter({
         ))}
 
         {/* Total + actions */}
-        <div className="border-t border-[var(--line)] px-4 py-3">
+        <div className="border-t border-(--line) px-4 py-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <p className="eyebrow">Total cash</p>
-            <p className="mono m-0 text-[26px] font-bold leading-tight tracking-tight text-[var(--fg)]">
+            <p className="mono m-0 text-[26px] font-bold leading-tight tracking-tight text-(--fg)">
               {fmt(total)}
             </p>
           </div>
-          <p className="m-0 mt-1 text-[12px] text-[var(--fg-4)]">
+          <p className="m-0 mt-1 text-[12px] text-(--fg-4)">
             {countedDenoms} denomination{countedDenoms === 1 ? "" : "s"}
             {activeLocation ? ` · ${shortName(activeLocation.name)}` : ""}
             {` · ${countedAt}`}
@@ -384,19 +384,19 @@ export function CashCounter({
       <div className="trs-counter-history">
         <p className="eyebrow px-4 pb-1">History</p>
         {loadingHistory ? (
-          <p className="m-0 px-4 py-2 text-[12px] text-[var(--fg-4)]">Loading…</p>
+          <p className="m-0 px-4 py-2 text-[12px] text-(--fg-4)">Loading…</p>
         ) : history.length === 0 ? (
-          <p className="m-0 px-4 py-2 text-[12px] text-[var(--fg-4)]">No counts saved for this shop yet.</p>
+          <p className="m-0 px-4 py-2 text-[12px] text-(--fg-4)">No counts saved for this shop yet.</p>
         ) : (
-          <div className="divide-y divide-[var(--line-2)] border-y border-[var(--line-2)]">
+          <div className="divide-y divide-(--line-2) border-y border-(--line-2)">
             {history.slice(0, 10).map((c) => (
               <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5">
                 <div className="min-w-0 flex-1 basis-40">
-                  <p className="m-0 text-[13px] text-[var(--fg-3)]">
-                    <span className="mono font-semibold text-[var(--fg-2)]">{fmt(c.total)}</span>
-                    <span className="text-[11px] text-[var(--fg-4)]"> · {c.counted_at}</span>
+                  <p className="m-0 text-[13px] text-(--fg-3)">
+                    <span className="mono font-semibold text-(--fg-2)">{fmt(c.total)}</span>
+                    <span className="text-[11px] text-(--fg-4)"> · {c.counted_at}</span>
                   </p>
-                  <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-[var(--fg-4)]">
+                  <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-(--fg-4)">
                     {breakdown(c.counts)}
                   </p>
                 </div>

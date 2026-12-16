@@ -24,9 +24,9 @@ function Card({
       data-slot="card"
       className={cn(
         "flex flex-col overflow-hidden text-sm",
-        "bg-[var(--card-bg)] text-[var(--fg)]",
-        "border border-[var(--line)]",
-        "rounded-[var(--r-lg)]",
+        "bg-(--card-bg) text-(--fg)",
+        "border border-(--line)",
+        "rounded-(--r-lg)",
         !flush && "p-4",
         colorKey && "shop-card",
         className
@@ -51,7 +51,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("text-[13px] font-medium leading-snug text-[var(--fg)]", className)}
+      className={cn("text-[13px] font-medium leading-snug text-(--fg)", className)}
       {...props}
     />
   )
@@ -61,7 +61,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-[12px] text-[var(--fg-3)]", className)}
+      className={cn("text-[12px] text-(--fg-3)", className)}
       {...props}
     />
   )
@@ -92,7 +92,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(
-        "flex items-center border-t border-[var(--line)] p-3 bg-[var(--surface-2)]",
+        "flex items-center border-t border-(--line) p-3 bg-(--surface-2)",
         className
       )}
       {...props}

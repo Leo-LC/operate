@@ -41,7 +41,7 @@ type Detail = {
 export type TicketRef = Pick<TicketRow, "account_key" | "store_id" | "date" | "receipt_number">;
 
 function Dashed() {
-  return <div className="my-2.5 border-t border-dashed border-[var(--line)]" aria-hidden />;
+  return <div className="my-2.5 border-t border-dashed border-(--line)" aria-hidden />;
 }
 
 export function TicketDetailModal({
@@ -92,24 +92,24 @@ export function TicketDetailModal({
       description={ticket ? `${shopLabel} · ${ticket.date}` : undefined}
     >
       {ticket === null ? null : error ? (
-        <div className="flex items-center gap-2 rounded bg-[var(--bad-soft)] px-3 py-2 text-xs text-[var(--bad)]">
+        <div className="flex items-center gap-2 rounded bg-(--bad-soft) px-3 py-2 text-xs text-(--bad)">
           <AlertTriangleIcon className="size-3.5 shrink-0" />
           {error}
         </div>
       ) : detail === null ? (
         <div aria-busy="true" className="flex flex-col gap-2">
-          <div className="mx-auto h-4 w-32 animate-pulse rounded bg-[var(--line-2)]" />
-          <div className="h-px border-t border-dashed border-[var(--line)]" />
+          <div className="mx-auto h-4 w-32 animate-pulse rounded bg-(--line-2)" />
+          <div className="h-px border-t border-dashed border-(--line)" />
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center justify-between">
-              <div className="h-3.5 animate-pulse rounded bg-[var(--line-2)]" style={{ width: `${44 - i * 8}%` }} />
-              <div className="h-3.5 w-14 animate-pulse rounded bg-[var(--line-2)]" />
+              <div className="h-3.5 animate-pulse rounded bg-(--line-2)" style={{ width: `${44 - i * 8}%` }} />
+              <div className="h-3.5 w-14 animate-pulse rounded bg-(--line-2)" />
             </div>
           ))}
-          <div className="h-3.5 w-20 animate-pulse rounded bg-[var(--line-2)]" />
+          <div className="h-3.5 w-20 animate-pulse rounded bg-(--line-2)" />
           <div className="mt-2 flex justify-between">
-            <div className="h-5 w-12 animate-pulse rounded bg-[var(--line-2)]" />
-            <div className="h-5 w-20 animate-pulse rounded bg-[var(--line-2)]" />
+            <div className="h-5 w-12 animate-pulse rounded bg-(--line-2)" />
+            <div className="h-5 w-20 animate-pulse rounded bg-(--line-2)" />
           </div>
         </div>
       ) : (
@@ -117,7 +117,7 @@ export function TicketDetailModal({
           {/* Paper header — shop, date/time, cashier */}
           <div className="text-center">
             <p className="text-[13px] font-semibold tracking-wide">{shopLabel.toUpperCase()}</p>
-            <p className="text-[11px] text-[var(--fg-4)]">
+            <p className="text-[11px] text-(--fg-4)">
               {detail.date} · {detail.time}
               {/* employee_id is a Loyverse UUID until we have an employee map —
                   hide it rather than showing raw noise. */}
@@ -139,7 +139,7 @@ export function TicketDetailModal({
 
           {/* Items */}
           {detail.lines.length === 0 ? (
-            <p className="py-1 text-center text-[11px] text-[var(--fg-4)]">
+            <p className="py-1 text-center text-[11px] text-(--fg-4)">
               Aucune ligne d’article stockée pour ce ticket.
             </p>
           ) : (
@@ -147,12 +147,12 @@ export function TicketDetailModal({
               {detail.lines.map((l) => (
                 <li key={l.line_index} className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0">
-                    <span className="font-mono tabular-nums text-[var(--fg-3)]">
+                    <span className="font-mono tabular-nums text-(--fg-3)">
                       {l.quantity % 1 === 0 ? l.quantity : l.quantity.toFixed(2)} ×{" "}
                     </span>
-                    <span className="text-[var(--fg-2)]">{l.item_name}</span>
+                    <span className="text-(--fg-2)">{l.item_name}</span>
                     {l.variant_name && (
-                      <span className="block text-[10px] text-[var(--fg-4)]">{l.variant_name}</span>
+                      <span className="block text-[10px] text-(--fg-4)">{l.variant_name}</span>
                     )}
                   </span>
                   <span className="shrink-0 font-mono tabular-nums">{fmtNum(l.total_money)}</span>
@@ -168,7 +168,7 @@ export function TicketDetailModal({
               <ul className="flex flex-col gap-1">
                 {detail.payments.map((p, i) => (
                   <li key={`${p.payment_type_id ?? p.name ?? i}`} className="flex items-baseline justify-between gap-3">
-                    <span className="text-[var(--fg-2)]">{labelOf(p.payment_type_id ?? p.name ?? "?")}</span>
+                    <span className="text-(--fg-2)">{labelOf(p.payment_type_id ?? p.name ?? "?")}</span>
                     <span className="font-mono tabular-nums">{fmtNum(p.money_amount ?? 0)}</span>
                   </li>
                 ))}
@@ -186,7 +186,7 @@ export function TicketDetailModal({
             </span>
           </div>
 
-          <p className="mt-1 text-center text-[10px] text-[var(--fg-4)]">
+          <p className="mt-1 text-center text-[10px] text-(--fg-4)">
             Synchronisé le {new Date(detail.fetched_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
           </p>
         </div>

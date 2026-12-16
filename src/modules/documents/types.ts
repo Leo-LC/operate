@@ -99,9 +99,9 @@ export const STATUS_CLASSES: Record<DocumentStatus, string> = {
   expiring:
     "bg-[color-mix(in_oklch,var(--amber,#f59e0b)_15%,transparent)] text-amber-600",
   expired:
-    "bg-[color-mix(in_oklch,var(--destructive)_16%,transparent)] text-[var(--destructive)]",
+    "bg-[color-mix(in_oklch,var(--destructive)_16%,transparent)] text-(--destructive)",
   missing:
-    "bg-[color-mix(in_oklch,var(--destructive)_16%,transparent)] text-[var(--destructive)]",
+    "bg-[color-mix(in_oklch,var(--destructive)_16%,transparent)] text-(--destructive)",
   not_relevant:
     "bg-muted text-muted-foreground/60",
 };

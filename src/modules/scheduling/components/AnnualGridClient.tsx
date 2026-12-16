@@ -671,7 +671,7 @@ export function AnnualGridClient({ locations, initialLocationId, initialMonth, c
         <button
           type="button"
           onClick={() => setAdvisorOpen(true)}
-          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--bg)] px-3 text-[13px] font-medium hover:bg-[var(--row-hover)]"
+          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-(--r-sm) border border-(--line) bg-(--bg) px-3 text-[13px] font-medium hover:bg-(--row-hover)"
           style={errors.length > 0 ? { color: "var(--bad)" } : { color: "var(--fg-3)" }}
           title="Open schedule check"
         >
@@ -727,7 +727,7 @@ export function AnnualGridClient({ locations, initialLocationId, initialMonth, c
                             title={`Copy week of ${d}`}
                             onMouseDown={(ev) => ev.preventDefault()}
                             onClick={() => copyWeek(d)}
-                            className="rounded p-1 text-muted-foreground hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+                            className="rounded p-1 text-muted-foreground hover:bg-(--row-hover) hover:text-(--fg)"
                           >
                             <CopyIcon size={12} />
                           </button>
@@ -737,7 +737,7 @@ export function AnnualGridClient({ locations, initialLocationId, initialMonth, c
                             disabled={!weekClipboard}
                             onMouseDown={(ev) => ev.preventDefault()}
                             onClick={() => pasteWeek(d)}
-                            className="rounded p-1 text-muted-foreground hover:bg-[var(--row-hover)] hover:text-[var(--fg)] disabled:opacity-30"
+                            className="rounded p-1 text-muted-foreground hover:bg-(--row-hover) hover:text-(--fg) disabled:opacity-30"
                           >
                             <ClipboardPasteIcon size={12} />
                           </button>
@@ -793,7 +793,7 @@ export function AnnualGridClient({ locations, initialLocationId, initialMonth, c
               </h3>
               <ul className="flex flex-col gap-1.5">
                 {errors.map((i, k) => (
-                  <li key={k} className="rounded-[var(--r-sm)] border px-2.5 py-1.5" style={{ borderColor: "var(--line)", background: "var(--bad-soft)" }}>
+                  <li key={k} className="rounded-(--r-sm) border px-2.5 py-1.5" style={{ borderColor: "var(--line)", background: "var(--bad-soft)" }}>
                     <span className="font-mono text-xs">{i.date}</span>
                     {i.employeeId && <span> · {empName[i.employeeId] ?? ""}</span>}
                     <span> — {i.message}</span>
@@ -807,7 +807,7 @@ export function AnnualGridClient({ locations, initialLocationId, initialMonth, c
               <h3 className="mb-2 font-semibold text-muted-foreground">Warnings ({warnings.length})</h3>
               <ul className="flex flex-col gap-1.5">
                 {warnings.map((i, k) => (
-                  <li key={k} className="rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--card)] px-2.5 py-1.5 text-muted-foreground">
+                  <li key={k} className="rounded-(--r-sm) border border-(--line) bg-(--card) px-2.5 py-1.5 text-muted-foreground">
                     <span className="font-mono text-xs">{i.date}</span>
                     {i.employeeId && <span> · {empName[i.employeeId] ?? ""}</span>}
                     <span> — {i.message}</span>

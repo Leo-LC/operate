@@ -50,7 +50,7 @@ export const STATUS_CLASSES: Record<AnimalStatus, string> = {
   quarantine:
     "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
   sick:
-    "bg-[color-mix(in_oklch,var(--destructive)_16%,transparent)] text-[var(--destructive)]",
+    "bg-[color-mix(in_oklch,var(--destructive)_16%,transparent)] text-(--destructive)",
   transferred:
     "bg-muted text-muted-foreground",
   retired:

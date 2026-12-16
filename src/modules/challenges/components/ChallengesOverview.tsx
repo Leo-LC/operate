@@ -112,7 +112,7 @@ function OverflowMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] text-[var(--fg-4)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+        className="flex h-7 w-7 items-center justify-center rounded-(--r-sm) text-(--fg-4) transition-colors hover:bg-(--row-hover) hover:text-(--fg)"
       >
         {icon === "printer" ? (
           <PrinterIcon className="size-4" aria-hidden />
@@ -123,7 +123,7 @@ function OverflowMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-8 z-30 min-w-[12rem] rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] p-1 shadow-lg"
+          className="absolute right-0 top-8 z-30 min-w-48 rounded-(--r-md) border border-(--line) bg-(--surface) p-1 shadow-lg"
         >
           {items.map((item) => (
             <button
@@ -135,10 +135,10 @@ function OverflowMenu({
                 setOpen(false);
                 item.onSelect();
               }}
-              className="flex w-full flex-col items-start gap-0.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[13px] text-[var(--fg)] transition-colors hover:bg-[var(--row-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex w-full flex-col items-start gap-0.5 rounded-(--r-sm) px-2.5 py-1.5 text-left text-[13px] text-(--fg) transition-colors hover:bg-(--row-hover) disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span>{item.label}</span>
-              {item.hint && <span className="text-[11px] text-[var(--fg-4)]">{item.hint}</span>}
+              {item.hint && <span className="text-[11px] text-(--fg-4)">{item.hint}</span>}
             </button>
           ))}
         </div>
@@ -174,7 +174,7 @@ function ViewModeToggle({
   onChange: (mode: ViewMode) => void;
 }) {
   return (
-    <div className="inline-flex rounded-[var(--r-sm)] border border-[var(--line)] bg-transparent p-0.5">
+    <div className="inline-flex rounded-(--r-sm) border border-(--line) bg-transparent p-0.5">
       {(["internal", "team"] as const).map((mode) => (
         <button
           key={mode}
@@ -182,8 +182,8 @@ function ViewModeToggle({
           onClick={() => onChange(mode)}
           className={`rounded-[calc(var(--r-sm)-2px)] px-2.5 py-1 text-xs font-medium transition-colors ${
             value === mode
-              ? "bg-[var(--row-hover)] text-[var(--fg)]"
-              : "text-[var(--fg-4)] hover:text-[var(--fg-2)]"
+              ? "bg-(--row-hover) text-(--fg)"
+              : "text-(--fg-4) hover:text-(--fg-2)"
           }`}
         >
           {VIEW_MODE_LABELS[mode]}
@@ -332,9 +332,9 @@ function InlineNumberInput({
 
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">{label}</span>
+      <span className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">{label}</span>
       {loading ? (
-        <div className="h-7 w-20 animate-pulse rounded bg-[var(--bg-2)]" />
+        <div className="h-7 w-20 animate-pulse rounded bg-(--bg-2)" />
       ) : (
         <div className="relative w-20">
           <input
@@ -354,14 +354,14 @@ function InlineNumberInput({
               commit();
             }}
             onKeyDown={handleKeyDown}
-            className="w-20 cursor-text rounded-[var(--r-sm)] border border-[var(--line-strong)] bg-[var(--surface)] px-1.5 py-1 font-mono text-sm tabular-nums text-[var(--fg)] outline-none transition-colors hover:border-[var(--fg-4)] focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] disabled:opacity-60"
+            className="w-20 cursor-text rounded-(--r-sm) border border-(--line-strong) bg-(--surface) px-1.5 py-1 font-mono text-sm tabular-nums text-(--fg) outline-none transition-colors hover:border-(--fg-4) focus:border-(--accent) focus:ring-1 focus:ring-(--accent) disabled:opacity-60"
             style={ringColor ? { borderColor: ringColor } : undefined}
           />
           {saveState === "saved" && (
-            <span className="absolute -right-1 -top-1 text-[var(--good)]" title="Saved">✓</span>
+            <span className="absolute -right-1 -top-1 text-(--good)" title="Saved">✓</span>
           )}
           {saveState === "error" && (
-            <span className="absolute -right-1 -top-1 text-[var(--bad)]" title="Save failed — reverted">!</span>
+            <span className="absolute -right-1 -top-1 text-(--bad)" title="Save failed — reverted">!</span>
           )}
         </div>
       )}
@@ -399,46 +399,46 @@ function KpiRow({
   if (loading) {
     return (
       <div className="grid grid-cols-[minmax(0,1fr)_4.75rem_4.75rem_4rem] items-baseline gap-3 py-2">
-        <div className="h-3 w-24 animate-pulse rounded bg-[var(--bg-2)]" />
-        <div className="h-3 w-12 animate-pulse rounded bg-[var(--bg-2)]" />
-        <div className="h-3 w-12 animate-pulse rounded bg-[var(--bg-2)]" />
-        <div className="h-3 w-10 animate-pulse rounded bg-[var(--bg-2)]" />
+        <div className="h-3 w-24 animate-pulse rounded bg-(--bg-2)" />
+        <div className="h-3 w-12 animate-pulse rounded bg-(--bg-2)" />
+        <div className="h-3 w-12 animate-pulse rounded bg-(--bg-2)" />
+        <div className="h-3 w-10 animate-pulse rounded bg-(--bg-2)" />
       </div>
     );
   }
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_4.75rem_4.75rem_4rem] items-baseline gap-3 py-2">
-      <span className="min-w-0 truncate text-[13px] text-[var(--fg-2)]">{label}</span>
+      <span className="min-w-0 truncate text-[13px] text-(--fg-2)">{label}</span>
       <span
         className={`text-right font-mono text-[13px] tabular-nums ${
-          status === "nodata" ? "text-[var(--fg-4)]" : "text-[var(--fg)]"
+          status === "nodata" ? "text-(--fg-4)" : "text-(--fg)"
         }`}
       >
         {value}
       </span>
       <span
         className={`text-right font-mono text-xs tabular-nums ${
-          targetMet ? "font-semibold text-[var(--good)]" : "text-[var(--fg-4)]"
+          targetMet ? "font-semibold text-(--good)" : "text-(--fg-4)"
         }`}
       >
         {target}
       </span>
       <span className="text-right">
         {status === "achieved" ? (
-          <span className="text-[13px] font-medium text-[var(--good)]" aria-label="Achieved">✓</span>
+          <span className="text-[13px] font-medium text-(--good)" aria-label="Achieved">✓</span>
         ) : status === "locked" ? (
-          <span className="inline-flex items-center justify-end gap-1 text-xs text-[var(--fg-3)]" aria-label="Target met, bonus locked until sales target is cleared">
+          <span className="inline-flex items-center justify-end gap-1 text-xs text-(--fg-3)" aria-label="Target met, bonus locked until sales target is cleared">
             <Lock className="size-3" aria-hidden />
             Locked
           </span>
         ) : status === "missed" ? (
-          <span className="text-xs font-medium text-[var(--warn)]">Missed</span>
+          <span className="text-xs font-medium text-(--warn)">Missed</span>
         ) : (
-          <span className="text-[11px] text-[var(--fg-4)]">No data</span>
+          <span className="text-[11px] text-(--fg-4)">No data</span>
         )}
       </span>
       {note && (
-        <p className="col-span-4 -mt-0.5 text-[10px] leading-snug text-[var(--fg-4)]">{note}</p>
+        <p className="col-span-4 -mt-0.5 text-[10px] leading-snug text-(--fg-4)">{note}</p>
       )}
     </div>
   );
@@ -508,33 +508,33 @@ function ChallengeRulesModal({ open, onClose, month }: { open: boolean; onClose:
       }
     >
       <div className="flex flex-col gap-5">
-        <div className="overflow-x-auto rounded-[var(--r-sm)] border border-[var(--line)]">
+        <div className="overflow-x-auto rounded-(--r-sm) border border-(--line)">
           <table className="w-full min-w-[420px]">
             <thead>
-              <tr className="border-b border-[var(--line)]">
-                <th className="px-3 py-2 text-left text-[11px] font-medium text-[var(--fg-4)]">Challenge</th>
-                <th className="px-3 py-2 text-left text-[11px] font-medium text-[var(--fg-4)]">Target</th>
-                <th className="px-3 py-2 text-right text-[11px] font-medium text-[var(--fg-4)]">Bonus</th>
+              <tr className="border-b border-(--line)">
+                <th className="px-3 py-2 text-left text-[11px] font-medium text-(--fg-4)">Challenge</th>
+                <th className="px-3 py-2 text-left text-[11px] font-medium text-(--fg-4)">Target</th>
+                <th className="px-3 py-2 text-right text-[11px] font-medium text-(--fg-4)">Bonus</th>
               </tr>
             </thead>
             <tbody>
               {rules.map((r) => (
-                <tr key={r.label} className="border-b border-[var(--line)] last:border-b-0">
-                  <td className="px-3 py-2 text-[13px] text-[var(--fg)]">{r.label}</td>
-                  <td className="px-3 py-2 text-[13px] text-[var(--fg-3)]">{r.target}</td>
-                  <td className="px-3 py-2 text-right font-mono text-[13px] tabular-nums text-[var(--fg-3)]">{r.bonus}</td>
+                <tr key={r.label} className="border-b border-(--line) last:border-b-0">
+                  <td className="px-3 py-2 text-[13px] text-(--fg)">{r.label}</td>
+                  <td className="px-3 py-2 text-[13px] text-(--fg-3)">{r.target}</td>
+                  <td className="px-3 py-2 text-right font-mono text-[13px] tabular-nums text-(--fg-3)">{r.bonus}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <div>
-          <p className="mb-2 text-[13px] font-medium text-[var(--fg)]">Statuses</p>
-          <div className="flex flex-col rounded-[var(--r-sm)] border border-[var(--line)]">
+          <p className="mb-2 text-[13px] font-medium text-(--fg)">Statuses</p>
+          <div className="flex flex-col rounded-(--r-sm) border border-(--line)">
             {STATUS_MEANINGS.map((s) => (
-              <div key={s.status} className="flex items-baseline gap-3 border-b border-[var(--line)] px-3 py-2 last:border-b-0">
-                <span className="w-24 shrink-0 text-[13px] font-medium text-[var(--fg)]">{s.status}</span>
-                <span className="text-[13px] text-[var(--fg-3)]">{s.meaning}</span>
+              <div key={s.status} className="flex items-baseline gap-3 border-b border-(--line) px-3 py-2 last:border-b-0">
+                <span className="w-24 shrink-0 text-[13px] font-medium text-(--fg)">{s.status}</span>
+                <span className="text-[13px] text-(--fg-3)">{s.meaning}</span>
               </div>
             ))}
           </div>
@@ -587,7 +587,7 @@ function ChallengeSettingsModal({
       {isOwner ? (
         <SalesTargetSettings />
       ) : (
-        <p className="text-[13px] text-[var(--fg-4)]">Only the owner can view and edit sales targets.</p>
+        <p className="text-[13px] text-(--fg-4)">Only the owner can view and edit sales targets.</p>
       )}
     </Modal>
   );
@@ -882,17 +882,17 @@ function DisplayAdjustModal({
         {visibleFields.map((f) => {
           const adj = adjusted[f.key];
           return (
-            <div key={f.key} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-center gap-2 border-b border-[var(--line)] py-2.5 last:border-b-0">
+            <div key={f.key} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-center gap-2 border-b border-(--line) py-2.5 last:border-b-0">
               <div className="min-w-0">
-                <p className="text-[13px] font-medium text-[var(--fg)]">
+                <p className="text-[13px] font-medium text-(--fg)">
                   {f.label}
                   {adj && (
-                    <span className="ml-1.5 rounded-full bg-[var(--warn-soft)] px-1.5 py-px text-[10px] font-bold text-[var(--warn)]" title={`Real value: ${f.toHint(adj.real)}`}>
+                    <span className="ml-1.5 rounded-full bg-(--warn-soft) px-1.5 py-px text-[10px] font-bold text-(--warn)" title={`Real value: ${f.toHint(adj.real)}`}>
                       Adjusted
                     </span>
                   )}
                 </p>
-                <p className="text-[11px] text-[var(--fg-4)]">
+                <p className="text-[11px] text-(--fg-4)">
                   Real: {f.toHint(adj ? adj.real : realValueFor(realLoc, f.key, f))} · {f.unit}
                 </p>
               </div>
@@ -904,7 +904,7 @@ function DisplayAdjustModal({
                 value={drafts[f.key] ?? ""}
                 onChange={(e) => setDrafts((d) => ({ ...d, [f.key]: e.target.value }))}
                 aria-label={`${f.label} display value`}
-                className="w-28 rounded-[var(--r-sm)] border border-[var(--line-strong)] bg-[var(--surface)] px-1.5 py-1 font-mono text-sm tabular-nums text-[var(--fg)] outline-none transition-colors hover:border-[var(--fg-4)] focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
+                className="w-28 rounded-(--r-sm) border border-(--line-strong) bg-(--surface) px-1.5 py-1 font-mono text-sm tabular-nums text-(--fg) outline-none transition-colors hover:border-(--fg-4) focus:border-(--accent) focus:ring-1 focus:ring-(--accent)"
               />
               {adj ? (
                 <button
@@ -912,7 +912,7 @@ function DisplayAdjustModal({
                   onClick={() => handleRevertOne(f.key)}
                   title={`Revert ${f.label} to the real value (${f.toHint(adj.real)})`}
                   aria-label={`Revert ${f.label} to real value`}
-                  className="flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] text-[var(--fg-4)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+                  className="flex h-7 w-7 items-center justify-center rounded-(--r-sm) text-(--fg-4) transition-colors hover:bg-(--row-hover) hover:text-(--fg)"
                 >
                   <RotateCcwIcon className="size-3.5" aria-hidden />
                 </button>
@@ -1055,12 +1055,12 @@ function LocationCard({
     <Card shopName={loc.locationTitle} className="overflow-visible p-5">
       {/* Header: shop identity + total bonus */}
       <div className="flex items-baseline justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-1.5 truncate text-[17px] font-semibold tracking-tight text-[var(--fg)]">
+        <p className="flex min-w-0 items-center gap-1.5 truncate text-[17px] font-semibold tracking-tight text-(--fg)">
           <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(loc.locationTitle)) ?? undefined} aria-hidden="true" />
           <span className="min-w-0 truncate">{shortName(loc.locationTitle)}</span>
           {hasOverride && !loading && (
             <span
-              className="shrink-0 rounded-full bg-[var(--warn-soft)] px-1.5 py-px text-[10px] font-bold text-[var(--warn)]"
+              className="shrink-0 rounded-full bg-(--warn-soft) px-1.5 py-px text-[10px] font-bold text-(--warn)"
               title="Display adjusted for print — real Loyverse/accounting data untouched. Revert available via the sliders button."
             >
               Adjusted
@@ -1068,12 +1068,12 @@ function LocationCard({
           )}
         </p>
         {loading ? (
-          <div className="h-4 w-16 animate-pulse rounded bg-[var(--bg-2)]" />
+          <div className="h-4 w-16 animate-pulse rounded bg-(--bg-2)" />
         ) : (
           <div className="flex shrink-0 items-center gap-1">
             <p
               className={`font-mono text-sm font-semibold tabular-nums ${
-                totalBonus > 0 ? "text-[var(--fg)]" : "text-[var(--fg-4)]"
+                totalBonus > 0 ? "text-(--fg)" : "text-(--fg-4)"
               }`}
               title={hasOverride ? `Print value (real total: ${realLoc.totalBonus.toLocaleString()} ฿)` : "Total bonus currently earned by this shop"}
             >
@@ -1085,7 +1085,7 @@ function LocationCard({
                 onClick={() => setAdjustOpen(true)}
                 title="Adjust display — tweak print values without touching real data"
                 aria-label="Adjust display values for print"
-                className="rounded p-1 text-[var(--fg-4)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+                className="rounded p-1 text-(--fg-4) transition-colors hover:bg-(--row-hover) hover:text-(--fg)"
               >
                 <SlidersHorizontalIcon className="size-3" aria-hidden />
               </button>
@@ -1094,7 +1094,7 @@ function LocationCard({
         )}
       </div>
       {hasOverride && !loading && hasBonusData && (
-        <p className="mt-0.5 text-right text-[11px] text-[var(--fg-4)]" title="Bonus computed from real (unadjusted) data">
+        <p className="mt-0.5 text-right text-[11px] text-(--fg-4)" title="Bonus computed from real (unadjusted) data">
           Real: {realLoc.totalBonus.toLocaleString()} ฿
         </p>
       )}
@@ -1102,18 +1102,18 @@ function LocationCard({
       {/* Sales target — the only progress bar on the card */}
       <div className="mt-3">
         {loading ? (
-          <div className="h-9 animate-pulse rounded bg-[var(--bg-2)]" />
+          <div className="h-9 animate-pulse rounded bg-(--bg-2)" />
         ) : (
           <>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-mono text-[13px] tabular-nums text-[var(--fg-2)]">{amountLabel}</span>
+              <span className="font-mono text-[13px] tabular-nums text-(--fg-2)">{amountLabel}</span>
               {isOwner && !isTeam && (
                 <button
                   type="button"
                   onClick={() => setShopTargetOpen(true)}
                   title="Edit this shop's sales target"
                   aria-label="Edit this shop's sales target"
-                  className="rounded p-1 text-[var(--fg-4)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+                  className="rounded p-1 text-(--fg-4) transition-colors hover:bg-(--row-hover) hover:text-(--fg)"
                 >
                   <PencilIcon className="size-3" aria-hidden />
                 </button>
@@ -1129,7 +1129,7 @@ function LocationCard({
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-2)]">
+              <div className="h-2 overflow-hidden rounded-full bg-(--bg-2)">
                 {threshold !== null && ratio !== null && (
                   <div
                     className="h-full rounded-full transition-all duration-500"
@@ -1142,7 +1142,7 @@ function LocationCard({
               </div>
               {onTrack && (
                 <div
-                  className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-full bg-[var(--fg)]"
+                  className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-full bg-(--fg)"
                   style={{ left: `${onTrack.ratio * 100}%` }}
                   aria-hidden="true"
                   title={`On track — ≈ ${Math.round(onTrack.expectedAmount).toLocaleString()} ฿ of the target by today (day ${onTrack.day}/${onTrack.daysInMonth})`}
@@ -1154,18 +1154,18 @@ function LocationCard({
       </div>
 
       {/* Completion summary — neutral, compact, with breathing room below */}
-      <p className="mb-2 mt-3 text-xs text-[var(--fg-4)]">
+      <p className="mb-2 mt-3 text-xs text-(--fg-4)">
         {loading ? "—" : `${achievedCount} / ${challengeCount} challenges achieved`}
       </p>
 
       {/* KPI list — current vs target columns, single status per row */}
-      <div className="grid grid-cols-[minmax(0,1fr)_4.75rem_4.75rem_4rem] items-baseline gap-3 pb-1 text-[10px] text-[var(--fg-4)]" aria-hidden>
+      <div className="grid grid-cols-[minmax(0,1fr)_4.75rem_4.75rem_4rem] items-baseline gap-3 pb-1 text-[10px] text-(--fg-4)" aria-hidden>
         <span />
         <span className="text-right">Current</span>
         <span className="text-right">Target</span>
         <span className="text-right">Status</span>
       </div>
-      <div className="divide-y divide-[var(--line)]">
+      <div className="divide-y divide-(--line)">
         <KpiRow
           label={isTeam ? TEAM_CHALLENGE_LABELS.productsPct : CHALLENGE_LABELS.productsPct}
           value={isTeam ? buildMerchContext(loc).value : pct(loc.merchandising.ratio)}
@@ -1221,8 +1221,8 @@ function LocationCard({
       </div>
 
       {/* Raw counts — data, not challenges: muted mono line, visually separate */}
-      <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--line)] pt-2">
-        <p className="min-w-0 truncate font-mono text-xs tabular-nums text-[var(--fg-3)]">
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-(--line) pt-2">
+        <p className="min-w-0 truncate font-mono text-xs tabular-nums text-(--fg-3)">
           {loading
             ? "—"
             : loc.entryCount !== null || loc.snacksSold !== null
@@ -1465,8 +1465,8 @@ export function ChallengesOverview({
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <MonthPicker value={month} onChange={setMonth} />
           {!loading && entries.length > 0 && (
-            <p className="text-[13px] text-[var(--fg-3)]">
-              <span className="font-mono font-semibold tabular-nums text-[var(--fg)]">
+            <p className="text-[13px] text-(--fg-3)">
+              <span className="font-mono font-semibold tabular-nums text-(--fg)">
                 {totalEarned.toLocaleString()} ฿
               </span>{" "}
               earned across all shops
@@ -1481,7 +1481,7 @@ export function ChallengesOverview({
               onClick={() => setRulesOpen(true)}
               title="Challenge rules"
               aria-label="Challenge rules"
-              className="flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] text-[var(--fg-4)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+              className="flex h-7 w-7 items-center justify-center rounded-(--r-sm) text-(--fg-4) transition-colors hover:bg-(--row-hover) hover:text-(--fg)"
             >
               <CircleHelpIcon className="size-4" aria-hidden />
             </button>
@@ -1553,13 +1553,13 @@ export function ChallengesOverview({
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-72 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-transparent" />
+              <div key={i} className="h-72 animate-pulse rounded-(--r-lg) border border-(--line) bg-transparent" />
             ))}
           </div>
         )
       ) : entries.length === 0 ? (
-        <div className="flex h-40 items-center justify-center rounded-[var(--r-lg)] border border-[var(--line)] bg-transparent">
-          <span className="text-sm text-[var(--fg-4)]">No data yet for this month.</span>
+        <div className="flex h-40 items-center justify-center rounded-(--r-lg) border border-(--line) bg-transparent">
+          <span className="text-sm text-(--fg-4)">No data yet for this month.</span>
         </div>
       ) : isTeamView ? (
         <div className="flex flex-col gap-8">

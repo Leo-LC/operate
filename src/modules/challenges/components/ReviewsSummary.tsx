@@ -21,14 +21,14 @@ function StatCard({
   loading: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-[var(--r-md)] border border-[var(--line)] bg-transparent p-4">
-      <span className="text-xs font-medium uppercase tracking-wide text-[var(--fg-3)]">{label}</span>
+    <div className="flex flex-col gap-1 rounded-(--r-md) border border-(--line) bg-transparent p-4">
+      <span className="text-xs font-medium uppercase tracking-wide text-(--fg-3)">{label}</span>
       {loading ? (
-        <div className="h-8 w-20 animate-pulse rounded-[var(--r-sm)] bg-[var(--bg-2)]" />
+        <div className="h-8 w-20 animate-pulse rounded-(--r-sm) bg-(--bg-2)" />
       ) : (
         <>
-          <span className="font-mono text-2xl tabular-nums text-[var(--fg)]">{value}</span>
-          {sub && <span className="text-xs text-[var(--fg-4)]">{sub}</span>}
+          <span className="font-mono text-2xl tabular-nums text-(--fg)">{value}</span>
+          {sub && <span className="text-xs text-(--fg-4)">{sub}</span>}
         </>
       )}
     </div>

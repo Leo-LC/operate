@@ -33,10 +33,10 @@ export function ShopSummaryCard({ card }: { card: ShopCard }) {
   const statusLabel = hasCritical ? "Attention needed" : hasWarning ? "Watch" : "OK";
 
   return (
-    <div className="flex flex-col rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+    <div className="flex flex-col rounded-(--r-md) border border-(--line) bg-(--surface) overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)]">
-        <p className="text-sm font-semibold text-[var(--fg)]">{shortName}</p>
+      <div className="flex items-center justify-between px-4 py-3 border-b border-(--line)">
+        <p className="text-sm font-semibold text-(--fg)">{shortName}</p>
         <span
           className="inline-flex items-center gap-1.5 text-[11px] font-medium"
           style={{ color: statusColor }}
@@ -47,10 +47,10 @@ export function ShopSummaryCard({ card }: { card: ShopCard }) {
       </div>
 
       {/* 5-point status list */}
-      <div className="flex flex-col divide-y divide-[var(--line)]">
+      <div className="flex flex-col divide-y divide-(--line)">
         {/* Accounting */}
         <div className="flex items-center justify-between px-4 py-2.5">
-          <span className="text-xs text-[var(--fg-4)]">Accounting</span>
+          <span className="text-xs text-(--fg-4)">Accounting</span>
           {accounting.daysBehind === 0 ? (
             <span className="text-xs font-medium" style={{ color: "var(--good)" }}>Submitted</span>
           ) : (
@@ -63,7 +63,7 @@ export function ShopSummaryCard({ card }: { card: ShopCard }) {
         {/* Cash diff (only if notable) */}
         {accounting.cashDiff !== null && Math.abs(accounting.cashDiff) > 200 && (
           <div className="flex items-center justify-between px-4 py-2.5">
-            <span className="text-xs text-[var(--fg-4)]">Cash diff</span>
+            <span className="text-xs text-(--fg-4)">Cash diff</span>
             <span
               className="text-xs font-medium tabular-nums"
               style={{ color: Math.abs(accounting.cashDiff) > 500 ? "var(--bad)" : "var(--warn)" }}
@@ -75,7 +75,7 @@ export function ShopSummaryCard({ card }: { card: ShopCard }) {
 
         {/* Attendance */}
         <div className="flex items-center justify-between px-4 py-2.5">
-          <span className="text-xs text-[var(--fg-4)]">Attendance</span>
+          <span className="text-xs text-(--fg-4)">Attendance</span>
           {attendanceDue ? (
             <Link href="/attendance" className="text-xs font-medium hover:underline" style={{ color: "var(--warn)" }}>
               Due →
@@ -87,7 +87,7 @@ export function ShopSummaryCard({ card }: { card: ShopCard }) {
 
         {/* Documents */}
         <div className="flex items-center justify-between px-4 py-2.5">
-          <span className="text-xs text-[var(--fg-4)]">Documents</span>
+          <span className="text-xs text-(--fg-4)">Documents</span>
           {docIssues === 0 ? (
             <span className="text-xs font-medium" style={{ color: "var(--good)" }}>OK</span>
           ) : (
@@ -103,7 +103,7 @@ export function ShopSummaryCard({ card }: { card: ShopCard }) {
         {/* Schedule or next vaccine */}
         {schedule !== null ? (
           <div className="flex items-center justify-between px-4 py-2.5">
-            <span className="text-xs text-[var(--fg-4)]">Schedule</span>
+            <span className="text-xs text-(--fg-4)">Schedule</span>
             {schedule.nextWeekMissing ? (
               <Link href="/scheduling" className="text-xs font-medium hover:underline" style={{ color: "var(--warn)" }}>
                 Not ready →
@@ -114,8 +114,8 @@ export function ShopSummaryCard({ card }: { card: ShopCard }) {
           </div>
         ) : nextVaccine ? (
           <div className="flex items-center justify-between px-4 py-2.5">
-            <span className="text-xs text-[var(--fg-4)]">Next vaccine</span>
-            <span className="text-xs text-[var(--fg-3)]">
+            <span className="text-xs text-(--fg-4)">Next vaccine</span>
+            <span className="text-xs text-(--fg-3)">
               {nextVaccine.animalName} · {formatDate(nextVaccine.date)}
             </span>
           </div>
@@ -123,7 +123,7 @@ export function ShopSummaryCard({ card }: { card: ShopCard }) {
       </div>
 
       {/* Link to full shop accounting */}
-      <div className="px-4 py-2.5 border-t border-[var(--line)] bg-[var(--surface-2)]">
+      <div className="px-4 py-2.5 border-t border-(--line) bg-(--surface-2)">
         <Link
           href={`/accounting?location=${card.id}`}
           className="text-xs font-medium hover:underline"

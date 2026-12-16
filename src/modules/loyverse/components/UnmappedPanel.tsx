@@ -49,20 +49,20 @@ export function UnmappedPanel({ date }: { date: string }) {
     return (
       <Card className="animate-pulse">
         <CardContent className="py-8">
-          <div className="h-4 w-48 rounded bg-[var(--line-2)]" />
+          <div className="h-4 w-48 rounded bg-(--line-2)" />
         </CardContent>
       </Card>
     );
   }
-  if (error) return <div className="rounded border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>;
+  if (error) return <div className="rounded border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-sm text-(--bad)">{error}</div>;
 
   const hasAny = topItems.length > 0 || topPays.length > 0 || perStore.some((s) => s.unmapped_line_items > 0 || s.unmapped_payments > 0);
   if (!hasAny) {
     return (
       <Card>
         <CardContent className="py-8 text-center">
-          <p className="text-sm text-[var(--fg-3)]">Aucun unmapped pour {date} — mapping propre.</p>
-          <p className="mt-1 text-xs text-[var(--fg-4)]">All line items and payments are bucketed. Refine <code>mapping-config.ts</code> if needed.</p>
+          <p className="text-sm text-(--fg-3)">Aucun unmapped pour {date} — mapping propre.</p>
+          <p className="mt-1 text-xs text-(--fg-4)">All line items and payments are bucketed. Refine <code>mapping-config.ts</code> if needed.</p>
         </CardContent>
       </Card>
     );
@@ -70,7 +70,7 @@ export function UnmappedPanel({ date }: { date: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs text-[var(--fg-4)]">
+      <p className="text-xs text-(--fg-4)">
         Sorted by decreasing frequency — fix <code>CATEGORY_NAME_TO_BUCKET</code> / <code>PAYMENT_TYPE_KEYWORDS</code> in{" "}
         <code>mapping-config.ts</code> puis resync.
       </p>
@@ -79,11 +79,11 @@ export function UnmappedPanel({ date }: { date: string }) {
         <Card>
           <CardHeader>
             <CardTitle>Unmapped line items</CardTitle>
-            <p className="text-xs text-[var(--fg-4)]">Top by category + name</p>
+            <p className="text-xs text-(--fg-4)">Top by category + name</p>
           </CardHeader>
           <CardContent>
             {topItems.length === 0 ? (
-              <p className="text-sm text-[var(--fg-4)]">Aucun.</p>
+              <p className="text-sm text-(--fg-4)">Aucun.</p>
             ) : (
               <ul className="space-y-1.5">
                 {topItems.map((it) => (
@@ -91,11 +91,11 @@ export function UnmappedPanel({ date }: { date: string }) {
                     <Pill tone="warn" size="sm">
                       ×{it.count}
                     </Pill>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--fg-2)]">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-(--fg-2)">
                       {it.category ? `[${it.category}] ` : ""}
-                      {it.name ?? <span className="text-[var(--fg-4)]">(sans nom)</span>}
+                      {it.name ?? <span className="text-(--fg-4)">(sans nom)</span>}
                     </span>
-                    <span className="shrink-0 font-mono text-xs text-[var(--fg-4)]">{it.example_store.slice(0, 8)}</span>
+                    <span className="shrink-0 font-mono text-xs text-(--fg-4)">{it.example_store.slice(0, 8)}</span>
                   </li>
                 ))}
               </ul>
@@ -106,11 +106,11 @@ export function UnmappedPanel({ date }: { date: string }) {
         <Card>
           <CardHeader>
             <CardTitle>Unmapped payments</CardTitle>
-            <p className="text-xs text-[var(--fg-4)]">Top par type + nom</p>
+            <p className="text-xs text-(--fg-4)">Top par type + nom</p>
           </CardHeader>
           <CardContent>
             {topPays.length === 0 ? (
-              <p className="text-sm text-[var(--fg-4)]">Aucun.</p>
+              <p className="text-sm text-(--fg-4)">Aucun.</p>
             ) : (
               <ul className="space-y-1.5">
                 {topPays.map((p) => (
@@ -118,12 +118,12 @@ export function UnmappedPanel({ date }: { date: string }) {
                     <Pill tone="warn" size="sm">
                       ×{p.count}
                     </Pill>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--fg-2)]">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-(--fg-2)">
                       {p.type ? `${p.type}` : ""}
                       {p.type && p.name ? " · " : ""}
-                      {p.name ?? <span className="text-[var(--fg-4)]">(sans nom)</span>}
+                      {p.name ?? <span className="text-(--fg-4)">(sans nom)</span>}
                     </span>
-                    <span className="shrink-0 font-mono text-xs text-[var(--fg-4)]">{p.example_store.slice(0, 8)}</span>
+                    <span className="shrink-0 font-mono text-xs text-(--fg-4)">{p.example_store.slice(0, 8)}</span>
                   </li>
                 ))}
               </ul>
@@ -140,7 +140,7 @@ export function UnmappedPanel({ date }: { date: string }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-[var(--line)] text-left text-xs text-[var(--fg-4)]">
+                <tr className="border-b border-(--line) text-left text-xs text-(--fg-4)">
                   <th className="pb-2 pr-3 font-medium">Store</th>
                   <th className="pb-2 pr-3 text-right font-medium">Receipts</th>
                   <th className="pb-2 pr-3 text-right font-medium">Unmapped lines / payments</th>
@@ -149,16 +149,16 @@ export function UnmappedPanel({ date }: { date: string }) {
               </thead>
               <tbody>
                 {perStore.map((s) => (
-                  <tr key={`${s.account_key}-${s.store_id}`} className="border-b border-[var(--line-2)] last:border-0">
+                  <tr key={`${s.account_key}-${s.store_id}`} className="border-b border-(--line-2) last:border-0">
                     <td className="py-2 pr-3">
-                      <span className="font-mono text-xs text-[var(--fg-2)]">{s.store_id.slice(0, 8)}</span>
-                      <span className="ml-2 text-xs text-[var(--fg-4)]">{s.account_key}</span>
+                      <span className="font-mono text-xs text-(--fg-2)">{s.store_id.slice(0, 8)}</span>
+                      <span className="ml-2 text-xs text-(--fg-4)">{s.account_key}</span>
                     </td>
                     <td className="py-2 pr-3 text-right font-mono tabular-nums">{s.receipt_count}</td>
                     <td className="py-2 pr-3 text-right font-mono tabular-nums">
                       {s.unmapped_line_items} / {s.unmapped_payments}
                     </td>
-                    <td className="py-2 text-xs text-[var(--fg-3)]">
+                    <td className="py-2 text-xs text-(--fg-3)">
                       {s.top_items[0] ? `${s.top_items[0].name ?? "?"} (×${s.top_items[0].count})` : "—"}
                       {s.top_payments[0] ? ` · ${s.top_payments[0].name ?? s.top_payments[0].type ?? "?"} (×${s.top_payments[0].count})` : ""}
                     </td>

@@ -70,7 +70,7 @@ function LoadingView() {
   return (
     <div className="dir-stack" aria-label="Chargement des dépôts">
       {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="h-36 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+        <div key={i} className="h-36 animate-pulse rounded-(--r-lg) border border-(--line) bg-(--surface-2)" />
       ))}
     </div>
   );
@@ -93,10 +93,10 @@ interface GridRow {
 }
 
 const GRID_INPUT =
-  "w-full rounded-[var(--r-sm)] border border-transparent bg-[var(--surface-2)] px-2 py-1.5 text-[12px] text-[var(--fg)] outline-none transition-colors focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:ring-1 focus:ring-[var(--accent)]";
+  "w-full rounded-(--r-sm) border border-transparent bg-(--surface-2) px-2 py-1.5 text-[12px] text-(--fg) outline-none transition-colors focus:border-(--accent) focus:bg-(--surface) focus:ring-1 focus:ring-(--accent)";
 
 function invalidClass(invalid: boolean) {
-  return invalid ? "border-[var(--bad)] bg-[var(--bad-soft)]" : "";
+  return invalid ? "border-(--bad) bg-(--bad-soft)" : "";
 }
 
 function DepositGridDrawer({
@@ -287,7 +287,7 @@ function DepositGridDrawer({
       width={860}
       footer={
         <>
-          <span className="text-[12px] text-[var(--fg-3)]">
+          <span className="text-[12px] text-(--fg-3)">
             {rows.length} ligne{rows.length > 1 ? "s" : ""} · {fmtMoney(total)}
           </span>
           <div className="ml-auto flex items-center gap-2">
@@ -302,7 +302,7 @@ function DepositGridDrawer({
       <div className="ui-table-scroll">
         <table className="w-full" style={{ minWidth: 760 }}>
           <thead>
-            <tr className="border-b border-[var(--line)] text-left text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">
+            <tr className="border-b border-(--line) text-left text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">
               <th className="px-1.5 py-2 font-medium" style={{ width: 128 }}>Date</th>
               <th className="px-1.5 py-2 font-medium" style={{ width: 150 }}>Shop</th>
               <th className="px-1.5 py-2 font-medium" style={{ width: 150 }}>Personne</th>
@@ -320,7 +320,7 @@ function DepositGridDrawer({
               const associes = personOptions.filter((p) => p.role !== "boss");
               const bankOptions = banksForPerson(row.personId);
               return (
-                <tr key={row.key} className="border-b border-[var(--line-2)] last:border-0">
+                <tr key={row.key} className="border-b border-(--line-2) last:border-0">
                   <td className="px-1 py-1">
                     <input
                       type="date"
@@ -405,7 +405,7 @@ function DepositGridDrawer({
                         type="button"
                         onClick={() => removeRow(row.key)}
                         disabled={saving}
-                        className="text-[var(--fg-4)] transition-colors hover:text-[var(--bad)]"
+                        className="text-(--fg-4) transition-colors hover:text-(--bad)"
                         aria-label="Supprimer cette ligne"
                       >
                         <Trash2Icon className="size-3.5" />
@@ -426,7 +426,7 @@ function DepositGridDrawer({
           </Button>
         </div>
       )}
-      {gridError && <p className="mt-2 text-[12px] text-[var(--bad)]">{gridError}</p>}
+      {gridError && <p className="mt-2 text-[12px] text-(--bad)">{gridError}</p>}
     </Drawer>
   );
 }
@@ -577,16 +577,16 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
   if (loading && !data) {
     return (
       <div className="dir-stack">
-        <div className="h-24 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+        <div className="h-24 animate-pulse rounded-(--r-lg) border border-(--line) bg-(--surface-2)" />
         <LoadingView />
       </div>
     );
   }
   if (!data && error) {
     return (
-      <Card className="gap-3 border-[var(--bad)] bg-[var(--bad-soft)]">
+      <Card className="gap-3 border-(--bad) bg-(--bad-soft)">
         <CardTitle>Les dépôts ne sont pas disponibles</CardTitle>
-        <CardDescription className="text-[var(--bad)]">{error}</CardDescription>
+        <CardDescription className="text-(--bad)">{error}</CardDescription>
         <Button variant="secondary" className="w-fit" onClick={() => void load(range.from, range.to)}>Réessayer</Button>
       </Card>
     );
@@ -631,9 +631,9 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
             />
           )}
           {visibleDeposits.length > 0 && (
-            <span className="ml-auto text-[12px] text-[var(--fg-3)]">
+            <span className="ml-auto text-[12px] text-(--fg-3)">
               Total période&nbsp;:{" "}
-              <span className="font-mono font-semibold tabular-nums text-[var(--fg)]">{fmtMoney(periodTotal)}</span>
+              <span className="font-mono font-semibold tabular-nums text-(--fg)">{fmtMoney(periodTotal)}</span>
               {" "}· {visibleDeposits.length} dépôt{visibleDeposits.length > 1 ? "s" : ""}
             </span>
           )}
@@ -649,8 +649,8 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
           <div key={card.name} className="dir-panel">
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0">
-                <h3 className="text-[14px] font-semibold text-[var(--fg)]">{card.name}</h3>
-                <p className="mt-0.5 text-[11px] text-[var(--fg-4)]">
+                <h3 className="text-[14px] font-semibold text-(--fg)">{card.name}</h3>
+                <p className="mt-0.5 text-[11px] text-(--fg-4)">
                   {card.deposits.length === 0
                     ? "Aucun dépôt sur la période"
                     : `${card.deposits.length} dépôt${card.deposits.length > 1 ? "s" : ""} · dernier le ${dateLabel(card.deposits[0].entryDate, false)}`}
@@ -665,7 +665,7 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
               <>
                 <button
                   type="button"
-                  className="inline-flex w-fit items-center gap-1 text-[12px] font-medium text-[var(--fg-3)] hover:text-[var(--fg)]"
+                  className="inline-flex w-fit items-center gap-1 text-[12px] font-medium text-(--fg-3) hover:text-(--fg)"
                   onClick={() => toggleDetail(card.name)}
                   aria-expanded={expanded.has(card.name)}
                 >
@@ -673,10 +673,10 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
                   <ChevronDownIcon className={`size-3.5 transition-transform ${expanded.has(card.name) ? "rotate-180" : ""}`} />
                 </button>
                 {expanded.has(card.name) && (
-                  <div className="overflow-hidden rounded-[var(--r-sm)] border border-[var(--line)]">
+                  <div className="overflow-hidden rounded-(--r-sm) border border-(--line)">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-[var(--line)] bg-[var(--surface-2)] text-left text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">
+                        <tr className="border-b border-(--line) bg-(--surface-2) text-left text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">
                           <th className="px-3 py-2 font-medium" style={{ width: 96 }}>Date</th>
                           <th className="px-3 py-2 font-medium">Shop</th>
                           <th className="px-3 py-2 font-medium">Banque</th>
@@ -690,13 +690,13 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
                       </thead>
                       <tbody>
                         {card.deposits.map((d) => (
-                          <tr key={d.id} className="border-b border-[var(--line-2)] last:border-0">
-                            <td className="px-3 py-2 text-[12px] whitespace-nowrap tabular-nums text-[var(--fg-2)]">{dayLabel(d.entryDate)}</td>
-                            <td className="px-3 py-2 text-[12px] text-[var(--fg-2)]">
+                          <tr key={d.id} className="border-b border-(--line-2) last:border-0">
+                            <td className="px-3 py-2 text-[12px] whitespace-nowrap tabular-nums text-(--fg-2)">{dayLabel(d.entryDate)}</td>
+                            <td className="px-3 py-2 text-[12px] text-(--fg-2)">
                               {shortShopName(d.locationName)}
-                              {d.comment && <span className="mt-0.5 block text-[11px] italic text-[var(--fg-4)]">« {d.comment} »</span>}
+                              {d.comment && <span className="mt-0.5 block text-[11px] italic text-(--fg-4)">« {d.comment} »</span>}
                             </td>
-                            <td className="px-3 py-2 text-[12px] text-[var(--fg-2)]">{d.bank}</td>
+                            <td className="px-3 py-2 text-[12px] text-(--fg-2)">{d.bank}</td>
                             <td className="px-3 py-2 text-right font-mono text-[12px] font-semibold tabular-nums">{fmtMoney(d.amount)}</td>
                             {canManage && (
                               <td className="px-2 py-2 text-right">
@@ -705,7 +705,7 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
                                     type="button"
                                     onClick={() => openEdit(d)}
                                     disabled={deletingId === d.id}
-                                    className="text-[var(--fg-4)] transition-colors hover:text-[var(--fg)]"
+                                    className="text-(--fg-4) transition-colors hover:text-(--fg)"
                                     aria-label={`Modifier le dépôt du ${dayLabel(d.entryDate)}`}
                                   >
                                     <PencilIcon className="size-3.5" />
@@ -714,7 +714,7 @@ export function DirectionDeposits({ canManage = false }: { canManage?: boolean }
                                     type="button"
                                     onClick={() => void deleteDeposit(d)}
                                     disabled={deletingId === d.id}
-                                    className="text-[var(--fg-4)] transition-colors hover:text-[var(--bad)]"
+                                    className="text-(--fg-4) transition-colors hover:text-(--bad)"
                                     aria-label={`Supprimer le dépôt du ${dayLabel(d.entryDate)}`}
                                   >
                                     <Trash2Icon className="size-3.5" />

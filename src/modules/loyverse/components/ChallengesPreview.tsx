@@ -60,17 +60,17 @@ export function ChallengesPreview({ date }: { date: string }) {
     return (
       <Card className="animate-pulse">
         <CardContent className="py-8">
-          <div className="h-4 w-40 rounded bg-[var(--line-2)]" />
+          <div className="h-4 w-40 rounded bg-(--line-2)" />
         </CardContent>
       </Card>
     );
   }
-  if (error) return <div className="rounded border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>;
+  if (error) return <div className="rounded border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-sm text-(--bad)">{error}</div>;
   if (rows.length === 0) {
     return (
       <Card>
         <CardContent className="py-8 text-center">
-          <p className="text-sm text-[var(--fg-3)]">Pas de snapshots pour {date}.</p>
+          <p className="text-sm text-(--fg-3)">Pas de snapshots pour {date}.</p>
         </CardContent>
       </Card>
     );
@@ -78,7 +78,7 @@ export function ChallengesPreview({ date }: { date: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs text-[var(--fg-4)]">
+      <p className="text-xs text-(--fg-4)">
         Panier = <code>revenue / entry_count</code> (revenue = sum sales net, VAT-inclus, jamais + <code>vat_7</code> — cf <code>challenges/AGENTS.md</code>). Seuils <code>constants.ts</code>.
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -90,16 +90,16 @@ export function ChallengesPreview({ date }: { date: string }) {
                   <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(row.location_name ?? row.store_id)) ?? undefined} aria-hidden="true" />
                   {row.location_name ?? row.store_id}
                 </CardTitle>
-                <span className="text-xs text-[var(--fg-4)]">{row.account_key}</span>
+                <span className="text-xs text-(--fg-4)">{row.account_key}</span>
               </div>
-              <p className="text-xs text-[var(--fg-4)]">
+              <p className="text-xs text-(--fg-4)">
                 Revenue {fmtTHB(row.loyverse.revenue)}{row.thresholds.revenue_threshold !== null ? ` / threshold ${fmtTHB(row.thresholds.revenue_threshold)}` : ""} · {row.loyverse.entry_count} entries · {row.loyverse.snacks_sold} snacks
               </p>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded bg-[var(--bg-2)] px-2 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--fg-4)]">Entries</p>
+                <div className="rounded bg-(--bg-2) px-2 py-2">
+                  <p className="text-[10px] uppercase tracking-wide text-(--fg-4)">Entries</p>
                   <p className="font-mono text-sm font-semibold tabular-nums">{fmt(row.loyverse.entry_count)}</p>
                   {row.thresholds.revenue_gated !== null && (
                     <Pill tone={row.thresholds.revenue_gated ? "good" : "warn"} size="sm" className="mt-1">
@@ -107,15 +107,15 @@ export function ChallengesPreview({ date }: { date: string }) {
                     </Pill>
                   )}
                 </div>
-                <div className="rounded bg-[var(--bg-2)] px-2 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--fg-4)]">Snacks / entry</p>
+                <div className="rounded bg-(--bg-2) px-2 py-2">
+                  <p className="text-[10px] uppercase tracking-wide text-(--fg-4)">Snacks / entry</p>
                   <p className="font-mono text-sm font-semibold tabular-nums">{row.loyverse.entry_count > 0 ? fmtPct(row.loyverse.snacks_ratio) : "—"}</p>
                   <Pill tone={row.thresholds.snacks_pass ? "good" : "warn"} size="sm" className="mt-1">
                     {row.thresholds.snacks_pass ? "≥ 45%" : "< 45%"}
                   </Pill>
                 </div>
-                <div className="rounded bg-[var(--bg-2)] px-2 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--fg-4)]">Panier</p>
+                <div className="rounded bg-(--bg-2) px-2 py-2">
+                  <p className="text-[10px] uppercase tracking-wide text-(--fg-4)">Panier</p>
                   <p className="font-mono text-sm font-semibold tabular-nums">{fmtTHB(row.loyverse.panier)}</p>
                   <Pill tone={row.thresholds.panier_pass ? "good" : "warn"} size="sm" className="mt-1">
                     {row.thresholds.panier_pass ? "≥ 190" : "< 190"}
@@ -123,7 +123,7 @@ export function ChallengesPreview({ date }: { date: string }) {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-[var(--fg-3)]">Merch {fmtPct(row.loyverse.merch_pct)}</span>
+                <span className="text-(--fg-3)">Merch {fmtPct(row.loyverse.merch_pct)}</span>
                 {row.thresholds.merch_tier ? (
                   <Pill tone="good" size="sm">
                     tier {(row.thresholds.merch_tier.threshold * 100).toFixed(0)}% → +{fmt(row.thresholds.merch_tier.bonus)}
@@ -134,7 +134,7 @@ export function ChallengesPreview({ date }: { date: string }) {
                   </Pill>
                 )}
               </div>
-              <p className="text-[11px] leading-snug text-[var(--fg-4)]">
+              <p className="text-[11px] leading-snug text-(--fg-4)">
                 Snacks, basket, merch are gated by the sales threshold. Only merch % is evaluated even when sales are KO — cf AGENTS.md.
               </p>
             </CardContent>

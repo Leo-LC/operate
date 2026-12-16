@@ -69,29 +69,29 @@ function metricStatusStyles(passes: boolean | null): {
 } {
   if (passes === true) {
     return {
-      border: "border-[var(--good)]/35",
-      bg: "bg-[var(--good-soft)]/70",
+      border: "border-(--good)/35",
+      bg: "bg-(--good-soft)/70",
       accent: "var(--good)",
-      badge: "bg-[var(--good)]/15 text-[var(--good)]",
+      badge: "bg-(--good)/15 text-(--good)",
       badgeLabel: SPOTLIGHT_LABELS.statusPass,
       Icon: Check,
     };
   }
   if (passes === false) {
     return {
-      border: "border-[var(--warn)]/35",
-      bg: "bg-[var(--warn-soft)]/60",
+      border: "border-(--warn)/35",
+      bg: "bg-(--warn-soft)/60",
       accent: "var(--warn)",
-      badge: "bg-[var(--warn)]/15 text-[var(--warn)]",
+      badge: "bg-(--warn)/15 text-(--warn)",
       badgeLabel: SPOTLIGHT_LABELS.statusMiss,
       Icon: X,
     };
   }
   return {
-    border: "border-[var(--line)]",
-    bg: "bg-[var(--surface)]",
+    border: "border-(--line)",
+    bg: "bg-(--surface)",
     accent: "var(--fg-4)",
-    badge: "bg-[var(--bg-2)] text-[var(--fg-4)]",
+    badge: "bg-(--bg-2) text-(--fg-4)",
     badgeLabel: SPOTLIGHT_LABELS.statusPending,
     Icon: Minus,
   };
@@ -104,7 +104,7 @@ function ScoreBar({ score, total }: { score: number; total: number }) {
         <div
           key={i}
           className={`h-2 flex-1 rounded-full transition-colors ${
-            i < score ? "bg-[var(--good)]" : "bg-[var(--bg-2)]"
+            i < score ? "bg-(--good)" : "bg-(--bg-2)"
           }`}
         />
       ))}
@@ -145,18 +145,18 @@ function RingGauge({
           }}
         >
           <div
-            className="flex items-center justify-center rounded-full bg-[var(--surface)]"
+            className="flex items-center justify-center rounded-full bg-(--surface)"
             style={{ width: inner, height: inner }}
           >
-            <span className="font-mono text-xs font-bold tabular-nums leading-none text-[var(--fg)]">
+            <span className="font-mono text-xs font-bold tabular-nums leading-none text-(--fg)">
               {primary}
             </span>
           </div>
         </div>
-        <p className="min-w-0 text-[10px] leading-snug text-[var(--fg-3)]">{secondary}</p>
+        <p className="min-w-0 text-[10px] leading-snug text-(--fg-3)">{secondary}</p>
       </div>
       {detail && (
-        <p className="font-mono text-[11px] font-semibold tabular-nums text-[var(--fg-2)]">
+        <p className="font-mono text-[11px] font-semibold tabular-nums text-(--fg-2)">
           {detail}
         </p>
       )}
@@ -191,13 +191,13 @@ function RecognitionVisualDisplay({
               <div
                 key={i}
                 className={`h-1.5 flex-1 rounded-full transition-colors ${
-                  i < visual.tier ? "" : "bg-[var(--bg-2)]"
+                  i < visual.tier ? "" : "bg-(--bg-2)"
                 }`}
                 style={i < visual.tier ? { background: accent } : undefined}
               />
             ))}
           </div>
-          <p className="font-mono text-lg font-bold tabular-nums text-[var(--fg)]">
+          <p className="font-mono text-lg font-bold tabular-nums text-(--fg)">
             {visual.pctLabel}
           </p>
           {visual.tier > 0 && (
@@ -206,7 +206,7 @@ function RecognitionVisualDisplay({
             </p>
           )}
           {visual.nextLabel && (
-            <p className="mt-1 text-[10px] text-[var(--fg-4)]">{visual.nextLabel}</p>
+            <p className="mt-1 text-[10px] text-(--fg-4)">{visual.nextLabel}</p>
           )}
         </div>
       );
@@ -216,12 +216,12 @@ function RecognitionVisualDisplay({
           {[visual.left, visual.right].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--paper-2)] px-2 py-2 text-center"
+              className="rounded-(--r-sm) border border-(--line) bg-(--paper-2) px-2 py-2 text-center"
             >
-              <p className="text-[8px] font-semibold uppercase tracking-wide text-[var(--fg-4)]">
+              <p className="text-[8px] font-semibold uppercase tracking-wide text-(--fg-4)">
                 {stat.label}
               </p>
-              <p className="mt-1 font-mono text-base font-bold tabular-nums leading-none text-[var(--fg)]">
+              <p className="mt-1 font-mono text-base font-bold tabular-nums leading-none text-(--fg)">
                 {stat.value}
               </p>
             </div>
@@ -231,23 +231,23 @@ function RecognitionVisualDisplay({
     case "hero":
       return (
         <div className="flex flex-col items-center py-1 text-center">
-          <p className="font-mono text-2xl font-bold tabular-nums leading-none text-[var(--fg)]">
+          <p className="font-mono text-2xl font-bold tabular-nums leading-none text-(--fg)">
             {visual.value}
           </p>
           {visual.unit && (
-            <p className="mt-1 text-[11px] font-medium text-[var(--fg-3)]">{visual.unit}</p>
+            <p className="mt-1 text-[11px] font-medium text-(--fg-3)">{visual.unit}</p>
           )}
         </div>
       );
     case "delta":
       return (
         <div className="flex items-center gap-3">
-          <span className="font-mono text-2xl font-bold tabular-nums text-[var(--info)]">
+          <span className="font-mono text-2xl font-bold tabular-nums text-(--info)">
             {visual.delta}
           </span>
           <div className="min-w-0 flex-1">
             <ScoreBar score={visual.to} total={visual.total} />
-            <p className="mt-1 text-[10px] text-[var(--fg-4)]">
+            <p className="mt-1 text-[10px] text-(--fg-4)">
               {visual.from} → {visual.to} of {visual.total} targets
             </p>
           </div>
@@ -263,29 +263,29 @@ function MetricTile({ metric }: { metric: SpotlightMetricRow }) {
 
   return (
     <div
-      className={`flex overflow-hidden rounded-[var(--r-sm)] border ${styles.border} ${styles.bg}`}
+      className={`flex overflow-hidden rounded-(--r-sm) border ${styles.border} ${styles.bg}`}
     >
       <div className="w-1 shrink-0" style={{ background: styles.accent }} />
       <div className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2">
         <div
-          className="flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--surface)]"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full text-(--surface)"
           style={{ background: styles.accent }}
         >
           <Icon className="size-3.5" aria-hidden />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">
+          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-(--fg-3)">
             {metric.label}
           </p>
-          <p className="font-mono text-base font-bold tabular-nums leading-tight text-[var(--fg)]">
+          <p className="font-mono text-base font-bold tabular-nums leading-tight text-(--fg)">
             {metric.value}
             {metric.valueHint && (
-              <span className="ml-1.5 text-[10px] font-normal text-[var(--fg-3)]">
+              <span className="ml-1.5 text-[10px] font-normal text-(--fg-3)">
                 {metric.valueHint}
               </span>
             )}
           </p>
-          <p className="mt-0.5 text-[10px] font-semibold leading-snug text-[var(--fg-2)]">
+          <p className="mt-0.5 text-[10px] font-semibold leading-snug text-(--fg-2)">
             {metric.target}
           </p>
         </div>
@@ -315,7 +315,7 @@ function RecognitionCard({ recognition }: { recognition: MetricRecognition }) {
         : undefined;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-[var(--r-md)] border border-[var(--line)] bg-transparent">
+    <div className="flex flex-col overflow-hidden rounded-(--r-md) border border-(--line) bg-transparent">
       <div className="h-1" style={{ background: theme.accent }} />
       <div className="flex flex-1 flex-col gap-2.5 p-3.5">
         <div className="flex items-center gap-2.5">
@@ -326,16 +326,16 @@ function RecognitionCard({ recognition }: { recognition: MetricRecognition }) {
             <Icon className="size-3.5" aria-hidden />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-[var(--fg)]">{label}</p>
-            <p className="text-[10px] leading-snug text-[var(--fg-4)]">{hint}</p>
+            <p className="text-sm font-semibold text-(--fg)">{label}</p>
+            <p className="text-[10px] leading-snug text-(--fg-4)">{hint}</p>
           </div>
         </div>
 
         {recognition.unavailable ? (
           <div className="mt-auto py-2">
-            <p className="font-mono text-2xl tabular-nums text-[var(--fg-4)]">—</p>
+            <p className="font-mono text-2xl tabular-nums text-(--fg-4)">—</p>
             {unavailableReason && (
-              <p className="mt-1 text-[11px] text-[var(--fg-4)]">{unavailableReason}</p>
+              <p className="mt-1 text-[11px] text-(--fg-4)">{unavailableReason}</p>
             )}
           </div>
         ) : (
@@ -350,16 +350,16 @@ function RecognitionCard({ recognition }: { recognition: MetricRecognition }) {
             {recognition.visual ? (
               <RecognitionVisualDisplay visual={recognition.visual} accent={theme.accent} />
             ) : (
-              <p className="font-mono text-2xl font-bold tabular-nums text-[var(--fg)]">
+              <p className="font-mono text-2xl font-bold tabular-nums text-(--fg)">
                 {recognition.value}
               </p>
             )}
 
             {recognition.sub && (
-              <p className="text-[10px] text-[var(--fg-4)]">{recognition.sub}</p>
+              <p className="text-[10px] text-(--fg-4)">{recognition.sub}</p>
             )}
             {recognition.alsoStrong && recognition.alsoStrong.length > 0 && (
-              <p className="text-[10px] text-[var(--fg-4)]">
+              <p className="text-[10px] text-(--fg-4)">
                 {SPOTLIGHT_LABELS.alsoStrong}: {recognition.alsoStrong.join(", ")}
               </p>
             )}
@@ -379,14 +379,14 @@ function SpotlightHero({
 }) {
   if (loading) {
     return (
-      <div className="overflow-hidden rounded-[var(--r-md)] border border-[var(--line)] bg-transparent">
-        <div className="h-24 animate-pulse bg-[var(--bronze-soft)]/30" />
+      <div className="overflow-hidden rounded-(--r-md) border border-(--line) bg-transparent">
+        <div className="h-24 animate-pulse bg-(--bronze-soft)/30" />
         <div className="space-y-4 p-5">
-          <div className="h-8 w-48 animate-pulse rounded bg-[var(--bg-2)]" />
-          <div className="h-3 w-full animate-pulse rounded bg-[var(--bg-2)]" />
+          <div className="h-8 w-48 animate-pulse rounded bg-(--bg-2)" />
+          <div className="h-3 w-full animate-pulse rounded bg-(--bg-2)" />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="h-24 animate-pulse rounded-[var(--r-sm)] bg-[var(--bg-2)]" />
+              <div key={i} className="h-24 animate-pulse rounded-(--r-sm) bg-(--bg-2)" />
             ))}
           </div>
         </div>
@@ -396,8 +396,8 @@ function SpotlightHero({
 
   if (!featured?.available) {
     return (
-      <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-transparent p-6 text-center">
-        <p className="text-sm text-[var(--fg-3)]">{SPOTLIGHT_LABELS.insufficientData}</p>
+      <div className="rounded-(--r-md) border border-(--line) bg-transparent p-6 text-center">
+        <p className="text-sm text-(--fg-3)">{SPOTLIGHT_LABELS.insufficientData}</p>
       </div>
     );
   }
@@ -407,39 +407,39 @@ function SpotlightHero({
   const scorePct = Math.round((score / total) * 100);
 
   return (
-    <article className="overflow-hidden rounded-[var(--r-md)] border border-[var(--line)] bg-transparent">
+    <article className="overflow-hidden rounded-(--r-md) border border-(--line) bg-transparent">
       {/* Header band */}
-      <div className="border-b border-[var(--line)] bg-gradient-to-r from-[var(--bronze-soft)]/60 via-[var(--paper-2)] to-[var(--surface)] px-5 py-5 md:px-6">
+      <div className="border-b border-(--line) bg-linear-to-r from-(--bronze-soft)/60 via-(--paper-2) to-(--surface) px-5 py-5 md:px-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--bronze-2)]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-(--bronze-2)">
               {SPOTLIGHT_LABELS.shopSpotlight}
             </p>
-            <h2 className="font-display text-3xl font-medium italic text-[var(--fg)] md:text-4xl">
+            <h2 className="font-display text-3xl font-medium italic text-(--fg) md:text-4xl">
               {featured.locationTitle}
             </h2>
-            <p className="mt-1 text-sm text-[var(--fg-3)]">{SPOTLIGHT_LABELS.shopSpotlightSubtitle}</p>
+            <p className="mt-1 text-sm text-(--fg-3)">{SPOTLIGHT_LABELS.shopSpotlightSubtitle}</p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-4 rounded-[var(--r-md)] border border-[var(--line)] bg-transparent px-4 py-3">
+          <div className="flex shrink-0 items-center gap-4 rounded-(--r-md) border border-(--line) bg-transparent px-4 py-3">
             <div
               className="relative flex size-16 items-center justify-center rounded-full"
               style={{
                 background: `conic-gradient(var(--good) ${scorePct}%, var(--bg-2) ${scorePct}%)`,
               }}
             >
-              <div className="flex size-[52px] flex-col items-center justify-center rounded-full bg-[var(--surface)]">
-                <span className="font-mono text-xl font-bold tabular-nums leading-none text-[var(--fg)]">
+              <div className="flex size-[52px] flex-col items-center justify-center rounded-full bg-(--surface)">
+                <span className="font-mono text-xl font-bold tabular-nums leading-none text-(--fg)">
                   {score}
                 </span>
-                <span className="text-[9px] text-[var(--fg-4)]">/{total}</span>
+                <span className="text-[9px] text-(--fg-4)">/{total}</span>
               </div>
             </div>
             <div className="min-w-[120px]">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-4)]">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-(--fg-4)">
                 {SPOTLIGHT_LABELS.scoreLabel}
               </p>
-              <p className="mt-0.5 text-sm font-medium text-[var(--fg)]">
+              <p className="mt-0.5 text-sm font-medium text-(--fg)">
                 {score} {SPOTLIGHT_LABELS.targetsMet}
               </p>
               <div className="mt-2 w-full">
@@ -454,10 +454,10 @@ function SpotlightHero({
             {featured.summaryStats.map((stat) => (
               <span
                 key={stat.label}
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--good)]/20 bg-[var(--good-soft)]/60 px-3 py-1"
+                className="inline-flex items-center gap-2 rounded-full border border-(--good)/20 bg-(--good-soft)/60 px-3 py-1"
               >
-                <span className="text-[10px] font-medium text-[var(--fg-3)]">{stat.label}</span>
-                <span className="font-mono text-xs font-bold tabular-nums text-[var(--good)]">
+                <span className="text-[10px] font-medium text-(--fg-3)">{stat.label}</span>
+                <span className="font-mono text-xs font-bold tabular-nums text-(--good)">
                   {stat.value}
                 </span>
               </span>
@@ -468,8 +468,8 @@ function SpotlightHero({
 
       {/* Metric grid */}
       {featured.metricBreakdown && featured.metricBreakdown.length > 0 && (
-        <section className="border-t border-[var(--line)] bg-[var(--paper-2)]/40 px-5 py-4 md:px-6">
-          <h3 className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--fg-3)]">
+        <section className="border-t border-(--line) bg-(--paper-2)/40 px-5 py-4 md:px-6">
+          <h3 className="mb-2.5 text-[10px] font-semibold uppercase tracking-widest text-(--fg-3)">
             {SPOTLIGHT_LABELS.metricGridTitle}
           </h3>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -482,10 +482,10 @@ function SpotlightHero({
 
       {/* Tips */}
       {featured.tips && featured.tips.length > 0 && (
-        <section className="border-t border-[var(--line)] bg-[var(--paper-2)] px-5 py-4 md:px-6">
+        <section className="border-t border-(--line) bg-(--paper-2) px-5 py-4 md:px-6">
           <div className="mb-3 flex items-center gap-2">
-            <Lightbulb className="size-3.5 text-[var(--bronze)]" aria-hidden />
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--fg-4)]">
+            <Lightbulb className="size-3.5 text-(--bronze)" aria-hidden />
+            <h3 className="text-[10px] font-semibold uppercase tracking-widest text-(--fg-4)">
               {SPOTLIGHT_LABELS.tipsTitle}
             </h3>
           </div>
@@ -493,7 +493,7 @@ function SpotlightHero({
             {featured.tips.map((tip) => (
               <p
                 key={tip}
-                className="rounded-[var(--r-sm)] border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm leading-snug text-[var(--fg-2)]"
+                className="rounded-(--r-sm) border border-(--line) bg-transparent px-3 py-2.5 text-sm leading-snug text-(--fg-2)"
               >
                 {tip}
               </p>
@@ -580,14 +580,14 @@ export function ShopSpotlight() {
       </div>
 
       {data?.monthInProgress && (
-        <div className="flex items-center gap-2 rounded-[var(--r-sm)] border border-[var(--warn)]/20 bg-[var(--warn-soft)]/50 px-4 py-2.5">
-          <span className="size-2 shrink-0 rounded-full bg-[var(--warn)]" aria-hidden />
-          <p className="text-sm text-[var(--fg-2)]">{SPOTLIGHT_LABELS.monthInProgress}</p>
+        <div className="flex items-center gap-2 rounded-(--r-sm) border border-(--warn)/20 bg-(--warn-soft)/50 px-4 py-2.5">
+          <span className="size-2 shrink-0 rounded-full bg-(--warn)" aria-hidden />
+          <p className="text-sm text-(--fg-2)">{SPOTLIGHT_LABELS.monthInProgress}</p>
         </div>
       )}
 
       {error && (
-        <div className="rounded-[var(--r-sm)] border border-[var(--bad)]/30 bg-[var(--bad-soft)] px-4 py-2.5 text-sm text-[var(--bad)]">
+        <div className="rounded-(--r-sm) border border-(--bad)/30 bg-(--bad-soft) px-4 py-2.5 text-sm text-(--bad)">
           {error}
         </div>
       )}
@@ -596,10 +596,10 @@ export function ShopSpotlight() {
 
       <section>
         <div className="mb-4">
-          <h2 className="text-base font-semibold text-[var(--fg)]">
+          <h2 className="text-base font-semibold text-(--fg)">
             {SPOTLIGHT_LABELS.metricRecognition}
           </h2>
-          <p className="mt-0.5 text-sm text-[var(--fg-4)]">
+          <p className="mt-0.5 text-sm text-(--fg-4)">
             {SPOTLIGHT_LABELS.metricRecognitionSubtitle}
           </p>
         </div>
@@ -608,7 +608,7 @@ export function ShopSpotlight() {
             ? Array.from({ length: 7 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-36 animate-pulse rounded-[var(--r-md)] border border-[var(--line)] bg-transparent"
+                  className="h-36 animate-pulse rounded-(--r-md) border border-(--line) bg-transparent"
                 />
               ))
             : (data?.recognitions ?? []).map((recognition) => (
@@ -617,7 +617,7 @@ export function ShopSpotlight() {
         </div>
       </section>
 
-      <p className="text-center text-xs italic text-[var(--fg-4)]">{SPOTLIGHT_LABELS.footerNote}</p>
+      <p className="text-center text-xs italic text-(--fg-4)">{SPOTLIGHT_LABELS.footerNote}</p>
     </div>
   );
 }

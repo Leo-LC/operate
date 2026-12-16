@@ -51,26 +51,26 @@ function CheckCell({ label, actual, expected, ok, empty }: { label: string; actu
   if (empty) {
     return (
       <div className="px-4 py-3">
-        <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">{label}</p>
-        <p className="font-mono text-[22px] font-bold leading-tight text-[var(--fg-4)]">—</p>
+        <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">{label}</p>
+        <p className="font-mono text-[22px] font-bold leading-tight text-(--fg-4)">—</p>
       </div>
     );
   }
   return (
     <div className="px-4 py-3">
-      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">{label}</p>
+      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">{label}</p>
       <p className="flex items-baseline gap-1.5">
-        <span className={cn("font-mono text-[22px] font-bold leading-tight tabular-nums", ok ? "text-[var(--fg)]" : "text-[var(--bad)]")}>
+        <span className={cn("font-mono text-[22px] font-bold leading-tight tabular-nums", ok ? "text-(--fg)" : "text-(--bad)")}>
           {actual}
         </span>
-        <span className="text-[13px] text-[var(--fg-4)]">/</span>
-        <span className={cn("font-mono text-[22px] font-bold leading-tight tabular-nums", ok ? "text-[var(--fg)]" : "text-[var(--bad)]")}>
+        <span className="text-[13px] text-(--fg-4)">/</span>
+        <span className={cn("font-mono text-[22px] font-bold leading-tight tabular-nums", ok ? "text-(--fg)" : "text-(--bad)")}>
           {expected}
         </span>
         {ok ? (
-          <CircleCheckIcon className="size-4 shrink-0 text-[var(--good)]" />
+          <CircleCheckIcon className="size-4 shrink-0 text-(--good)" />
         ) : (
-          <AlertTriangleIcon className="size-4 shrink-0 text-[var(--bad)]" />
+          <AlertTriangleIcon className="size-4 shrink-0 text-(--bad)" />
         )}
       </p>
     </div>
@@ -253,7 +253,7 @@ export function PriceCheckPanel({ canSync = true }: Props) {
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2">
-              <TicketIcon className="size-4 text-[var(--accent)]" />
+              <TicketIcon className="size-4 text-(--accent)" />
               Contrôle prix
             </span>
           </CardTitle>
@@ -282,9 +282,9 @@ export function PriceCheckPanel({ canSync = true }: Props) {
             </Button>
           )}
           <div className="ml-auto flex items-center gap-2">
-            {syncError && <span className="max-w-[280px] truncate text-xs text-[var(--bad)]">{syncError}</span>}
+            {syncError && <span className="max-w-[280px] truncate text-xs text-(--bad)">{syncError}</span>}
             {lastStoredAt && (
-              <span className="text-[11px] text-[var(--fg-4)]" title={lastStoredAt}>
+              <span className="text-[11px] text-(--fg-4)" title={lastStoredAt}>
                 Dernière sync {fmtSyncStamp(lastStoredAt)}
               </span>
             )}
@@ -294,20 +294,20 @@ export function PriceCheckPanel({ canSync = true }: Props) {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2Icon className="size-6 animate-spin text-[var(--fg-4)]" />
+          <Loader2Icon className="size-6 animate-spin text-(--fg-4)" />
         </div>
       ) : error ? (
         <Card className="py-10 text-center">
-          <p className="text-sm text-[var(--bad)]">{error}</p>
+          <p className="text-sm text-(--bad)">{error}</p>
           <Button className="mx-auto mt-3" variant="outline" onClick={() => void loadData(date)}>
             Réessayer
           </Button>
         </Card>
       ) : totalReceipts === 0 ? (
         <Card className="items-center gap-2 py-12 text-center">
-          <TicketIcon className="size-7 text-[var(--fg-4)]" />
-          <p className="text-sm font-medium text-[var(--fg)]">Aucun ticket stocké pour le {fmtDayFr(date)}</p>
-          <p className="max-w-md text-xs text-[var(--fg-4)]">
+          <TicketIcon className="size-7 text-(--fg-4)" />
+          <p className="text-sm font-medium text-(--fg)">Aucun ticket stocké pour le {fmtDayFr(date)}</p>
+          <p className="max-w-md text-xs text-(--fg-4)">
             Les reçus sont stockés à chaque sync. Lance une sync pour importer les tickets de cette journée.
           </p>
           {canSync && (
@@ -342,9 +342,9 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                 }}
                 className="cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99]"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3">
+                <div className="flex items-center justify-between gap-2 border-b border-(--line) px-4 py-3">
                   <p
-                    className="flex min-w-0 items-center gap-2 truncate text-[13px] font-semibold leading-none text-[var(--fg)]"
+                    className="flex min-w-0 items-center gap-2 truncate text-[13px] font-semibold leading-none text-(--fg)"
                     style={{ textTransform: "capitalize" }}
                   >
                     <span
@@ -373,17 +373,17 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 divide-x divide-[var(--line)] border-b border-[var(--line)]">
+                <div className="grid grid-cols-2 divide-x divide-(--line) border-b border-(--line)">
                   <CheckCell label="1 Drink = Discount price" actual={stats.drinks} expected={stats.discount} ok={stats.drinks >= stats.discount} empty={stats.checked === 0} />
                   <CheckCell label="No drink = Full price" actual={noDrink} expected={stats.full} ok={noDrink === stats.full} empty={stats.checked === 0} />
                 </div>
 
                 {seenISO && (
                   <CardContent className="px-4 pb-2.5 pt-2">
-                    <p className="text-[10px] text-[var(--fg-4)]">
+                    <p className="text-[10px] text-(--fg-4)">
                       Vu · données de {fmtClock(seenISO)} · {stats.checked > 0 ? `${stats.checked} nouveau${stats.checked > 1 ? "s" : ""}` : "rien de nouveau"}
                     </p>
-                    <p className="text-[10px] text-[var(--fg-4)]">
+                    <p className="text-[10px] text-(--fg-4)">
                       Total jour : {shop.checked} contrôlé{shop.checked > 1 ? "s" : ""}
                       {shop.flagged > 0 ? ` · ${shop.flagged} non conforme${shop.flagged > 1 ? "s" : ""}` : ""}
                     </p>
@@ -405,11 +405,11 @@ export function PriceCheckPanel({ canSync = true }: Props) {
         footer={
           drawerShop ? (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] tabular-nums text-[var(--fg-4)]">
+              <span className="text-[11px] tabular-nums text-(--fg-4)">
                 {drawerShop.receipt_count} ticket{drawerShop.receipt_count > 1 ? "s" : ""}
                 {drawerShop.checked > 0 && ` · ${drawerShop.checked} contrôlé${drawerShop.checked > 1 ? "s" : ""}`}
                 {drawerShop.flagged > 0 && (
-                  <span className="text-[var(--bad)]">
+                  <span className="text-(--bad)">
                     {" "}
                     · {drawerShop.flagged} non conforme{drawerShop.flagged > 1 ? "s" : ""}
                   </span>
@@ -439,7 +439,7 @@ export function PriceCheckPanel({ canSync = true }: Props) {
         }
       >
         {!drawerShop ? null : openReceipts(drawerShop).length === 0 ? (
-          <p className="py-6 text-center text-sm text-[var(--fg-4)]">
+          <p className="py-6 text-center text-sm text-(--fg-4)">
             {onlyFlagged ? "Aucun ticket non conforme." : "Aucun ticket ce jour-là."}
           </p>
         ) : (
@@ -451,8 +451,8 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                 <div
                   key={rowKey}
                   className={cn(
-                    "overflow-hidden rounded-[var(--r-sm)] border",
-                    flagged ? "border-[var(--bad-soft)] bg-[var(--bad-soft)]" : "border-[var(--line)]"
+                    "overflow-hidden rounded-(--r-sm) border",
+                    flagged ? "border-(--bad-soft) bg-(--bad-soft)" : "border-(--line)"
                   )}
                 >
                   {/* Clic → ticket brut intégral (TicketDetailModal, identique
@@ -468,25 +468,25 @@ export function PriceCheckPanel({ canSync = true }: Props) {
                         receipt_number: r.receipt_number,
                       })
                     }
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-[var(--row-hover)]"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-(--row-hover)"
                   >
-                    <span className="mono w-[44px] shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">{r.time}</span>
-                    {flagged && <AlertTriangleIcon className="size-3.5 shrink-0 text-[var(--bad)]" />}
+                    <span className="mono w-[44px] shrink-0 text-[12px] tabular-nums text-(--fg-2)">{r.time}</span>
+                    {flagged && <AlertTriangleIcon className="size-3.5 shrink-0 text-(--bad)" />}
                     {drawerSeen && isNewReceipt(r, drawerSeen) && (
-                      <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent)]">
+                      <span className="shrink-0 rounded-full bg-(--accent-soft) px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-(--accent)">
                         Nouveau
                       </span>
                     )}
-                    <span className="mono min-w-0 flex-1 truncate text-[11px] text-[var(--fg-4)]">{r.receipt_number}</span>
+                    <span className="mono min-w-0 flex-1 truncate text-[11px] text-(--fg-4)">{r.receipt_number}</span>
                     {r.type !== "SALE" && (
-                      <span className="shrink-0 rounded-full bg-[var(--line-2)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-3)]">
+                      <span className="shrink-0 rounded-full bg-(--line-2) px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-(--fg-3)">
                         {r.type === "REFUND" ? "Remb." : "Annulé"}
                       </span>
                     )}
-                    <span className="mono shrink-0 text-[12px] tabular-nums text-[var(--fg-2)]">
+                    <span className="mono shrink-0 text-[12px] tabular-nums text-(--fg-2)">
                       E {r.entries} · D {r.drinks}
                     </span>
-                    <span className="mono w-[64px] shrink-0 text-right text-[11px] tabular-nums text-[var(--fg-4)]">
+                    <span className="mono w-[64px] shrink-0 text-right text-[11px] tabular-nums text-(--fg-4)">
                       {fmtTHBShort(r.total)}
                     </span>
                   </button>

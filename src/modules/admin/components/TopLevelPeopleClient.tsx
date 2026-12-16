@@ -48,10 +48,10 @@ interface DraftPerson {
 }
 
 const INPUT_CLASS =
-  "w-full rounded-[var(--r-sm)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--fg)] outline-none transition-colors focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] disabled:opacity-60";
+  "w-full rounded-(--r-sm) border border-(--line-strong) bg-(--surface) px-3 py-2 text-sm text-(--fg) outline-none transition-colors focus:border-(--accent) focus:ring-1 focus:ring-(--accent) disabled:opacity-60";
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
-  return <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">{children}</span>;
+  return <span className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">{children}</span>;
 }
 
 function emptyDraft(): DraftPerson {
@@ -237,13 +237,13 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
       {loading && !people ? (
         <div className="flex flex-col gap-4" aria-label="Chargement">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+            <div key={i} className="h-28 animate-pulse rounded-(--r-lg) border border-(--line) bg-(--surface-2)" />
           ))}
         </div>
       ) : error ? (
-        <Card className="gap-3 border-[var(--bad)] bg-[var(--bad-soft)]">
+        <Card className="gap-3 border-(--bad) bg-(--bad-soft)">
           <CardTitle>Chargement impossible</CardTitle>
-          <CardDescription className="text-[var(--bad)]">{error}</CardDescription>
+          <CardDescription className="text-(--bad)">{error}</CardDescription>
           <Button variant="secondary" className="w-fit" onClick={() => void load()}>Réessayer</Button>
         </Card>
       ) : (
@@ -253,7 +253,7 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
               key={person.id}
               role="button"
               tabIndex={0}
-              className="dir-panel cursor-pointer text-left outline-none transition-colors hover:border-[var(--line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="dir-panel cursor-pointer text-left outline-none transition-colors hover:border-(--line-strong) focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
               onClick={() => openEdit(person)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -264,31 +264,31 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
             >
               <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
                 <div className="min-w-0">
-                  <h3 className="text-[15px] font-semibold text-[var(--fg)]">{person.name}</h3>
-                  <p className="mt-1 text-[13px] text-[var(--fg-3)]">
+                  <h3 className="text-[15px] font-semibold text-(--fg)">{person.name}</h3>
+                  <p className="mt-1 text-[13px] text-(--fg-3)">
                     {person.shops.length === 0 ? "Tous les shops" : person.shops.map((s) => shortName(s.locationName)).join(" · ")}
                   </p>
                 </div>
-                <span className="shrink-0 text-[11px] text-[var(--fg-4)]">
+                <span className="shrink-0 text-[11px] text-(--fg-4)">
                   {person.documentsCount > 0 ? `${person.documentsCount} document${person.documentsCount > 1 ? "s" : ""}` : "Aucun document"}
                 </span>
               </div>
 
               {person.bankAccounts.length > 0 && (
-                <div className="flex flex-col gap-2 border-t border-[var(--line-2)] pt-3">
+                <div className="flex flex-col gap-2 border-t border-(--line-2) pt-3">
                   {person.bankAccounts.map((account, index) => {
                     const formatted = account.accountNumber ? formatThaiBankAccount(account.accountNumber, account.bank) : "";
                     return (
-                      <div key={account.id ?? index} className="flex items-center justify-between gap-4 rounded-[var(--r-sm)] bg-[var(--surface-2)] px-3.5 py-2.5">
+                      <div key={account.id ?? index} className="flex items-center justify-between gap-4 rounded-(--r-sm) bg-(--surface-2) px-3.5 py-2.5">
                         <div className="min-w-0">
-                          <p className="text-[13px] font-medium text-[var(--fg)]">{account.bank}</p>
-                          <p className="mt-0.5 font-mono text-[12px] tabular-nums text-[var(--fg-3)]">
+                          <p className="text-[13px] font-medium text-(--fg)">{account.bank}</p>
+                          <p className="mt-0.5 font-mono text-[12px] tabular-nums text-(--fg-3)">
                             {[formatted, account.holderName].filter(Boolean).join(" · ") || "—"}
                           </p>
                         </div>
                         <button
                           type="button"
-                          className="shrink-0 cursor-pointer rounded-[var(--r-sm)] p-1.5 text-[var(--fg-4)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+                          className="shrink-0 cursor-pointer rounded-(--r-sm) p-1.5 text-(--fg-4) transition-colors hover:bg-(--surface) hover:text-(--fg)"
                           aria-label={`Copier les détails bancaires de ${account.bank}`}
                           title="Copier les détails bancaires"
                           onClick={(e) => {
@@ -342,10 +342,10 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                 type="button"
                 onClick={setAllShops}
                 aria-pressed={allShops}
-                className={`inline-flex h-7 cursor-pointer items-center rounded-[var(--r-pill)] border px-3 text-[12px] transition-colors ${
+                className={`inline-flex h-7 cursor-pointer items-center rounded-(--r-pill) border px-3 text-[12px] transition-colors ${
                   allShops
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]"
-                    : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--fg-3)] hover:text-[var(--fg)]"
+                    ? "border-(--accent) bg-(--accent-soft) font-semibold text-(--accent-text)"
+                    : "border-(--line-strong) bg-(--surface) text-(--fg-3) hover:text-(--fg)"
                 }`}
               >
                 Tous les shops
@@ -358,10 +358,10 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                     type="button"
                     onClick={() => toggleShop(loc.id)}
                     aria-pressed={active}
-                    className={`inline-flex h-7 cursor-pointer items-center rounded-[var(--r-pill)] border px-3 text-[12px] transition-colors ${
+                    className={`inline-flex h-7 cursor-pointer items-center rounded-(--r-pill) border px-3 text-[12px] transition-colors ${
                       active
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]"
-                        : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--fg-3)] hover:text-[var(--fg)]"
+                        ? "border-(--accent) bg-(--accent-soft) font-semibold text-(--accent-text)"
+                        : "border-(--line-strong) bg-(--surface) text-(--fg-3) hover:text-(--fg)"
                     }`}
                   >
                     {shortName(loc.name)}
@@ -379,12 +379,12 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
                 Ajouter un compte
               </Button>
             </div>
-            {draft.banks.length === 0 && <p className="text-[12px] text-[var(--fg-4)]">Aucun compte.</p>}
+            {draft.banks.length === 0 && <p className="text-[12px] text-(--fg-4)">Aucun compte.</p>}
             {draft.banks.map((bank, index) => (
-              <div key={index} className="flex flex-col gap-2 rounded-[var(--r-sm)] bg-[var(--surface-2)] p-3">
+              <div key={index} className="flex flex-col gap-2 rounded-(--r-sm) bg-(--surface-2) p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-[var(--fg-3)]">Compte {index + 1}</span>
-                  <button type="button" onClick={() => removeBank(index)} className="text-[var(--fg-4)] hover:text-[var(--bad)]" aria-label="Supprimer ce compte">
+                  <span className="text-[11px] font-medium text-(--fg-3)">Compte {index + 1}</span>
+                  <button type="button" onClick={() => removeBank(index)} className="text-(--fg-4) hover:text-(--bad)" aria-label="Supprimer ce compte">
                     <Trash2Icon className="size-3.5" />
                   </button>
                 </div>
@@ -423,10 +423,10 @@ export function TopLevelPeopleClient({ locations }: { locations: AdminLocation[]
             ))}
           </div>
 
-          {formError && <p className="text-[12px] text-[var(--bad)]">{formError}</p>}
+          {formError && <p className="text-[12px] text-(--bad)">{formError}</p>}
 
           {editingId && docsBase && (
-            <div className="border-t border-[var(--line)] pt-4">
+            <div className="border-t border-(--line) pt-4">
               <EmployeeDocumentsSection
                 employeeId={editingId}
                 apiBase={docsBase}

@@ -29,7 +29,7 @@ export type PaymentDonutDatum = {
 export function PaymentDonut({ data, height = 190 }: { data: PaymentDonutDatum[]; height?: number }) {
   const total = data.reduce((s, d) => s + d.value, 0);
   if (total === 0) {
-    return <div className="py-6 text-center text-sm text-[var(--fg-4)]">No data</div>;
+    return <div className="py-6 text-center text-sm text-(--fg-4)">No data</div>;
   }
   const arcs = data.filter((d) => d.value > 0);
   // Ring proportions from the canonical 190px design (inner 62 / outer 88).
@@ -71,9 +71,9 @@ export function PaymentDonut({ data, height = 190 }: { data: PaymentDonutDatum[]
                   if (!active || !payload?.[0]) return null;
                   const d = payload[0].payload as PaymentDonutDatum;
                   return (
-                    <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-md">
-                      <div className="text-xs font-medium text-[var(--fg)]">{d.label}</div>
-                      <div className="font-mono text-xs tabular-nums text-[var(--fg-2)]">
+                    <div className="rounded-md border border-(--line) bg-(--surface) px-3 py-2 shadow-md">
+                      <div className="text-xs font-medium text-(--fg)">{d.label}</div>
+                      <div className="font-mono text-xs tabular-nums text-(--fg-2)">
                         {fmtTHB(d.value)} · {fmtPct(d.value, total)}
                       </div>
                     </div>
@@ -97,8 +97,8 @@ export function PaymentDonut({ data, height = 190 }: { data: PaymentDonutDatum[]
           </svg>
         )}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Total</span>
-          <span className="font-mono text-sm font-semibold tabular-nums text-[var(--fg)]">{fmtTHB(total)}</span>
+          <span className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Total</span>
+          <span className="font-mono text-sm font-semibold tabular-nums text-(--fg)">{fmtTHB(total)}</span>
         </div>
       </div>
 
@@ -108,14 +108,14 @@ export function PaymentDonut({ data, height = 190 }: { data: PaymentDonutDatum[]
       <div className="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-3 gap-y-1.5">
         {data.map((d) => (
           <React.Fragment key={d.label}>
-            <span className="flex min-w-0 items-center gap-2 text-xs text-[var(--fg-3)]">
+            <span className="flex min-w-0 items-center gap-2 text-xs text-(--fg-3)">
               <span className="size-2 shrink-0 rounded-full" style={{ background: d.color }} aria-hidden="true" />
               {d.label}
             </span>
-            <span className="whitespace-nowrap font-mono text-xs tabular-nums text-[var(--fg-2)]">
+            <span className="whitespace-nowrap font-mono text-xs tabular-nums text-(--fg-2)">
               {fmtTHB(d.value)}
             </span>
-            <span className="w-11 whitespace-nowrap text-right font-mono text-[10px] tabular-nums text-[var(--fg-4)]">
+            <span className="w-11 whitespace-nowrap text-right font-mono text-[10px] tabular-nums text-(--fg-4)">
               {fmtPct(d.value, total)}
             </span>
           </React.Fragment>

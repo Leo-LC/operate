@@ -111,13 +111,13 @@ export function SettingsClient({ initialGlobal }: Props) {
                     title={`Choose ${label} color`}
                     aria-label={`Choose ${label} color`}
                     aria-expanded={openKey === key}
-                    className="h-8 w-12 shrink-0 rounded-[var(--r-sm)] border border-[var(--line)] transition-transform hover:scale-105"
+                    className="h-8 w-12 shrink-0 rounded-(--r-sm) border border-(--line) transition-transform hover:scale-105"
                     style={{ background: hex, boxShadow: "var(--shadow-1)" }}
                   />
                   <span className="w-36">
                     {label}
                     {customized && (
-                      <span className="ml-2 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]">
+                      <span className="ml-2 rounded-full bg-(--accent-soft) px-1.5 py-0.5 text-[10px] font-medium text-(--accent)">
                         custom
                       </span>
                     )}
@@ -138,7 +138,7 @@ export function SettingsClient({ initialGlobal }: Props) {
                     }}
                     placeholder="#rrggbb"
                     aria-label={`${label} hex color`}
-                    className="h-8 w-24 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--bg)] px-2 font-mono text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+                    className="h-8 w-24 rounded-(--r-sm) border border-(--line) bg-(--bg) px-2 font-mono text-xs text-(--fg) outline-none focus:border-(--accent)"
                   />
 
                   {openKey === key && (
@@ -149,7 +149,7 @@ export function SettingsClient({ initialGlobal }: Props) {
                         aria-hidden
                       />
                       <div
-                        className="absolute left-0 top-10 z-50 w-64 rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] p-3"
+                        className="absolute left-0 top-10 z-50 w-64 rounded-(--r-md) border border-(--line) bg-(--surface) p-3"
                         style={{ boxShadow: "var(--shadow-2)" }}
                         role="dialog"
                         aria-label={`${label} color picker`}
@@ -162,7 +162,7 @@ export function SettingsClient({ initialGlobal }: Props) {
                               title={p}
                               aria-label={`Use ${p}`}
                               onClick={() => setColors((prev) => ({ ...prev, [key]: p }))}
-                              className="h-7 rounded-[var(--r-sm)] border transition-transform hover:scale-110"
+                              className="h-7 rounded-(--r-sm) border transition-transform hover:scale-110"
                               style={{
                                 background: p,
                                 borderColor: hex.toLowerCase() === p ? "var(--accent)" : "var(--line)",
@@ -172,7 +172,7 @@ export function SettingsClient({ initialGlobal }: Props) {
                           ))}
                         </div>
                         <label
-                          className="mt-2.5 flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[var(--r-sm)] border border-dashed border-[var(--line-strong)] text-[13px] text-[var(--fg-3)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+                          className="mt-2.5 flex h-9 cursor-pointer items-center justify-center gap-2 rounded-(--r-sm) border border-dashed border-(--line-strong) text-[13px] text-(--fg-3) transition-colors hover:bg-(--row-hover) hover:text-(--fg)"
                         >
                           Custom color…
                           <input

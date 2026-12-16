@@ -199,7 +199,7 @@ export function PageNotes() {
               color: note.resolved ? "var(--good-muted)" : "var(--fg-mute)",
               cursor: "pointer",
             }}
-            className="hover:!bg-[var(--row-hover)]"
+            className="hover:bg-(--row-hover)!"
           >
             {note.resolved ? <RotateCcwIcon size={13} /> : <CheckIcon size={13} />}
           </button>
@@ -218,7 +218,7 @@ export function PageNotes() {
               color: "var(--fg-mute)",
               cursor: "pointer",
             }}
-            className="hover:!bg-[var(--row-hover)] hover:!text-[var(--bad)]"
+            className="hover:bg-(--row-hover)! hover:text-(--bad)!"
           >
             <Trash2Icon size={13} />
           </button>
@@ -308,7 +308,7 @@ export function PageNotes() {
           zIndex: 40,
           boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
         }}
-        className="hover:!opacity-90"
+        className="hover:opacity-90!"
       >
         <StickyNoteIcon size={17} strokeWidth={1.75} />
         {activeCount > 0 && (
@@ -474,7 +474,7 @@ export function PageNotes() {
                     cursor: "pointer",
                     padding: "4px 0",
                   }}
-                  className="hover:!text-[var(--fg-3)]"
+                  className="hover:text-(--fg-3)!"
                 >
                   {showResolved ? "▾" : "▸"} Done ({resolved.length})
                 </button>
@@ -499,7 +499,7 @@ export function PageNotes() {
                     href={path}
                     onClick={() => setOpen(false)}
                     title={path}
-                    className="hover:!text-[var(--fg)]"
+                    className="hover:text-(--fg)!"
                     style={{
                       fontSize: 12,
                       fontWeight: 600,

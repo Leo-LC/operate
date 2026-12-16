@@ -85,7 +85,7 @@ interface AccountingData {
 function MoneyBar({ value, max, color }: { value: number; max: number; color: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line-2)]">
+    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--line-2)">
       <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
     </div>
   );
@@ -95,12 +95,12 @@ function LoadingView() {
   return (
     <div className="grid gap-4" aria-label="Chargement des chiffres">
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="h-32 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
-        <div className="h-32 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+        <div className="h-32 animate-pulse rounded-(--r-lg) border border-(--line) bg-(--surface-2)" />
+        <div className="h-32 animate-pulse rounded-(--r-lg) border border-(--line) bg-(--surface-2)" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="h-64 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
-        <div className="h-64 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+        <div className="h-64 animate-pulse rounded-(--r-lg) border border-(--line) bg-(--surface-2)" />
+        <div className="h-64 animate-pulse rounded-(--r-lg) border border-(--line) bg-(--surface-2)" />
       </div>
     </div>
   );
@@ -214,9 +214,9 @@ export function DirectionOverview() {
   }
   if (!data && error) {
     return (
-      <Card className="gap-3 border-[var(--bad)] bg-[var(--bad-soft)]">
+      <Card className="gap-3 border-(--bad) bg-(--bad-soft)">
         <CardTitle>Les chiffres ne sont pas disponibles</CardTitle>
-        <CardDescription className="text-[var(--bad)]">{error}</CardDescription>
+        <CardDescription className="text-(--bad)">{error}</CardDescription>
         <Button variant="secondary" className="w-fit" onClick={() => void load()}>Réessayer</Button>
       </Card>
     );
@@ -276,7 +276,7 @@ export function DirectionOverview() {
       {/* Snapshot instantané + fetch frais en arrière-plan : la bannière dit
           que ce qui est affiché peut être légèrement en retard. */}
       {updating && (
-        <p className="flex items-center gap-2 text-[12px] text-[var(--fg-3)]" role="status">
+        <p className="flex items-center gap-2 text-[12px] text-(--fg-3)" role="status">
           <RefreshCwIcon className="size-3.5 animate-spin" aria-hidden />
           Données de la dernière consultation — mise à jour en cours…
         </p>
@@ -331,17 +331,17 @@ export function DirectionOverview() {
           <h3 className="dir-panel-title">Répartition des ventes</h3>
           <div className="flex flex-col gap-3">
             {moneyInRows.length === 0 ? (
-              <p className="py-4 text-center text-sm text-[var(--fg-4)]">Pas de chiffre d’affaires</p>
+              <p className="py-4 text-center text-sm text-(--fg-4)">Pas de chiffre d’affaires</p>
             ) : (
               moneyInRows.map((r) => (
                 <div key={r.label} className="flex items-center gap-3">
-                  <span className="w-16 text-xs text-[var(--fg-3)]">{r.label}</span>
+                  <span className="w-16 text-xs text-(--fg-3)">{r.label}</span>
                   <MoneyBar value={r.value} max={moneyInMax} color={r.color} />
                   <span className="w-20 text-right font-mono text-xs tabular-nums">{fmtMoney(r.value)}</span>
                 </div>
               ))
             )}
-            <div className="flex justify-between border-t border-[var(--line)] pt-3 text-xs font-semibold">
+            <div className="flex justify-between border-t border-(--line) pt-3 text-xs font-semibold">
               <span>Total ventes</span>
               <span className="font-mono">{fmtMoney(o.revenue)}</span>
             </div>
@@ -352,28 +352,28 @@ export function DirectionOverview() {
           <h3 className="dir-panel-title">Dépenses, par poste</h3>
           <div className="flex flex-col">
             <div className="flex items-center justify-between gap-4 py-2.5">
-              <span className="text-[12px] text-[var(--fg-2)]">Exploitation (caisse + banque)</span>
+              <span className="text-[12px] text-(--fg-2)">Exploitation (caisse + banque)</span>
               <span className="font-mono text-[13px] font-semibold tabular-nums">{fmtMoney(depensesExploitation)}</span>
             </div>
-            <div className="flex items-center justify-between gap-4 border-t border-[var(--line)] py-2.5">
-              <span className="text-[12px] text-[var(--fg-2)]">Salaires &amp; RH</span>
+            <div className="flex items-center justify-between gap-4 border-t border-(--line) py-2.5">
+              <span className="text-[12px] text-(--fg-2)">Salaires &amp; RH</span>
               <span className="font-mono text-[13px] font-semibold tabular-nums">{fmtMoney(chargesRH)}</span>
             </div>
-            <div className="flex items-center justify-between gap-4 border-t border-[var(--line)] py-2.5">
-              <span className="text-[12px] text-[var(--fg-2)]">Charges fixes mensuelles</span>
+            <div className="flex items-center justify-between gap-4 border-t border-(--line) py-2.5">
+              <span className="text-[12px] text-(--fg-2)">Charges fixes mensuelles</span>
               <span className="font-mono text-[13px] font-semibold tabular-nums">{fmtMoney(fixedTotal)}</span>
             </div>
             {fixedCategories.length > 0 && (
-              <div className="rounded-[var(--r-sm)] bg-[var(--surface-2)] px-3 py-2">
+              <div className="rounded-(--r-sm) bg-(--surface-2) px-3 py-2">
                 {fixedCategories.map((c) => (
                   <div key={c.key} className="flex items-center justify-between gap-4 py-1.5 text-[12px]">
-                    <span className="text-[var(--fg-3)]">{c.label}</span>
+                    <span className="text-(--fg-3)">{c.label}</span>
                     <span className="font-mono tabular-nums">{fmtMoney(c.amount)}</span>
                   </div>
                 ))}
               </div>
             )}
-            <div className="flex items-center justify-between gap-4 border-t border-[var(--line)] py-2.5 text-[12px] font-semibold">
+            <div className="flex items-center justify-between gap-4 border-t border-(--line) py-2.5 text-[12px] font-semibold">
               <span>Total dépenses</span>
               <span className="font-mono tabular-nums">{fmtMoney(depensesTotal)}</span>
             </div>
@@ -387,7 +387,7 @@ export function DirectionOverview() {
         <div className="ui-table-scroll">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[var(--line)] text-left text-xs text-[var(--fg-4)]">
+              <tr className="border-b border-(--line) text-left text-xs text-(--fg-4)">
                 <th className="py-2 font-medium">Boutique</th>
                 <th className="py-2 text-right font-medium">Ventes</th>
                 <th className="py-2 text-right font-medium">Dépenses</th>
@@ -399,7 +399,7 @@ export function DirectionOverview() {
                 const safe = statusByShop.get(s.locationId);
                 const colorKey = shopColorKeyForOption(s.locationName, s.locationId);
                 return (
-                  <tr key={s.locationId} className="border-b border-[var(--line-2)] last:border-0">
+                  <tr key={s.locationId} className="border-b border-(--line-2) last:border-0">
                     <td className="py-2.5 font-medium">
                       <span className="inline-flex items-center gap-2">
                         {colorKey && (
@@ -412,7 +412,7 @@ export function DirectionOverview() {
                     <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(s._depenses)}</td>
                     <td className="py-2.5 text-right font-mono tabular-nums">
                       {safe?.cashSafe === null || safe?.cashSafe === undefined
-                        ? <span className="text-[var(--fg-3)]">Non renseigné</span>
+                        ? <span className="text-(--fg-3)">Non renseigné</span>
                         : fmtMoney(safe.cashSafe)}
                     </td>
                   </tr>
@@ -420,12 +420,12 @@ export function DirectionOverview() {
               })}
             </tbody>
             <tfoot>
-              <tr className="border-t-2 border-[var(--line)] text-[13px] font-semibold">
+              <tr className="border-t-2 border-(--line) text-[13px] font-semibold">
                 <td className="py-2.5">Total</td>
                 <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(totals.ventes)}</td>
                 <td className="py-2.5 text-right font-mono tabular-nums">{fmtMoney(totals.depenses)}</td>
                 <td className="py-2.5 text-right font-mono tabular-nums">
-                  {safeTotal === null ? <span className="font-normal text-[var(--fg-3)]">—</span> : fmtMoney(safeTotal)}
+                  {safeTotal === null ? <span className="font-normal text-(--fg-3)">—</span> : fmtMoney(safeTotal)}
                 </td>
               </tr>
             </tfoot>

@@ -45,8 +45,8 @@ export function LoyverseModuleClient() {
         {activeTab === "reco" && <ReconciliationPanel />}
         {activeTab === "unmapped" && <UnmappedPanel key={`unm-${date}-${refreshKey}`} date={date} />}
         {activeTab === "debug" && (
-          <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] p-4">
-            <p className="mb-4 text-xs text-[var(--fg-4)]">
+          <div className="rounded-(--r-md) border border-(--line) bg-(--surface) p-4">
+            <p className="mb-4 text-xs text-(--fg-4)">
               Merged legacy sandbox — API Explorer, Mapping Preview, Store Mapping, Demo Report. Kept for debugging.
             </p>
             <LoyverseSandboxClient />

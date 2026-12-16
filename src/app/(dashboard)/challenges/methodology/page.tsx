@@ -20,7 +20,7 @@ function SourceBadge({ source }: { source: MetricSource }) {
   const badge = SOURCE_BADGES[source];
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg-2)] px-2 py-0.5 text-[10px] font-semibold text-[var(--fg-2)]"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-(--line) bg-(--bg-2) px-2 py-0.5 text-[10px] font-semibold text-(--fg-2)"
       title={`Data source: ${badge.label}`}
     >
       <span className="size-1.5 shrink-0 rounded-full" style={{ background: badge.dot }} aria-hidden />
@@ -33,8 +33,8 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <h2 className="text-sm font-semibold text-[var(--fg)]">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-xs text-[var(--fg-4)]">{subtitle}</p>}
+        <h2 className="text-sm font-semibold text-(--fg)">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-xs text-(--fg-4)">{subtitle}</p>}
       </div>
       {children}
     </div>
@@ -45,15 +45,15 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline gap-2.5">
-      <span className="w-28 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-4)]">{label}</span>
-      <span className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--fg-2)]">{children}</span>
+      <span className="w-28 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-(--fg-4)">{label}</span>
+      <span className="min-w-0 flex-1 text-xs leading-relaxed text-(--fg-2)">{children}</span>
     </div>
   );
 }
 
 function Code({ children }: { children: React.ReactNode }) {
   return (
-    <code className="rounded bg-[var(--bg-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg)]">
+    <code className="rounded bg-(--bg-2) px-1.5 py-0.5 font-mono text-[11px] text-(--fg)">
       {children}
     </code>
   );
@@ -73,21 +73,21 @@ function MetricCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--line)] px-4 py-2.5">
+    <div className="rounded-(--r-md) border border-(--line) bg-(--surface) overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-(--line) px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-[var(--fg)]">{title}</span>
+          <span className="text-sm font-medium text-(--fg)">{title}</span>
           {sources.map((s) => (
             <SourceBadge key={s} source={s} />
           ))}
         </div>
         <div className="flex items-center gap-2">
           {gated && (
-            <span className="rounded-[var(--r-sm)] bg-[var(--bronze-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--bronze-2)]">
+            <span className="rounded-(--r-sm) bg-(--bronze-soft) px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-(--bronze-2)">
               {CHALLENGE_LABELS.gatedBadge}
             </span>
           )}
-          <span className="font-mono text-xs tabular-nums text-[var(--good)]">{bonus}</span>
+          <span className="font-mono text-xs tabular-nums text-(--good)">{bonus}</span>
         </div>
       </div>
       <div className="flex flex-col gap-2.5 px-4 py-3">{children}</div>
@@ -98,7 +98,7 @@ function MetricCard({
 /** Muted note at the bottom of a card — exceptions, history, edge cases. */
 function Note({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-[var(--r-sm)] bg-[var(--bg-2)]/60 px-3 py-2 text-[11px] leading-relaxed text-[var(--fg-3)]">
+    <p className="rounded-(--r-sm) bg-(--bg-2)/60 px-3 py-2 text-[11px] leading-relaxed text-(--fg-3)">
       {children}
     </p>
   );
@@ -110,10 +110,10 @@ export default async function MethodologyPage() {
 
   return (
     <div className="flex flex-col gap-8 max-w-3xl">
-      <p className="text-sm leading-relaxed text-[var(--fg-3)]">
+      <p className="text-sm leading-relaxed text-(--fg-3)">
         How every bonus is computed. Each card shows where the data comes from, the target to hit and
         what happens to the bonus. Rules below apply from{" "}
-        <span className="font-semibold text-[var(--fg-2)]">December 2026</span> — differences for
+        <span className="font-semibold text-(--fg-2)">December 2026</span> — differences for
         earlier months are marked under each card.
       </p>
 
@@ -130,7 +130,7 @@ export default async function MethodologyPage() {
             {" "}— the shop&apos;s full revenue for the month, VAT included (the VAT field is never added again).
           </Line>
           <Line label="Targets per shop">
-            <span className="font-mono text-xs text-[var(--fg-2)]">
+            <span className="font-mono text-xs text-(--fg-2)">
               Samui / Ekkamai / Silom / Laguna: 1,200,000 ฿ &nbsp;·&nbsp;
               Pattaya / Chiang Mai: 900,000 ฿ &nbsp;·&nbsp;
               Karon: 1,000,000 ฿ &nbsp;·&nbsp;
@@ -158,7 +158,7 @@ export default async function MethodologyPage() {
             Merchandise share of sales: <Code>sales_goodies_net / total sales</Code>
           </Line>
           <Line label="Bonus tiers">
-            <span className="font-mono text-xs text-[var(--fg-2)]">
+            <span className="font-mono text-xs text-(--fg-2)">
               ≥ 7% → 1,500 ฿ &nbsp;·&nbsp; ≥ 8% → 3,000 ฿ &nbsp;·&nbsp; ≥ 9% → 5,000 ฿
             </span>
           </Line>
@@ -176,7 +176,7 @@ export default async function MethodologyPage() {
             Animal food sold per 100 visitors, counted over the whole month from the Loyverse counters.
           </Line>
           <Line label="Bonus tiers">
-            <span className="font-mono text-xs text-[var(--fg-2)]">
+            <span className="font-mono text-xs text-(--fg-2)">
               45 per 100 → 1,000 ฿ &nbsp;·&nbsp; 55 per 100 → 1,750 ฿ &nbsp;·&nbsp; 65 per 100 → 2,500 ฿
             </span>
             {" "}— the best tier reached sets the bonus (no stacking).
@@ -228,7 +228,7 @@ export default async function MethodologyPage() {
         title="Display adjustments — print only"
         subtitle="Owner-only. Fix a wrong number for the printed PDF without touching any real data."
       >
-        <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 flex flex-col gap-2.5">
+        <div className="rounded-(--r-md) border border-(--line) bg-(--surface) px-4 py-3 flex flex-col gap-2.5">
           <Line label="What it does">
             Replaces the displayed value on the card and the printed PDF. Statuses and bonuses are
             then recomputed from the adjusted value with the same rules — including sales-target gating.
@@ -249,7 +249,7 @@ export default async function MethodologyPage() {
         title="How shops are matched across systems"
         subtitle="Loyverse, accounting and Google reviews each name shops differently — one table bridges them."
       >
-        <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 flex flex-col gap-2.5">
+        <div className="rounded-(--r-md) border border-(--line) bg-(--surface) px-4 py-3 flex flex-col gap-2.5">
           <Line label="The problem">
             The accounting import stores an internal shop ID (a UUID), while Google reviews use a
             Business Profile path such as <Code>accounts/123/locations/456</Code>. A shop has a
@@ -267,7 +267,7 @@ export default async function MethodologyPage() {
 
       {/* Rules history */}
       <Section title="Rules history" subtitle="Older months are always computed with the rules that applied at the time.">
-        <div className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 flex flex-col gap-2.5">
+        <div className="rounded-(--r-md) border border-(--line) bg-(--surface) px-4 py-3 flex flex-col gap-2.5">
           <Line label="From Nov 2026">
             Merch bonus scaled by sales-target achievement (see above).
           </Line>

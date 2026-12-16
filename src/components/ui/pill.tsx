@@ -5,23 +5,23 @@ export type PillTone = "neutral" | "bronze" | "good" | "warn" | "bad" | "info" |
 type PillSize = "sm" | "md"
 
 const TONE_STYLES: Record<PillTone, string> = {
-  neutral: "bg-[var(--surface-2)] text-[var(--fg-3)] border-[var(--line)]",
-  bronze:  "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--line)]",
-  good:    "bg-[var(--good-soft)] text-[var(--good)] border border-[var(--good)]/20",
-  warn:    "bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/20",
-  bad:     "bg-[var(--bad-soft)] text-[var(--bad)] border border-[var(--bad)]/20",
-  info:    "bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/20",
-  outline: "bg-transparent text-[var(--fg-3)] border-[var(--line-strong)]",
+  neutral: "bg-(--surface-2) text-(--fg-3) border-(--line)",
+  bronze:  "bg-(--accent-soft) text-(--accent) border border-(--line)",
+  good:    "bg-(--good-soft) text-(--good) border border-(--good)/20",
+  warn:    "bg-(--warn-soft) text-(--warn) border border-(--warn)/20",
+  bad:     "bg-(--bad-soft) text-(--bad) border border-(--bad)/20",
+  info:    "bg-(--info-soft) text-(--info) border border-(--info)/20",
+  outline: "bg-transparent text-(--fg-3) border-(--line-strong)",
 }
 
 const DOT_COLORS: Record<PillTone, string> = {
-  neutral: "bg-[var(--fg-4)]",
-  bronze:  "bg-[var(--accent)]",
-  good:    "bg-[var(--good)]",
-  warn:    "bg-[var(--warn)]",
-  bad:     "bg-[var(--bad)]",
-  info:    "bg-[var(--info)]",
-  outline: "bg-[var(--fg-4)]",
+  neutral: "bg-(--fg-4)",
+  bronze:  "bg-(--accent)",
+  good:    "bg-(--good)",
+  warn:    "bg-(--warn)",
+  bad:     "bg-(--bad)",
+  info:    "bg-(--info)",
+  outline: "bg-(--fg-4)",
 }
 
 interface PillProps extends React.ComponentProps<"span"> {
@@ -42,7 +42,7 @@ export function Pill({
     <span
       className={cn(
         "inline-flex items-center gap-1 border font-medium whitespace-nowrap",
-        "rounded-[var(--r-pill)]",
+        "rounded-(--r-pill)",
         size === "sm"
           ? "h-[18px] px-[6px] text-[11px]"
           : "h-[22px] px-[8px] text-[12px]",

@@ -95,27 +95,27 @@ function rowStatus(state: TeamRowState, metric: TeamMetricRow, loc: LocationOver
 function StatusPill({ status, closed = false }: { status: RowStatus; closed?: boolean }) {
   if (status === "met") {
     return (
-      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--good-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--good)]">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-(--good-soft) px-2.5 py-0.5 text-[11.5px] font-semibold text-(--good)">
         <span aria-hidden="true">✓</span> Target met
       </span>
     );
   }
   if (status === "almost") {
     return closed ? <MissedPill /> : (
-      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--warn-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--warn)]">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-(--warn-soft) px-2.5 py-0.5 text-[11.5px] font-semibold text-(--warn)">
         <span aria-hidden="true">↗</span> Almost there
       </span>
     );
   }
   if (status === "progress") {
     return closed ? <MissedPill /> : (
-      <span className="inline-flex whitespace-nowrap rounded-full bg-[var(--bg-2)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--fg-3)]">
+      <span className="inline-flex whitespace-nowrap rounded-full bg-(--bg-2) px-2.5 py-0.5 text-[11.5px] font-semibold text-(--fg-3)">
         In progress
       </span>
     );
   }
   return (
-    <span className="inline-flex whitespace-nowrap rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--fg-4)]">
+    <span className="inline-flex whitespace-nowrap rounded-full border border-(--line) px-2.5 py-0.5 text-[11.5px] font-semibold text-(--fg-4)">
       No data
     </span>
   );
@@ -123,7 +123,7 @@ function StatusPill({ status, closed = false }: { status: RowStatus; closed?: bo
 
 function MissedPill() {
   return (
-    <span className="inline-flex whitespace-nowrap rounded-full bg-[var(--bg-2)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--fg-3)]">
+    <span className="inline-flex whitespace-nowrap rounded-full bg-(--bg-2) px-2.5 py-0.5 text-[11.5px] font-semibold text-(--fg-3)">
       Missed
     </span>
   );
@@ -175,12 +175,12 @@ function onTrackFor(month: string, threshold: number | null) {
 }
 
 function SkeletonBlock({ className }: { className: string }) {
-  return <div className={`animate-pulse rounded bg-[var(--bg-2)] ${className}`} />;
+  return <div className={`animate-pulse rounded bg-(--bg-2) ${className}`} />;
 }
 
 function LoadingDashboard() {
   return (
-    <article className="flex flex-col gap-5 rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] p-5">
+    <article className="flex flex-col gap-5 rounded-(--r-lg) border border-(--line) bg-(--surface) p-5">
       <div className="flex items-start justify-between">
         <div className="flex flex-col gap-1.5">
           <SkeletonBlock className="h-3 w-32" />
@@ -189,10 +189,10 @@ function LoadingDashboard() {
         <SkeletonBlock className="h-4 w-36" />
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <SkeletonBlock className="h-36 rounded-[var(--r-lg)]" />
-        <SkeletonBlock className="h-36 rounded-[var(--r-lg)]" />
+        <SkeletonBlock className="h-36 rounded-(--r-lg)" />
+        <SkeletonBlock className="h-36 rounded-(--r-lg)" />
       </div>
-      <SkeletonBlock className="h-64 rounded-[var(--r-lg)]" />
+      <SkeletonBlock className="h-64 rounded-(--r-lg)" />
     </article>
   );
 }
@@ -303,11 +303,11 @@ export function TeamLocationDashboard({
   })();
 
   return (
-    <article className="flex flex-col gap-6 rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 md:p-6">
+    <article className="flex flex-col gap-6 rounded-(--r-lg) border border-(--line) bg-(--surface) p-5 md:p-6">
       {/* ---- Header band ---- */}
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--fg-3)]">
+          <p className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-(--fg-3)">
             <span
               className="shop-dot"
               style={shopColorStyle(shopColorKeyForOption(loc.locationTitle)) ?? undefined}
@@ -315,15 +315,15 @@ export function TeamLocationDashboard({
             />
             {name}
           </p>
-          <h2 className="mt-1 text-[22px] font-semibold leading-tight tracking-tight text-[var(--fg)]">
+          <h2 className="mt-1 text-[22px] font-semibold leading-tight tracking-tight text-(--fg)">
             {monthName(monthKey)} challenges
           </h2>
-          <p className="mt-0.5 text-[13px] text-[var(--fg-3)]">Your progress. Your next steps.</p>
+          <p className="mt-0.5 text-[13px] text-(--fg-3)">Your progress. Your next steps.</p>
         </div>
-        <div className="text-right text-[12px] leading-relaxed text-[var(--fg-4)]">
+        <div className="text-right text-[12px] leading-relaxed text-(--fg-4)">
           {inProgress ? (
-            <p className="flex items-center justify-end gap-1.5 font-medium text-[var(--fg-2)]">
-              <span className="inline-block size-1.5 rounded-full bg-[var(--good)]" aria-hidden="true" />
+            <p className="flex items-center justify-end gap-1.5 font-medium text-(--fg-2)">
+              <span className="inline-block size-1.5 rounded-full bg-(--good)" aria-hidden="true" />
               Month in progress
             </p>
           ) : (
@@ -336,40 +336,40 @@ export function TeamLocationDashboard({
       {/* ---- Hero row: money state + the one gate ---- */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <section
-          className="ch-team-hero flex flex-col justify-between gap-4 rounded-[var(--r-lg)] p-5"
+          className="ch-team-hero flex flex-col justify-between gap-4 rounded-(--r-lg) p-5"
           style={{ background: "var(--ch-hero)" }}
         >
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ch-hero-fg-muted)]">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-(--ch-hero-fg-muted)">
             {hero.label}
           </p>
-          <p className="font-mono text-[34px] font-semibold leading-none tracking-tight text-[var(--ch-hero-fg)] tabular-nums">
+          <p className="font-mono text-[34px] font-semibold leading-none tracking-tight text-(--ch-hero-fg) tabular-nums">
             ฿{fmt(hero.value, 0)}
           </p>
-          <div className="text-[13px] leading-relaxed text-[var(--ch-hero-fg-muted)]">
+          <div className="text-[13px] leading-relaxed text-(--ch-hero-fg-muted)">
             <p>{hero.lines[0]}</p>
             <p>{hero.lines[1]}</p>
           </div>
         </section>
 
-        <section className="flex flex-col gap-3 rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] p-5">
+        <section className="flex flex-col gap-3 rounded-(--r-lg) border border-(--line) bg-(--surface) p-5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-semibold text-[var(--fg)]">Shop sales target</h3>
+            <h3 className="text-[14px] font-semibold text-(--fg)">Shop sales target</h3>
             {pctOfTarget !== null && (
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
                   salesReached
-                    ? "bg-[var(--good-soft)] text-[var(--good)]"
-                    : "bg-[var(--bg-2)] text-[var(--fg-3)]"
+                    ? "bg-(--good-soft) text-(--good)"
+                    : "bg-(--bg-2) text-(--fg-3)"
                 }`}
               >
                 {pctOfTarget}% reached
               </span>
             )}
           </div>
-          <p className="font-mono text-[22px] font-semibold tracking-tight text-[var(--fg)] tabular-nums">
+          <p className="font-mono text-[22px] font-semibold tracking-tight text-(--fg) tabular-nums">
             {amount !== null ? `฿${fmt(amount, 0)}` : "—"}
             {salesTargetSet && (
-              <span className="text-[14px] font-medium text-[var(--fg-4)]"> / ฿{fmt(threshold, 0)}</span>
+              <span className="text-[14px] font-medium text-(--fg-4)"> / ฿{fmt(threshold, 0)}</span>
             )}
           </p>
           {salesTargetSet && (
@@ -381,7 +381,7 @@ export function TeamLocationDashboard({
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-2)]">
+              <div className="h-2 overflow-hidden rounded-full bg-(--bg-2)">
                 {pctOfTarget !== null && (
                   <div
                     className="h-full rounded-full transition-all duration-500"
@@ -394,7 +394,7 @@ export function TeamLocationDashboard({
               </div>
               {onTrack && !salesReached && (
                 <div
-                  className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-full bg-[var(--fg)]"
+                  className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-full bg-(--fg)"
                   style={{ left: `${onTrack.ratio * 100}%` }}
                   aria-hidden="true"
                   title={`On track — day ${onTrack.day}/${onTrack.daysInMonth}`}
@@ -402,17 +402,17 @@ export function TeamLocationDashboard({
               )}
             </div>
           )}
-          <p className="text-[13px] leading-relaxed text-[var(--fg-3)]">
+          <p className="text-[13px] leading-relaxed text-(--fg-3)">
             {salesTargetSet ? (
               amount === null ? (
                 "No sales recorded yet this month."
               ) : remaining !== null ? (
                 <>
-                  <span className="font-mono font-semibold tabular-nums text-[var(--fg)]">฿{fmt(remaining, 0)} remaining</span>{" "}
+                  <span className="font-mono font-semibold tabular-nums text-(--fg)">฿{fmt(remaining, 0)} remaining</span>{" "}
                   to reach the monthly target
                 </>
               ) : (
-                <span className="font-medium text-[var(--good)]">
+                <span className="font-medium text-(--good)">
                   Sales target reached — gated bonuses are unlocked ✓
                 </span>
               )
@@ -421,12 +421,12 @@ export function TeamLocationDashboard({
             )}
           </p>
           {salesTargetSet && (
-            <p className="text-[12px] leading-relaxed text-[var(--fg-4)]">
+            <p className="text-[12px] leading-relaxed text-(--fg-4)">
               This target unlocks bonuses for every challenge except merchandise.
             </p>
           )}
           {(loc.entryCount !== null || loc.snacksSold !== null) && (
-            <p className="mt-auto border-t border-[var(--line)] pt-2 font-mono text-[11.5px] tabular-nums text-[var(--fg-4)]">
+            <p className="mt-auto border-t border-(--line) pt-2 font-mono text-[11.5px] tabular-nums text-(--fg-4)">
               {loc.entryCount !== null ? `${fmt(loc.entryCount, 0)} visitors` : "— visitors"}
               {loc.snacksSold !== null && ` · ${fmt(loc.snacksSold, 0)} animal food`}
             </p>
@@ -437,28 +437,28 @@ export function TeamLocationDashboard({
       {/* ---- Challenges table ---- */}
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="text-[16px] font-semibold text-[var(--fg)]">
+          <h3 className="text-[16px] font-semibold text-(--fg)">
             Your {metrics.length} challenges
           </h3>
           {hasData && (
-            <p className="text-[12.5px] text-[var(--fg-3)]">
-              <span className="font-mono font-semibold tabular-nums text-[var(--fg-2)]">{metCount}</span>{" "}
+            <p className="text-[12.5px] text-(--fg-3)">
+              <span className="font-mono font-semibold tabular-nums text-(--fg-2)">{metCount}</span>{" "}
               target{metCount === 1 ? "" : "s"} met ·{" "}
-              <span className="font-mono font-semibold tabular-nums text-[var(--fg-2)]">{inProgressCount}</span>{" "}
+              <span className="font-mono font-semibold tabular-nums text-(--fg-2)">{inProgressCount}</span>{" "}
               {monthClosed ? "missed" : "in progress"}
             </p>
           )}
         </div>
 
-        <div className="overflow-hidden rounded-[var(--r-lg)] border border-[var(--line)]">
+        <div className="overflow-hidden rounded-(--r-lg) border border-(--line)">
           {/* Column heads — hidden on phones where rows stack */}
-          <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_9.5rem_6.5rem] gap-x-4 border-b border-[var(--line)] bg-[var(--bg-2)] px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--fg-4)] md:grid">
+          <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_9.5rem_6.5rem] gap-x-4 border-b border-(--line) bg-(--bg-2) px-4 py-2 text-[10px] font-semibold uppercase tracking-widest text-(--fg-4) md:grid">
             <span>Challenge</span>
             <span>Current / Target</span>
             <span>Status</span>
             <span className="text-right">Bonus</span>
           </div>
-          <ul className="divide-y divide-[var(--line)]">
+          <ul className="divide-y divide-(--line)">
             {metrics.map((m, i) => {
               const state = states[i];
               const status = statuses[i];
@@ -476,25 +476,25 @@ export function TeamLocationDashboard({
               const bonusCell =
                 status === "met" && !state.locked ? (
                   <>
-                    <p className="font-mono text-[15px] font-semibold tabular-nums text-[var(--good)]">
+                    <p className="font-mono text-[15px] font-semibold tabular-nums text-(--good)">
                       ฿{fmt(state.earned, 0)}
                       {state.planned > 0 && state.earned < state.planned && (
-                        <span className="ml-1 text-[11.5px] font-medium text-[var(--fg-4)]">/ ฿{fmt(state.planned, 0)}</span>
+                        <span className="ml-1 text-[11.5px] font-medium text-(--fg-4)">/ ฿{fmt(state.planned, 0)}</span>
                       )}
                     </p>
-                    <p className="text-[11.5px] leading-snug text-[var(--fg-4)]">
+                    <p className="text-[11.5px] leading-snug text-(--fg-4)">
                       {state.planned > 0 && state.earned < state.planned ? "bonus ×½ earned" : "earned"}
                     </p>
                   </>
                 ) : status === "met" && state.locked ? (
                   <>
-                    <p className="font-mono text-[15px] font-semibold tabular-nums text-[var(--warn)]">฿{fmt(state.waiting, 0)}</p>
-                    <p className="text-[11.5px] leading-snug text-[var(--fg-4)]">{monthClosed ? "not paid" : "to unlock"}</p>
+                    <p className="font-mono text-[15px] font-semibold tabular-nums text-(--warn)">฿{fmt(state.waiting, 0)}</p>
+                    <p className="text-[11.5px] leading-snug text-(--fg-4)">{monthClosed ? "not paid" : "to unlock"}</p>
                   </>
                 ) : (
                   <>
-                    <p className="text-[11.5px] leading-snug text-[var(--fg-4)]">up to</p>
-                    <p className="font-mono text-[15px] font-semibold tabular-nums text-[var(--fg-3)]">฿{fmt(state.max, 0)}</p>
+                    <p className="text-[11.5px] leading-snug text-(--fg-4)">up to</p>
+                    <p className="font-mono text-[15px] font-semibold tabular-nums text-(--fg-3)">฿{fmt(state.max, 0)}</p>
                   </>
                 );
               return (
@@ -503,23 +503,23 @@ export function TeamLocationDashboard({
                   className="grid gap-x-4 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_9.5rem_6.5rem] md:items-center"
                 >
                   <div className="min-w-0">
-                    <p className="text-[14px] font-semibold leading-snug text-[var(--fg)]">{m.label}</p>
-                    <p className="text-[12px] leading-snug text-[var(--fg-4)]">{m.subtitle}</p>
+                    <p className="text-[14px] font-semibold leading-snug text-(--fg)">{m.label}</p>
+                    <p className="text-[12px] leading-snug text-(--fg-4)">{m.subtitle}</p>
                   </div>
                   <div className="min-w-0">
                     <p className="text-[13px] leading-snug">
-                      <span className="font-mono text-[17px] font-semibold tracking-tight text-[var(--fg)] tabular-nums">
+                      <span className="font-mono text-[17px] font-semibold tracking-tight text-(--fg) tabular-nums">
                         {m.current}
                       </span>
-                      <span className="ml-1.5 text-[12px] text-[var(--fg-4)]">/ {m.target} target</span>
+                      <span className="ml-1.5 text-[12px] text-(--fg-4)">/ {m.target} target</span>
                     </p>
-                    <p className="mt-0.5 text-[12px] leading-snug text-[var(--fg-3)]">{actionLine}</p>
+                    <p className="mt-0.5 text-[12px] leading-snug text-(--fg-3)">{actionLine}</p>
                   </div>
                   <div className="flex flex-col items-start gap-1 md:items-stretch">
                     <StatusPill status={status} closed={monthClosed} />
                     <p
                       className={`text-[11.5px] leading-snug ${
-                        cond.tone === "warn" ? "text-[var(--warn)]" : "text-[var(--fg-4)]"
+                        cond.tone === "warn" ? "text-(--warn)" : "text-(--fg-4)"
                       }`}
                     >
                       {cond.text}
@@ -533,10 +533,10 @@ export function TeamLocationDashboard({
         </div>
 
         {inProgress && (
-          <p className="flex items-start gap-1.5 px-0.5 text-[12px] leading-relaxed text-[var(--fg-4)]">
+          <p className="flex items-start gap-1.5 px-0.5 text-[12px] leading-relaxed text-(--fg-4)">
             <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span>
-              <span className="font-medium text-[var(--fg-3)]">Targets can still change.</span>{" "}
+              <span className="font-medium text-(--fg-3)">Targets can still change.</span>{" "}
               Bonuses depend on the final month-end results; the amounts above are not confirmed payments.
             </span>
           </p>
@@ -546,26 +546,26 @@ export function TeamLocationDashboard({
       {/* ---- Focus: three actions, numbered ---- */}
       {focusCards.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h3 className="text-[16px] font-semibold text-[var(--fg)]">
+          <h3 className="text-[16px] font-semibold text-(--fg)">
             {monthClosed ? "Lessons for next month" : "Focus this week"}
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {focusCards.map(({ m, i }, n) => (
               <div
                 key={m.id}
-                className="flex items-start gap-3 rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] p-4"
+                className="flex items-start gap-3 rounded-(--r-lg) border border-(--line) bg-(--surface) p-4"
               >
                 <span
-                  className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[var(--r-md)] bg-[var(--bg-2)] font-mono text-[12px] font-semibold text-[var(--fg-2)]"
+                  className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-(--r-md) bg-(--bg-2) font-mono text-[12px] font-semibold text-(--fg-2)"
                   aria-hidden="true"
                 >
                   {n + 1}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[14px] font-semibold leading-snug text-[var(--fg)]">
+                  <p className="text-[14px] font-semibold leading-snug text-(--fg)">
                     {statuses[i] === "met" ? "Keep your good results" : m.label}
                   </p>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--fg-3)]">
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-(--fg-3)">
                     {statuses[i] === "met" ? m.achievedTip : m.adviceTip}
                   </p>
                 </div>
@@ -576,30 +576,30 @@ export function TeamLocationDashboard({
       )}
 
       {/* ---- How the bonus works — folded away ---- */}
-      <details className="group rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-[13px] font-semibold text-[var(--fg-2)] transition-colors hover:text-[var(--fg)]">
+      <details className="group rounded-(--r-lg) border border-(--line) bg-(--surface) px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-[13px] font-semibold text-(--fg-2) transition-colors hover:text-(--fg)">
           <span
-            className="inline-block text-[var(--fg-4)] transition-transform group-open:rotate-90"
+            className="inline-block text-(--fg-4) transition-transform group-open:rotate-90"
             aria-hidden="true"
           >
             <ChevronRightIcon className="size-3.5" />
           </span>
           How the bonus works
         </summary>
-        <div className="mt-3 flex flex-col gap-2.5 border-t border-[var(--line)] pt-3 text-[12.5px] leading-relaxed text-[var(--fg-3)]">
+        <div className="mt-3 flex flex-col gap-2.5 border-t border-(--line) pt-3 text-[12.5px] leading-relaxed text-(--fg-3)">
           <p>
             Each challenge has a target. Hit it and the bonus is{" "}
-            <span className="whitespace-nowrap rounded-full bg-[var(--good-soft)] px-2 py-px text-[11.5px] font-semibold text-[var(--good)]">
+            <span className="whitespace-nowrap rounded-full bg-(--good-soft) px-2 py-px text-[11.5px] font-semibold text-(--good)">
               Target met
             </span>{" "}
             — with one rule: apart from merchandise, bonuses are only paid if the shop also reaches its{" "}
-            <span className="font-semibold text-[var(--fg)]">monthly sales target</span>.
+            <span className="font-semibold text-(--fg)">monthly sales target</span>.
           </p>
           <p>
-            <span className="font-semibold text-[var(--fg)]">Almost there</span> means very close to the target —
+            <span className="font-semibold text-(--fg)">Almost there</span> means very close to the target —
             the action line under the number says exactly what is missing.{" "}
-            <span className="font-semibold text-[var(--fg)]">In progress</span> means below the target.{" "}
-            <span className="font-semibold text-[var(--fg)]">No data</span> means the counters have not synced yet.
+            <span className="font-semibold text-(--fg)">In progress</span> means below the target.{" "}
+            <span className="font-semibold text-(--fg)">No data</span> means the counters have not synced yet.
           </p>
         </div>
       </details>

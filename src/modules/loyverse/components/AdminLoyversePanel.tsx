@@ -93,14 +93,14 @@ export function AdminLoyversePanel() {
       <Card>
         <CardHeader>
           <CardTitle>Write-back — Loyverse = sales truth (ON by default)</CardTitle>
-          <p className="text-sm text-[var(--fg-3)]">
+          <p className="text-sm text-(--fg-3)">
             Writes snapshots into <code>daily_entries</code> / <code>challenge_counters</code> (daily cron D/D-1).
             Off only when <code>LOYVERSE_WRITE_ENABLED=false</code>. The button below forces the write for the chosen date (owner only).
           </p>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-[var(--fg-2)]">Flag status:</span>
+            <span className="text-sm text-(--fg-2)">Flag status:</span>
             {loadingStatus ? (
               <Pill tone="neutral" size="sm">
                 loading…
@@ -114,49 +114,49 @@ export function AdminLoyversePanel() {
                 OFF — LOYVERSE_WRITE_ENABLED=false
               </Pill>
             )}
-            <span className="text-xs text-[var(--fg-4)]">Vercel env • redeploy required to change the global flag</span>
+            <span className="text-xs text-(--fg-4)">Vercel env • redeploy required to change the global flag</span>
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-[var(--fg-3)]">Date to write</span>
+              <span className="text-xs font-medium text-(--fg-3)">Date to write</span>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="h-[34px] rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] text-[var(--fg)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                className="h-[34px] rounded-(--r-sm) border border-(--line) bg-(--surface) px-2 text-[13px] text-(--fg) outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
               />
             </label>
             <Button variant="secondary" onClick={handleDryRun} disabled={dryRunning} size="default">
               {dryRunning ? "Previewing…" : "Preview (dry-run)"}
             </Button>
-            <Button variant="danger" onClick={() => setStep("confirm1")} disabled={running} size="default" className="bg-[var(--bad)] text-white hover:bg-[var(--bad)]/90">
+            <Button variant="danger" onClick={() => setStep("confirm1")} disabled={running} size="default" className="bg-(--bad) text-white hover:bg-(--bad)/90">
               <AlertTriangleIcon className="size-4" />
               Enable writing
             </Button>
           </div>
 
-          <p className="text-xs text-[var(--fg-4)]">
+          <p className="text-xs text-(--fg-4)">
             Dry-run = read-only, shows what would be written without touching the DB. “Enable” requires 2 confirmations and typing <code>ACTIVER</code>.
           </p>
 
-          {error && <div className="rounded border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>}
+          {error && <div className="rounded border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-sm text-(--bad)">{error}</div>}
 
           {result && (
-            <div className="rounded border border-[var(--line)] bg-[var(--bg-2)] p-3">
-              <p className="text-sm font-medium text-[var(--fg)]">
+            <div className="rounded border border-(--line) bg-(--bg-2) p-3">
+              <p className="text-sm font-medium text-(--fg)">
                 Result {result.dryRun ? "(dry-run)" : ""} — {result.date}: {result.daily_upserted} daily upserted / {result.daily_skipped} skipped
               </p>
-              {result.errors.length > 0 && <p className="mt-1 text-xs text-[var(--bad)]">{result.errors.join("; ")}</p>}
+              {result.errors.length > 0 && <p className="mt-1 text-xs text-(--bad)">{result.errors.join("; ")}</p>}
               <details className="mt-2">
-                <summary className="cursor-pointer text-xs text-[var(--fg-3)]">Details per store ({result.details.length})</summary>
+                <summary className="cursor-pointer text-xs text-(--fg-3)">Details per store ({result.details.length})</summary>
                 <ul className="mt-1 max-h-40 overflow-auto text-xs font-mono tabular-nums">
                   {result.details.map((d, i) => (
                     <li key={i} className="flex gap-2">
-                      <span className={d.action === "upserted" ? "text-[var(--good)]" : d.action === "skipped" ? "text-[var(--fg-4)]" : "text-[var(--bad)]"}>{d.action}</span>
+                      <span className={d.action === "upserted" ? "text-(--good)" : d.action === "skipped" ? "text-(--fg-4)" : "text-(--bad)"}>{d.action}</span>
                       <span>{d.store_id.slice(0, 8)}</span>
-                      <span className="text-[var(--fg-4)]">{d.location_id ? d.location_id.slice(0, 8) : "no loc"}</span>
-                      {d.error && <span className="text-[var(--bad)]">{d.error}</span>}
+                      <span className="text-(--fg-4)">{d.location_id ? d.location_id.slice(0, 8) : "no loc"}</span>
+                      {d.error && <span className="text-(--bad)">{d.error}</span>}
                     </li>
                   ))}
                 </ul>
@@ -184,10 +184,10 @@ export function AdminLoyversePanel() {
         }
       >
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-[var(--fg-2)]">
+          <p className="text-sm text-(--fg-2)">
             You are about to <strong>enable writing</strong> for <code>{date}</code>. Check the Accounting tab that the diff is clean.
           </p>
-          <p className="rounded bg-[var(--warn-soft)] px-3 py-2 text-sm text-[var(--warn)]">Phase 4 is OFF by default. This action forces the write despite the flag.</p>
+          <p className="rounded bg-(--warn-soft) px-3 py-2 text-sm text-(--warn)">Phase 4 is OFF by default. This action forces the write despite the flag.</p>
         </div>
       </Modal>
 
@@ -218,17 +218,17 @@ export function AdminLoyversePanel() {
         }
       >
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-[var(--fg-2)]">
-            To avoid an accidental click, type <code className="rounded bg-[var(--bg-2)] px-1 py-0.5 font-mono text-[var(--fg)]">ACTIVER</code> below:
+          <p className="text-sm text-(--fg-2)">
+            To avoid an accidental click, type <code className="rounded bg-(--bg-2) px-1 py-0.5 font-mono text-(--fg)">ACTIVER</code> below:
           </p>
           <input
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder="ACTIVER"
-            className="h-[34px] rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--fg)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            className="h-[34px] rounded-(--r-sm) border border-(--line) bg-(--surface) px-3 text-sm text-(--fg) outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
             autoFocus
           />
-          <p className="text-xs text-[var(--fg-4)]">Bouton actif uniquement si tu tapes exactement ACTIVER.</p>
+          <p className="text-xs text-(--fg-4)">Bouton actif uniquement si tu tapes exactement ACTIVER.</p>
         </div>
       </Modal>
     </div>

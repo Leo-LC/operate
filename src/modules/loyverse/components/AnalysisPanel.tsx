@@ -353,7 +353,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
               href={exportUrl}
               download
               title="CSV — une ligne par jour × shop × produit (filtres courants appliqués)"
-              className="inline-flex items-center gap-1.5 rounded-[var(--r-pill)] border border-[var(--line)] px-3 py-1 text-xs text-[var(--fg-2)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              className="inline-flex items-center gap-1.5 rounded-(--r-pill) border border-(--line) px-3 py-1 text-xs text-(--fg-2) hover:border-(--accent) hover:text-(--accent)"
             >
               <DownloadIcon style={{ width: 12, height: 12 }} />
               Export CSV
@@ -368,8 +368,8 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
               onClick={() => setPresetMonth(m)}
               className={
                 m === month
-                  ? "rounded-[var(--r-pill)] border border-[var(--line-strong)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
-                  : "rounded-[var(--r-pill)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1 text-xs font-medium text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+                  ? "rounded-(--r-pill) border border-(--line-strong) bg-(--accent-soft) px-3 py-1 text-xs font-medium text-(--accent)"
+                  : "rounded-(--r-pill) border border-(--line) bg-(--surface-2) px-3 py-1 text-xs font-medium text-(--fg-3) hover:text-(--fg-2)"
               }
             >
               {monthLabel(m)}
@@ -378,20 +378,20 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
           <button
             type="button"
             onClick={() => setPresetDays(7)}
-            className="rounded-[var(--r-pill)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1 text-xs font-medium text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+            className="rounded-(--r-pill) border border-(--line) bg-(--surface-2) px-3 py-1 text-xs font-medium text-(--fg-3) hover:text-(--fg-2)"
           >
             7d
           </button>
           <button
             type="button"
             onClick={() => setPresetDays(30)}
-            className="rounded-[var(--r-pill)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1 text-xs font-medium text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+            className="rounded-(--r-pill) border border-(--line) bg-(--surface-2) px-3 py-1 text-xs font-medium text-(--fg-3) hover:text-(--fg-2)"
           >
             30d
           </button>
-          <span className="mx-1 h-5 w-px bg-[var(--line)]" />
+          <span className="mx-1 h-5 w-px bg-(--line)" />
           <DateInput value={from} onChange={(e) => setFrom((e.target as HTMLInputElement).value)} placeholder="Start" className="w-[130px]" />
-          <span className="text-xs text-[var(--fg-4)]">→</span>
+          <span className="text-xs text-(--fg-4)">→</span>
           <DateInput value={to} onChange={(e) => setTo((e.target as HTMLInputElement).value)} placeholder="End" className="w-[130px]" />
           {missingDays.length > 0 && (
             <span className="ml-auto flex items-center gap-2">
@@ -403,7 +403,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                   type="button"
                   onClick={syncMissing}
                   disabled={syncing}
-                  className="inline-flex items-center gap-1 rounded-[var(--r-pill)] border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--fg-2)] hover:text-[var(--fg)] disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-(--r-pill) border border-(--line) px-2.5 py-1 text-xs text-(--fg-2) hover:text-(--fg) disabled:opacity-50"
                 >
                   {syncing ? <Loader2Icon style={{ width: 12, height: 12 }} className="animate-spin" /> : null}
                   Sync
@@ -427,7 +427,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <span>Articles</span>
-            <span className="text-xs font-normal text-[var(--fg-4)]">
+            <span className="text-xs font-normal text-(--fg-4)">
               {selected.size > 0 ? `${selected.size} selected · ฿${fmtMoney(totals.money)} · ${fmtQty(totals.qty)} u.` : "No selection"}
             </span>
           </CardTitle>
@@ -442,7 +442,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                     type="button"
                     onClick={() => applyGroup(g)}
                     title={g.item_names.join(", ")}
-                    className="rounded-l-[var(--r-pill)] border border-r-0 border-[var(--line)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--fg-2)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+                    className="rounded-l-(--r-pill) border border-r-0 border-(--line) bg-(--surface-2) px-2.5 py-1 text-xs font-medium text-(--fg-2) hover:bg-(--accent-soft) hover:text-(--accent)"
                   >
                     {g.name}
                   </button>
@@ -450,7 +450,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                     type="button"
                     onClick={() => deleteGroup(g)}
                     title={`Supprimer ${g.name}`}
-                    className="rounded-r-[var(--r-pill)] border border-[var(--line)] bg-[var(--surface-2)] px-1.5 py-1 text-xs text-[var(--fg-4)] hover:text-[var(--bad)]"
+                    className="rounded-r-(--r-pill) border border-(--line) bg-(--surface-2) px-1.5 py-1 text-xs text-(--fg-4) hover:text-(--bad)"
                   >
                     <XIcon style={{ width: 11, height: 11 }} />
                   </button>
@@ -460,7 +460,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                 <button
                   type="button"
                   onClick={() => setSavingGroup(true)}
-                  className="inline-flex items-center gap-1 rounded-[var(--r-pill)] border border-dashed border-[var(--line-strong)] px-2.5 py-1 text-xs text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+                  className="inline-flex items-center gap-1 rounded-(--r-pill) border border-dashed border-(--line-strong) px-2.5 py-1 text-xs text-(--fg-3) hover:text-(--fg-2)"
                 >
                   <SaveIcon style={{ width: 12, height: 12 }} /> Save selection
                 </button>
@@ -477,12 +477,12 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                     }}
                     placeholder="Nom du groupe…"
                     maxLength={80}
-                    className="h-[24px] w-[160px] rounded-[var(--r-pill)] border border-[var(--line)] bg-[var(--bg-2)] px-2.5 text-xs outline-none focus:border-[var(--accent)]"
+                    className="h-[24px] w-[160px] rounded-(--r-pill) border border-(--line) bg-(--bg-2) px-2.5 text-xs outline-none focus:border-(--accent)"
                   />
-                  <button type="button" onClick={saveGroup} disabled={saving || !groupName.trim()} className="rounded-[var(--r-pill)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)] disabled:opacity-50">
+                  <button type="button" onClick={saveGroup} disabled={saving || !groupName.trim()} className="rounded-(--r-pill) bg-(--accent-soft) px-2.5 py-1 text-xs font-medium text-(--accent) disabled:opacity-50">
                     OK
                   </button>
-                  <button type="button" onClick={() => setSavingGroup(false)} className="rounded-[var(--r-pill)] border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--fg-3)]">
+                  <button type="button" onClick={() => setSavingGroup(false)} className="rounded-(--r-pill) border border-(--line) px-2.5 py-1 text-xs text-(--fg-3)">
                     Annuler
                   </button>
                 </span>
@@ -517,14 +517,14 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                   }
                 }}
                 placeholder='Rechercher… ex. "postcard", "carte post", "iced latte"'
-                className="h-9 w-full rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--bg-2)] pl-8 pr-16 text-sm outline-none focus:border-[var(--accent)]"
+                className="h-9 w-full rounded-(--r-md) border border-(--line) bg-(--bg-2) pl-8 pr-16 text-sm outline-none focus:border-(--accent)"
               />
               {/* Toggle manuel : remporte sur l'auto (focus/recherche) */}
               <button
                 type="button"
                 onClick={() => setListOpen(!listShown)}
                 onMouseDown={(e) => e.preventDefault()}
-                className="absolute right-2 top-2 inline-flex items-center gap-0.5 text-[10px] text-[var(--fg-4)] hover:text-[var(--fg-2)]"
+                className="absolute right-2 top-2 inline-flex items-center gap-0.5 text-[10px] text-(--fg-4) hover:text-(--fg-2)"
                 aria-label={listShown ? "Replier la liste" : "Afficher la liste"}
                 title={listShown ? "Replier la liste" : "Afficher la liste"}
               >
@@ -538,14 +538,14 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                 {/* Filtre catégories */}
                 {categories.length > 1 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] uppercase tracking-[0.07em] text-[var(--fg-4)]">Category</span>
+                    <span className="text-[10px] uppercase tracking-[0.07em] text-(--fg-4)">Category</span>
                     <button
                       type="button"
                       onClick={() => setSelectedCats(new Set())}
                       className={
                         selectedCats.size === 0
-                          ? "rounded-[var(--r-pill)] border border-[var(--line-strong)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]"
-                          : "rounded-[var(--r-pill)] border border-[var(--line)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+                          ? "rounded-(--r-pill) border border-(--line-strong) bg-(--accent-soft) px-2 py-0.5 text-[11px] font-medium text-(--accent)"
+                          : "rounded-(--r-pill) border border-(--line) bg-(--surface-2) px-2 py-0.5 text-[11px] text-(--fg-3) hover:text-(--fg-2)"
                       }
                     >
                       Toutes
@@ -557,45 +557,45 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                         onClick={() => toggleCat(c.key)}
                         className={
                           selectedCats.has(c.key)
-                            ? "rounded-[var(--r-pill)] border border-[var(--line-strong)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]"
-                            : "rounded-[var(--r-pill)] border border-[var(--line)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+                            ? "rounded-(--r-pill) border border-(--line-strong) bg-(--accent-soft) px-2 py-0.5 text-[11px] font-medium text-(--accent)"
+                            : "rounded-(--r-pill) border border-(--line) bg-(--surface-2) px-2 py-0.5 text-[11px] text-(--fg-3) hover:text-(--fg-2)"
                         }
                         title={`฿${fmtMoney(c.money)} · ${c.items_count} article${c.items_count > 1 ? "s" : ""}`}
                       >
-                        {c.label} <span className="text-[var(--fg-4)]">{c.items_count}</span>
+                        {c.label} <span className="text-(--fg-4)">{c.items_count}</span>
                       </button>
                     ))}
                   </div>
                 )}
 
                 {loading ? (
-                  <p className="rounded bg-[var(--bg-2)] px-3 py-6 text-center text-xs text-[var(--fg-4)]">Chargement…</p>
+                  <p className="rounded bg-(--bg-2) px-3 py-6 text-center text-xs text-(--fg-4)">Chargement…</p>
                 ) : error ? (
-                  <p className="rounded bg-[var(--bad-soft)] px-3 py-6 text-center text-xs text-[var(--bad)]">{error}</p>
+                  <p className="rounded bg-(--bad-soft) px-3 py-6 text-center text-xs text-(--bad)">{error}</p>
                 ) : filteredItems.length === 0 ? (
-                  <p className="rounded bg-[var(--bg-2)] px-3 py-6 text-center text-xs text-[var(--fg-4)]">
+                  <p className="rounded bg-(--bg-2) px-3 py-6 text-center text-xs text-(--fg-4)">
                     {items.length === 0
                       ? "No item data for this period."
                       : "No item matches the search/filter."}
                   </p>
                 ) : (
-                  <div className="max-h-[320px] overflow-y-auto rounded border border-[var(--line)] bg-[var(--bg-2)] p-1">
+                  <div className="max-h-[320px] overflow-y-auto rounded border border-(--line) bg-(--bg-2) p-1">
                     {filteredItems.slice(0, 60).map((it) => {
                       const checked = selected.has(it.item_name);
                       return (
                         <label
                           key={it.item_name}
-                          className="flex cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 hover:bg-[var(--surface-2)]"
+                          className="flex cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 hover:bg-(--surface-2)"
                         >
                           <Checkbox checked={checked} onCheckedChange={() => toggleItem(it.item_name)} aria-label={it.item_name} />
-                          <span className="flex-1 truncate text-[13px] text-[var(--fg)]">{it.item_name}</span>
-                          {it.category_name && <span className="text-[11px] text-[var(--fg-4)]">{it.category_name}</span>}
-                          <span className="w-[90px] text-right font-mono text-xs tabular-nums text-[var(--fg-2)]">฿{fmtMoney(it.total_money)}</span>
+                          <span className="flex-1 truncate text-[13px] text-(--fg)">{it.item_name}</span>
+                          {it.category_name && <span className="text-[11px] text-(--fg-4)">{it.category_name}</span>}
+                          <span className="w-[90px] text-right font-mono text-xs tabular-nums text-(--fg-2)">฿{fmtMoney(it.total_money)}</span>
                         </label>
                       );
                     })}
                     {filteredItems.length > 60 && (
-                      <p className="px-2 py-1.5 text-[11px] text-[var(--fg-4)]">
+                      <p className="px-2 py-1.5 text-[11px] text-(--fg-4)">
                         … {filteredItems.length - 60} autres articles — affine la recherche.
                       </p>
                     )}
@@ -607,14 +607,14 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
             {/* Récap de la sélection quand la liste est repliée */}
             {!listShown && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] uppercase tracking-[0.07em] text-[var(--fg-4)]">Selection</span>
+                <span className="text-[10px] uppercase tracking-[0.07em] text-(--fg-4)">Selection</span>
                 {selectedItems.slice(0, 8).map((it) => (
                   <button
                     key={it.item_name}
                     type="button"
                     onClick={() => toggleItem(it.item_name)}
                     title="Cliquer pour retirer"
-                    className="inline-flex items-center gap-1 rounded-[var(--r-pill)] border border-[var(--line)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]"
+                    className="inline-flex items-center gap-1 rounded-(--r-pill) border border-(--line) bg-(--accent-soft) px-2 py-0.5 text-[11px] font-medium text-(--accent)"
                   >
                     {it.item_name} <XIcon style={{ width: 9, height: 9 }} />
                   </button>
@@ -636,21 +636,21 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                 <button
                   type="button"
                   onClick={() => setView("items")}
-                  className={view === "items" ? "rounded-[var(--r-pill)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]" : "rounded-[var(--r-pill)] border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--fg-3)]"}
+                  className={view === "items" ? "rounded-(--r-pill) bg-(--accent-soft) px-2.5 py-1 text-xs font-medium text-(--accent)" : "rounded-(--r-pill) border border-(--line) px-2.5 py-1 text-xs text-(--fg-3)"}
                 >
                   Par article
                 </button>
                 <button
                   type="button"
                   onClick={() => setView("daily")}
-                  className={view === "daily" ? "rounded-[var(--r-pill)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]" : "rounded-[var(--r-pill)] border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--fg-3)]"}
+                  className={view === "daily" ? "rounded-(--r-pill) bg-(--accent-soft) px-2.5 py-1 text-xs font-medium text-(--accent)" : "rounded-(--r-pill) border border-(--line) px-2.5 py-1 text-xs text-(--fg-3)"}
                 >
                   Journalier
                 </button>
                 <button
                   type="button"
                   onClick={() => setView("shops")}
-                  className={view === "shops" ? "rounded-[var(--r-pill)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]" : "rounded-[var(--r-pill)] border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--fg-3)]"}
+                  className={view === "shops" ? "rounded-(--r-pill) bg-(--accent-soft) px-2.5 py-1 text-xs font-medium text-(--accent)" : "rounded-(--r-pill) border border-(--line) px-2.5 py-1 text-xs text-(--fg-3)"}
                 >
                   Par shop
                 </button>
@@ -688,7 +688,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-[var(--line)] text-xs text-[var(--fg-4)]">
+                    <tr className="border-b border-(--line) text-xs text-(--fg-4)">
                       <th className="py-1.5 pr-3 text-left">Article</th>
                       <th className="py-1.5 pr-3 text-left">Category</th>
                       <th className="py-1.5 pr-3 text-right">Qty</th>
@@ -709,12 +709,12 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                         const vExpanded = expandedVariants.has(it.item_name);
                         return (
                           <React.Fragment key={it.item_name}>
-                            <tr className="border-b border-[var(--line-2)]">
-                              <td className="py-1.5 pr-3 font-medium text-[var(--fg)]">{it.item_name}</td>
-                              <td className="py-1.5 pr-3 text-xs text-[var(--fg-4)]">{it.category_name ?? "—"}</td>
+                            <tr className="border-b border-(--line-2)">
+                              <td className="py-1.5 pr-3 font-medium text-(--fg)">{it.item_name}</td>
+                              <td className="py-1.5 pr-3 text-xs text-(--fg-4)">{it.category_name ?? "—"}</td>
                               <td className="py-1.5 pr-3 text-right font-mono tabular-nums">{fmtQty(it.quantity)}</td>
                               <td className="py-1.5 pr-3 text-right font-mono tabular-nums">฿{fmtMoney(it.total_money)}</td>
-                              <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-[var(--fg-2)]">{fmtQty(pct)}%</td>
+                              <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-(--fg-2)">{fmtQty(pct)}%</td>
                               <td className="py-1.5">
                                 <span className="flex flex-wrap items-center gap-1">
                                   {shops.slice(0, 3).map(([loc, m]) => (
@@ -736,8 +736,8 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                                       }
                                       className={
                                         expanded
-                                          ? "inline-flex items-center gap-0.5 rounded-[var(--r-pill)] bg-[var(--accent-soft)] px-1.5 text-[11px] font-medium text-[var(--accent)]"
-                                          : "inline-flex items-center gap-0.5 rounded-[var(--r-pill)] border border-[var(--line)] px-1.5 text-[11px] text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+                                          ? "inline-flex items-center gap-0.5 rounded-(--r-pill) bg-(--accent-soft) px-1.5 text-[11px] font-medium text-(--accent)"
+                                          : "inline-flex items-center gap-0.5 rounded-(--r-pill) border border-(--line) px-1.5 text-[11px] text-(--fg-3) hover:text-(--fg-2)"
                                       }
                                       title="Detail by typed till price"
                                     >
@@ -758,8 +758,8 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                                       }
                                       className={
                                         vExpanded
-                                          ? "inline-flex items-center gap-0.5 rounded-[var(--r-pill)] bg-[var(--accent-soft)] px-1.5 text-[11px] font-medium text-[var(--accent)]"
-                                          : "inline-flex items-center gap-0.5 rounded-[var(--r-pill)] border border-[var(--line)] px-1.5 text-[11px] text-[var(--fg-3)] hover:text-[var(--fg-2)]"
+                                          ? "inline-flex items-center gap-0.5 rounded-(--r-pill) bg-(--accent-soft) px-1.5 text-[11px] font-medium text-(--accent)"
+                                          : "inline-flex items-center gap-0.5 rounded-(--r-pill) border border-(--line) px-1.5 text-[11px] text-(--fg-3) hover:text-(--fg-2)"
                                       }
                                       title="Detail by model (Loyverse variant)"
                                     >
@@ -771,12 +771,12 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                               </td>
                             </tr>
                             {expanded && (
-                              <tr className="border-b border-[var(--line-2)] bg-[var(--bg-2)]">
+                              <tr className="border-b border-(--line-2) bg-(--bg-2)">
                                 <td colSpan={6} className="px-3 py-2">
                                   {priceBuckets.length > 0 ? (
                                     <table className="w-full text-xs">
                                       <thead>
-                                        <tr className="text-[10px] uppercase tracking-[0.07em] text-[var(--fg-4)]">
+                                        <tr className="text-[10px] uppercase tracking-[0.07em] text-(--fg-4)">
                                           <th className="py-1 pr-3 text-left">Typed price</th>
                                           <th className="py-1 pr-3 text-right">Lignes</th>
                                           <th className="py-1 pr-3 text-right">Units</th>
@@ -785,8 +785,8 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                                       </thead>
                                       <tbody>
                                         {priceBuckets.map((b) => (
-                                          <tr key={b.p} className="border-t border-[var(--line-2)]">
-                                            <td className="py-1 pr-3 font-mono tabular-nums text-[var(--fg)]">฿{fmtQty(b.p)}</td>
+                                          <tr key={b.p} className="border-t border-(--line-2)">
+                                            <td className="py-1 pr-3 font-mono tabular-nums text-(--fg)">฿{fmtQty(b.p)}</td>
                                             <td className="py-1 pr-3 text-right font-mono tabular-nums">{fmtQty(b.n)}</td>
                                             <td className="py-1 pr-3 text-right font-mono tabular-nums">{fmtQty(b.q)}</td>
                                             <td className="py-1 text-right font-mono tabular-nums">฿{fmtMoney(b.m)}</td>
@@ -795,14 +795,14 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                                       </tbody>
                                     </table>
                                   ) : (
-                                    <p className="text-[11px] text-[var(--fg-4)]">No price detail yet for this item (30-day backfill in progress, or an old item).</p>
+                                    <p className="text-[11px] text-(--fg-4)">No price detail yet for this item (30-day backfill in progress, or an old item).</p>
                                   )}
                                   {vExpanded && (
                                     variantBuckets.length > 0 ? (
-                                      <div className="mt-2 border-t border-[var(--line-2)] pt-2">
+                                      <div className="mt-2 border-t border-(--line-2) pt-2">
                                         <table className="w-full text-xs">
                                           <thead>
-                                            <tr className="text-[10px] uppercase tracking-[0.07em] text-[var(--fg-4)]">
+                                            <tr className="text-[10px] uppercase tracking-[0.07em] text-(--fg-4)">
                                               <th className="py-1 pr-3 text-left">Modèle</th>
                                               <th className="py-1 pr-3 text-right">Units</th>
                                               <th className="py-1 pr-3 text-right">CA (THB)</th>
@@ -811,11 +811,11 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                                           </thead>
                                           <tbody>
                                             {variantBuckets.map((b) => (
-                                              <tr key={b.v} className="border-t border-[var(--line-2)]">
-                                                <td className="py-1 pr-3 text-[var(--fg)]">{b.v}</td>
+                                              <tr key={b.v} className="border-t border-(--line-2)">
+                                                <td className="py-1 pr-3 text-(--fg)">{b.v}</td>
                                                 <td className="py-1 pr-3 text-right font-mono tabular-nums">{fmtQty(b.q)}</td>
                                                 <td className="py-1 pr-3 text-right font-mono tabular-nums">฿{fmtMoney(b.m)}</td>
-                                                <td className="py-1 text-right font-mono tabular-nums text-[var(--fg-2)]">
+                                                <td className="py-1 text-right font-mono tabular-nums text-(--fg-2)">
                                                   {it.total_money !== 0 ? `${fmtQty((b.m / it.total_money) * 100)}%` : "—"}
                                                 </td>
                                               </tr>
@@ -824,7 +824,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                                         </table>
                                       </div>
                                     ) : (
-                                      <p className="mt-2 text-[11px] text-[var(--fg-4)]">No model detail yet for this item (30-day backfill in progress, or an item without variants).</p>
+                                      <p className="mt-2 text-[11px] text-(--fg-4)">No model detail yet for this item (30-day backfill in progress, or an item without variants).</p>
                                     )
                                   )}
                                 </td>
@@ -840,7 +840,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
               <div className="max-h-[420px] overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-[var(--line)] text-xs text-[var(--fg-4)]">
+                    <tr className="border-b border-(--line) text-xs text-(--fg-4)">
                       <th className="py-1.5 pr-3 text-left">Shop</th>
                       <th className="py-1.5 pr-3 text-right">CA (THB)</th>
                       <th className="py-1.5 text-right">Part</th>
@@ -850,17 +850,17 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                     {shopTotals.map((s) => {
                       const pct = totals.money !== 0 ? (s.money / totals.money) * 100 : 0;
                       return (
-                        <tr key={s.loc} className="border-b border-[var(--line-2)]">
-                          <td className="py-1.5 pr-3 text-[var(--fg)]">{locationName(s.loc)}</td>
+                        <tr key={s.loc} className="border-b border-(--line-2)">
+                          <td className="py-1.5 pr-3 text-(--fg)">{locationName(s.loc)}</td>
                           <td className="py-1.5 pr-3 text-right font-mono tabular-nums">฿{fmtMoney(s.money)}</td>
-                          <td className="py-1.5 text-right font-mono tabular-nums text-[var(--fg-2)]">{fmtQty(pct)}%</td>
+                          <td className="py-1.5 text-right font-mono tabular-nums text-(--fg-2)">{fmtQty(pct)}%</td>
                         </tr>
                       );
                     })}
-                    <tr className="border-t border-[var(--line)] font-medium">
-                      <td className="py-2 pr-3 text-[var(--fg)]">Total</td>
+                    <tr className="border-t border-(--line) font-medium">
+                      <td className="py-2 pr-3 text-(--fg)">Total</td>
                       <td className="py-2 pr-3 text-right font-mono tabular-nums">฿{fmtMoney(totals.money)}</td>
-                      <td className="py-2 text-right font-mono tabular-nums text-[var(--fg-2)]">100%</td>
+                      <td className="py-2 text-right font-mono tabular-nums text-(--fg-2)">100%</td>
                     </tr>
                   </tbody>
                 </table>
@@ -869,7 +869,7 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
               <div className="max-h-[420px] overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-[var(--line)] text-xs text-[var(--fg-4)]">
+                    <tr className="border-b border-(--line) text-xs text-(--fg-4)">
                       <th className="py-1.5 pr-3 text-left">Date</th>
                       <th className="py-1.5 pr-3 text-right">Qty</th>
                       <th className="py-1.5 text-right">CA (THB)</th>
@@ -879,8 +879,8 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
                     {data!.dates.map((d) => {
                       const day = totals.byDay.get(d);
                       return (
-                        <tr key={d} className="border-b border-[var(--line-2)]">
-                          <td className="py-1.5 pr-3 font-mono text-xs tabular-nums text-[var(--fg-2)]">{d}</td>
+                        <tr key={d} className="border-b border-(--line-2)">
+                          <td className="py-1.5 pr-3 font-mono text-xs tabular-nums text-(--fg-2)">{d}</td>
                           <td className="py-1.5 pr-3 text-right font-mono tabular-nums">{fmtQty(day?.q ?? 0)}</td>
                           <td className="py-1.5 text-right font-mono tabular-nums">฿{fmtMoney(day?.m ?? 0)}</td>
                         </tr>

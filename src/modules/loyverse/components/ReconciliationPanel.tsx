@@ -48,7 +48,7 @@ function SortTh({
 }) {
   const arrow = activeKey === sortKey ? (dir === "asc" ? " ▲" : " ▼") : "";
   return (
-    <th className={`cursor-pointer select-none py-1 pr-3 hover:text-[var(--fg-2)] ${align === "right" ? "text-right" : "text-left"} ${className}`}>
+    <th className={`cursor-pointer select-none py-1 pr-3 hover:text-(--fg-2) ${align === "right" ? "text-right" : "text-left"} ${className}`}>
       <button type="button" onClick={() => onSort(sortKey)} title={`Trier par ${label}`} className="inline-flex items-center gap-1">
         {label}{arrow}
       </button>
@@ -100,11 +100,11 @@ export function ReconciliationPanel({ days = 7 }: { days?: number }) {
   if (loading) {
     return (
       <Card className="animate-pulse">
-        <CardContent className="py-8"><div className="h-4 w-48 rounded bg-[var(--line-2)]" /></CardContent>
+        <CardContent className="py-8"><div className="h-4 w-48 rounded bg-(--line-2)" /></CardContent>
       </Card>
     );
   }
-  if (error) return <div className="rounded border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad)]">{error}</div>;
+  if (error) return <div className="rounded border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-sm text-(--bad)">{error}</div>;
   if (!data) return null;
 
   return (
@@ -124,11 +124,11 @@ export function ReconciliationPanel({ days = 7 }: { days?: number }) {
           <button
             type="button"
             onClick={load}
-            className="rounded-[var(--r-sm)] border border-[var(--line)] px-2 py-1 text-xs text-[var(--fg-3)]"
+            className="rounded-(--r-sm) border border-(--line) px-2 py-1 text-xs text-(--fg-3)"
           >
             Re-check
           </button>
-          <span className="text-xs text-[var(--fg-4)]">
+          <span className="text-xs text-(--fg-4)">
             ฿1 tolerance (rounding). Every check is logged in the database (loyverse_reconciliation_logs). Temporary tab: remove after 7 clean days.
           </span>
         </CardContent>
@@ -140,7 +140,7 @@ export function ReconciliationPanel({ days = 7 }: { days?: number }) {
           <CardContent className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs text-[var(--fg-4)]">
+                <tr className="text-xs text-(--fg-4)">
                   <SortTh label="Date" sortKey="date" activeKey={sortKey} dir={sortDir} onSort={onSort} />
                   <SortTh label="Shop" sortKey="shop" activeKey={sortKey} dir={sortDir} onSort={onSort} />
                   <SortTh label="Loyverse" sortKey="loyverse" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" />
@@ -152,7 +152,7 @@ export function ReconciliationPanel({ days = 7 }: { days?: number }) {
               </thead>
               <tbody>
                 {mismatches.map((r) => (
-                  <tr key={`${r.date}-${r.location_id}`} className="border-t border-[var(--line)]">
+                  <tr key={`${r.date}-${r.location_id}`} className="border-t border-(--line)">
                     <td className="py-1 pr-3 mono">{r.date}</td>
                     <td className="py-1 pr-3">{shopLabel(r)}</td>
                     <td className="py-1 pr-3 text-right mono tabular-nums">{fmt(r.loyverse_total)}</td>
@@ -175,7 +175,7 @@ export function ReconciliationPanel({ days = 7 }: { days?: number }) {
         <CardContent className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-xs text-[var(--fg-4)]">
+              <tr className="text-xs text-(--fg-4)">
                 <SortTh label="Date" sortKey="date" activeKey={sortKey} dir={sortDir} onSort={onSort} />
                 <SortTh label="Shop" sortKey="shop" activeKey={sortKey} dir={sortDir} onSort={onSort} />
                 <SortTh label="Loyverse" sortKey="loyverse" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" />
@@ -186,7 +186,7 @@ export function ReconciliationPanel({ days = 7 }: { days?: number }) {
             </thead>
             <tbody>
               {sortedRows.map((r) => (
-                <tr key={`${r.date}-${r.location_id}`} className="border-t border-[var(--line)]">
+                <tr key={`${r.date}-${r.location_id}`} className="border-t border-(--line)">
                   <td className="py-1 pr-3 mono">{r.date}</td>
                   <td className="py-1 pr-3">{shopLabel(r)}</td>
                   <td className="py-1 pr-3 text-right mono tabular-nums">{fmt(r.loyverse_total)}</td>

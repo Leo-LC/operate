@@ -55,7 +55,7 @@ export function BulkReplyIndicator() {
             cursor: "pointer",
             flexShrink: 0,
           }}
-          className="hover:!bg-[var(--row-hover)] hover:!text-[var(--fg-2)]"
+          className="hover:bg-(--row-hover)! hover:text-(--fg-2)!"
         >
           <XIcon size={14} />
         </button>

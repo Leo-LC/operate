@@ -49,22 +49,22 @@ function Stat({
 }) {
   const valueColor =
     status === "good"
-      ? "text-[var(--good)]"
+      ? "text-(--good)"
       : status === "bad"
-      ? "text-[var(--bad)]"
-      : "text-[var(--fg)]";
+      ? "text-(--bad)"
+      : "text-(--fg)";
 
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">
+      <span className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">
         {label}
       </span>
       {loading ? (
-        <div className="h-7 w-10 animate-pulse rounded-[var(--r-sm)] bg-[var(--bg-2)]" />
+        <div className="h-7 w-10 animate-pulse rounded-(--r-sm) bg-(--bg-2)" />
       ) : (
         <>
           <span className={`font-mono text-xl tabular-nums ${valueColor}`}>{value}</span>
-          {sub && <span className="font-mono text-[10px] tabular-nums text-[var(--fg-4)]">{sub}</span>}
+          {sub && <span className="font-mono text-[10px] tabular-nums text-(--fg-4)">{sub}</span>}
         </>
       )}
     </div>
@@ -88,8 +88,8 @@ function LocationCardTile({
       : "bad";
 
   return (
-    <div className="flex flex-col gap-4 rounded-[var(--r-md)] border border-[var(--line)] bg-transparent p-5">
-      <p className="text-sm font-medium text-[var(--fg)]">{shortName(card.locationTitle)}</p>
+    <div className="flex flex-col gap-4 rounded-(--r-md) border border-(--line) bg-transparent p-5">
+      <p className="text-sm font-medium text-(--fg)">{shortName(card.locationTitle)}</p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Stat
@@ -177,15 +177,15 @@ export function ReviewsAnalytics() {
         <MonthPicker value={month} onChange={setMonth} />
         <div className="flex items-center gap-3">
           {syncError && (
-            <span className="text-xs text-[var(--bad)]">{syncError}</span>
+            <span className="text-xs text-(--bad)">{syncError}</span>
           )}
-          <span className="text-xs text-[var(--fg-4)]">
+          <span className="text-xs text-(--fg-4)">
             {loading ? "Loading…" : formatSyncTime(data?.lastSyncedAt ?? null)}
           </span>
           <button
             onClick={handleSync}
             disabled={syncing}
-            className="flex h-8 items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line)] bg-transparent px-3 text-sm text-[var(--fg-2)] transition-colors hover:border-[var(--fg-4)] hover:text-[var(--fg)] disabled:pointer-events-none disabled:opacity-50"
+            className="flex h-8 items-center gap-1.5 rounded-(--r-sm) border border-(--line) bg-transparent px-3 text-sm text-(--fg-2) transition-colors hover:border-(--fg-4) hover:text-(--fg) disabled:pointer-events-none disabled:opacity-50"
           >
             <RefreshCwIcon size={13} className={syncing ? "animate-spin" : ""} />
             {syncing ? "Syncing…" : "Sync reviews"}
@@ -198,13 +198,13 @@ export function ReviewsAnalytics() {
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="h-48 animate-pulse rounded-[var(--r-md)] border border-[var(--line)] bg-transparent"
+              className="h-48 animate-pulse rounded-(--r-md) border border-(--line) bg-transparent"
             />
           ))}
         </div>
       ) : cards.length === 0 ? (
-        <div className="flex h-40 items-center justify-center rounded-[var(--r-md)] border border-[var(--line)] bg-transparent">
-          <span className="text-sm text-[var(--fg-4)]">No data yet — run a sync first.</span>
+        <div className="flex h-40 items-center justify-center rounded-(--r-md) border border-(--line) bg-transparent">
+          <span className="text-sm text-(--fg-4)">No data yet — run a sync first.</span>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 xl:grid-cols-3">

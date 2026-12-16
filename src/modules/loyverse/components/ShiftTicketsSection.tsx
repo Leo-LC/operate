@@ -53,7 +53,7 @@ function SortHeader({
       <button
         type="button"
         onClick={() => onToggle(sortKey)}
-        className={`inline-flex items-center gap-0.5 uppercase tracking-wide transition-colors hover:text-[var(--fg-2)] ${active ? "text-[var(--fg-2)]" : ""}`}
+        className={`inline-flex items-center gap-0.5 uppercase tracking-wide transition-colors hover:text-(--fg-2) ${active ? "text-(--fg-2)" : ""}`}
       >
         {label}
         <span aria-hidden className={`text-[9px] leading-none ${active ? "opacity-100" : "opacity-25"}`}>
@@ -152,15 +152,15 @@ export function ShiftTicketsSection({
   if (loading && tickets.length === 0) {
     return (
       <div aria-busy="true" className="flex flex-col gap-2">
-        <div className="h-5 w-40 animate-pulse rounded bg-[var(--line-2)]" />
-        <div className="h-24 animate-pulse rounded bg-[var(--line-2)]" />
+        <div className="h-5 w-40 animate-pulse rounded bg-(--line-2)" />
+        <div className="h-24 animate-pulse rounded bg-(--line-2)" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded border border-[var(--bad-soft)] bg-[var(--bad-soft)] px-3 py-2 text-xs text-[var(--bad)]">
+      <div className="rounded border border-(--bad-soft) bg-(--bad-soft) px-3 py-2 text-xs text-(--bad)">
         {error}
       </div>
     );
@@ -168,8 +168,8 @@ export function ShiftTicketsSection({
 
   if (tickets.length === 0) {
     return (
-      <div className="rounded border border-dashed border-[var(--line)] bg-[var(--bg-2)] px-3 py-5 text-center">
-        <p className="text-xs text-[var(--fg-4)]">
+      <div className="rounded border border-dashed border-(--line) bg-(--bg-2) px-3 py-5 text-center">
+        <p className="text-xs text-(--fg-4)">
           Aucun ticket enregistré pour le {date} — le jour n’a probablement pas été synchronisé.
         </p>
         <Button size="sm" variant="secondary" className="mt-2" onClick={onSync} disabled={syncing}>
@@ -194,9 +194,9 @@ export function ShiftTicketsSection({
         ))}
       </div>
 
-      <div className="overflow-auto rounded border border-[var(--line)]">
+      <div className="overflow-auto rounded border border-(--line)">
         <table className="w-full text-xs">
-          <thead className="bg-[var(--bg-2)] text-[11px] text-[var(--fg-4)]">
+          <thead className="bg-(--bg-2) text-[11px] text-(--fg-4)">
             <tr>
               <SortHeader label="Heure" sortKey="time" sort={sort} onToggle={toggleSort} />
               <SortHeader label="Ticket" sortKey="receipt" sort={sort} onToggle={toggleSort} />
@@ -209,15 +209,15 @@ export function ShiftTicketsSection({
             {sorted.map((t) => (
               <tr
                 key={`${t.receipt_number}-${t.time}`}
-                className={`border-t border-[var(--line)] first:border-t-0 ${onOpenTicket ? "cursor-pointer transition-colors hover:bg-[var(--row-hover)]" : ""}`}
+                className={`border-t border-(--line) first:border-t-0 ${onOpenTicket ? "cursor-pointer transition-colors hover:bg-(--row-hover)" : ""}`}
                 onClick={onOpenTicket ? () => onOpenTicket(t) : undefined}
               >
-                <td className="px-2 py-1.5 font-mono tabular-nums text-[var(--fg-3)]">{t.time}</td>
+                <td className="px-2 py-1.5 font-mono tabular-nums text-(--fg-3)">{t.time}</td>
                 <td className="px-2 py-1.5 font-mono">
                   {onOpenTicket ? (
                     <button
                       type="button"
-                      className="rounded-[var(--r-sm)] underline decoration-[var(--line-strong)] decoration-dotted underline-offset-2 outline-none transition-colors hover:decoration-[var(--accent)] hover:text-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      className="rounded-(--r-sm) underline decoration-(--line-strong) decoration-dotted underline-offset-2 outline-none transition-colors hover:decoration-(--accent) hover:text-(--accent) focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
                       onClick={(e) => { e.stopPropagation(); onOpenTicket(t); }}
                       aria-label={`Ouvrir le ticket ${t.receipt_number}`}
                     >
@@ -235,15 +235,15 @@ export function ShiftTicketsSection({
                     {t.type}
                   </Pill>
                 </td>
-                <td className="px-2 py-1.5 text-[var(--fg-2)]">
+                <td className="px-2 py-1.5 text-(--fg-2)">
                   {t.payments.length === 0
-                    ? <span className="text-[var(--fg-4)]">—</span>
+                    ? <span className="text-(--fg-4)">—</span>
                     : t.payments.map((p, i) => (
                         <span key={`${p.payment_type_id ?? p.name ?? i}`}>
-                          {i > 0 && <span className="text-[var(--fg-4)]"> · </span>}
+                          {i > 0 && <span className="text-(--fg-4)"> · </span>}
                           {labelOf(p.payment_type_id ?? p.name ?? "?")}
                           {typeof p.money_amount === "number" && (
-                            <span className="font-mono tabular-nums text-[11px] text-[var(--fg-4)]"> {fmtNum(p.money_amount)}</span>
+                            <span className="font-mono tabular-nums text-[11px] text-(--fg-4)"> {fmtNum(p.money_amount)}</span>
                           )}
                         </span>
                       ))}
@@ -253,7 +253,7 @@ export function ShiftTicketsSection({
                 </td>
               </tr>
             ))}
-            <tr className="border-t border-[var(--line)] bg-[var(--bg-2)]">
+            <tr className="border-t border-(--line) bg-(--bg-2)">
               <td colSpan={4} className="px-2 py-1.5 font-semibold">
                 Total {paymentFilter ? `— ${labelOf(paymentFilter)}` : `(${visible.length} tickets)`}
               </td>
@@ -264,22 +264,22 @@ export function ShiftTicketsSection({
       </div>
 
       {onOpenTicket && (
-        <p className="px-1 text-[11px] text-[var(--fg-4)]">
+        <p className="px-1 text-[11px] text-(--fg-4)">
           Clique sur un ticket pour l’ouvrir en détail.
         </p>
       )}
 
       {/* Reconciliation — all payment types, gap first. */}
       <div className="flex flex-col gap-1.5">
-        <p className="px-1 text-xs font-semibold text-[var(--fg-3)]">
+        <p className="px-1 text-xs font-semibold text-(--fg-3)">
           Rapprochement paiements — tickets vs shift
           {hasGap && (
-            <span className="ml-2 font-normal text-[var(--bad)]">écart détecté</span>
+            <span className="ml-2 font-normal text-(--bad)">écart détecté</span>
           )}
         </p>
-        <div className="overflow-auto rounded border border-[var(--line)]">
+        <div className="overflow-auto rounded border border-(--line)">
           <table className="w-full text-xs">
-            <thead className="bg-[var(--bg-2)] text-[11px] uppercase tracking-wide text-[var(--fg-4)]">
+            <thead className="bg-(--bg-2) text-[11px] uppercase tracking-wide text-(--fg-4)">
               <tr>
                 <th className="px-2 py-1.5 text-left font-medium">Paiement</th>
                 <th className="px-2 py-1.5 text-right font-medium">Tickets</th>
@@ -291,12 +291,12 @@ export function ShiftTicketsSection({
               {reconciliation.map((r) => {
                 const ok = Math.abs(r.diff) < 0.005;
                 return (
-                  <tr key={r.id} className="border-t border-[var(--line)] first:border-t-0">
+                  <tr key={r.id} className="border-t border-(--line) first:border-t-0">
                     <td className="px-2 py-1.5 font-medium">{r.label}</td>
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums">{fmtNum(r.ticketsTotal)}</td>
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums">{fmtNum(r.shiftTotal)}</td>
                     <td
-                      className={`px-2 py-1.5 text-right font-mono tabular-nums font-semibold ${ok ? "text-[var(--fg-4)]" : "bg-[var(--bad-soft)] text-[var(--bad)]"}`}
+                      className={`px-2 py-1.5 text-right font-mono tabular-nums font-semibold ${ok ? "text-(--fg-4)" : "bg-(--bad-soft) text-(--bad)"}`}
                     >
                       {fmtNum(r.diff)}
                     </td>
@@ -306,7 +306,7 @@ export function ShiftTicketsSection({
             </tbody>
           </table>
         </div>
-        <p className="px-1 text-[11px] text-[var(--fg-4)]">
+        <p className="px-1 text-[11px] text-(--fg-4)">
           Écart = tickets − shift. Les tickets annulés sont exclus, les remboursements sont négatifs.
         </p>
       </div>

@@ -11,31 +11,31 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-[var(--accent)] text-white border-[var(--accent)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] focus-visible:ring-[var(--focus-ring)]",
+          "bg-(--accent) text-white border-(--accent) hover:bg-(--accent-hover) active:bg-(--accent-active) focus-visible:ring-(--focus-ring)",
         default:
-          "bg-[var(--accent)] text-white border-[var(--accent)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] focus-visible:ring-[var(--focus-ring)]",
+          "bg-(--accent) text-white border-(--accent) hover:bg-(--accent-hover) active:bg-(--accent-active) focus-visible:ring-(--focus-ring)",
         secondary:
-          "bg-[var(--surface-raised)] text-[var(--fg)] border-[var(--line)] hover:bg-[var(--row-hover)] focus-visible:ring-[var(--focus-ring)]",
+          "bg-(--surface-raised) text-(--fg) border-(--line) hover:bg-(--row-hover) focus-visible:ring-(--focus-ring)",
         outline:
-          "bg-[var(--surface-raised)] text-[var(--fg)] border-[var(--line)] hover:bg-[var(--row-hover)] focus-visible:ring-[var(--focus-ring)]",
+          "bg-(--surface-raised) text-(--fg) border-(--line) hover:bg-(--row-hover) focus-visible:ring-(--focus-ring)",
         ghost:
-          "text-[var(--fg-3)] hover:bg-[var(--row-hover)] hover:text-[var(--fg)] focus-visible:ring-[var(--focus-ring)]",
+          "text-(--fg-3) hover:bg-(--row-hover) hover:text-(--fg) focus-visible:ring-(--focus-ring)",
         danger:
-          "bg-[var(--bad)] text-white border-[var(--bad)] hover:bg-[var(--bad-hover)] focus-visible:ring-[var(--bad)]/30",
+          "bg-(--bad) text-white border-(--bad) hover:bg-(--bad-hover) focus-visible:ring-(--bad)/30",
         destructive:
-          "bg-[var(--bad)] text-white border-[var(--bad)] hover:bg-[var(--bad-hover)] focus-visible:ring-[var(--bad)]/30",
+          "bg-(--bad) text-white border-(--bad) hover:bg-(--bad-hover) focus-visible:ring-(--bad)/30",
         quiet:
-          "text-[var(--fg-3)] hover:bg-[var(--row-hover)] hover:text-[var(--fg-2)] focus-visible:ring-[var(--focus-ring)]",
-        link: "text-[var(--accent)] underline-offset-4 hover:underline p-0 h-auto",
+          "text-(--fg-3) hover:bg-(--row-hover) hover:text-(--fg-2) focus-visible:ring-(--focus-ring)",
+        link: "text-(--accent) underline-offset-4 hover:underline p-0 h-auto",
       },
       size: {
-        sm: "h-7 px-2.5 rounded-[var(--r-sm)] text-[12px] [&_svg:not([class*='size-'])]:size-3.5",
-        default: "h-8 px-3 rounded-[var(--r-sm)]",
-        md: "h-8 px-3 rounded-[var(--r-sm)]",
-        lg: "h-9 px-4 rounded-[var(--r-sm)] text-[13px]",
-        icon: "size-8 rounded-[var(--r-sm)]",
-        "icon-sm": "size-7 rounded-[var(--r-sm)]",
-        "icon-lg": "size-9 rounded-[var(--r-sm)]",
+        sm: "h-7 px-2.5 rounded-(--r-sm) text-[12px] [&_svg:not([class*='size-'])]:size-3.5",
+        default: "h-8 px-3 rounded-(--r-sm)",
+        md: "h-8 px-3 rounded-(--r-sm)",
+        lg: "h-9 px-4 rounded-(--r-sm) text-[13px]",
+        icon: "size-8 rounded-(--r-sm)",
+        "icon-sm": "size-7 rounded-(--r-sm)",
+        "icon-lg": "size-9 rounded-(--r-sm)",
       },
     },
     defaultVariants: {

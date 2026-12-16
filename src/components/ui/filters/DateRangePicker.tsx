@@ -186,7 +186,7 @@ export function DateRangePicker({
             {/* Calendar */}
             <div className="nexus-dp">
               {language === "fr" && (
-                <p className="mb-1 text-[11px] font-medium text-[var(--fg-3)]">
+                <p className="mb-1 text-[11px] font-medium text-(--fg-3)">
                   Plage personnalisée{activePresetKey === null ? " · sélectionnée" : ""}
                 </p>
               )}

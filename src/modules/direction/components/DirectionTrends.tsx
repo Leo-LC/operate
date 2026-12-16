@@ -68,23 +68,23 @@ export function DirectionTrends() {
 
       {/* Cartes résumé — Ventes / Dépenses seulement, vs montant sous le % */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-[var(--fg-4)]">Ventes</p>
+        <div className="rounded-(--r-lg) border border-(--line) bg-(--surface) p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-(--fg-4)">Ventes</p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums">฿{fmtM(aug.sales26)}</p>
           <p className="mt-1 text-xs font-medium" style={{ color: salesPct !== null && salesPct > 0 ? "var(--good)" : "var(--bad)" }}>{salesPct !== null ? `${salesPct > 0 ? "+" : ""}${salesPct.toFixed(1)}% vs N-1` : "— vs N-1"}</p>
-          <p className="text-xs text-[var(--fg-4)]">vs ฿{fmtM(aug.sales25)} en N-1</p>
+          <p className="text-xs text-(--fg-4)">vs ฿{fmtM(aug.sales25)} en N-1</p>
         </div>
-        <div className="rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-[var(--fg-4)]">Dépenses</p>
+        <div className="rounded-(--r-lg) border border-(--line) bg-(--surface) p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-(--fg-4)">Dépenses</p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums">฿{fmtM(aug.exp26)}</p>
           <p className="mt-1 text-xs font-medium" style={{ color: "var(--warn)" }}>{expPct !== null ? `${expPct > 0 ? "+" : ""}${expPct.toFixed(1)}% vs N-1` : "— vs N-1"}</p>
-          <p className="text-xs text-[var(--fg-4)]">vs ฿{fmtM(aug.exp25)} en N-1</p>
+          <p className="text-xs text-(--fg-4)">vs ฿{fmtM(aug.exp25)} en N-1</p>
         </div>
       </div>
 
       {/* Graphique — Ventes par mois avec hover tooltip */}
-      <div className="rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] p-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--fg-3)]">Ventes par mois — 2026 vs 2025</h3>
+      <div className="rounded-(--r-lg) border border-(--line) bg-(--surface) p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-(--fg-3)">Ventes par mois — 2026 vs 2025</h3>
         <div className="relative mt-4 flex items-end gap-1" style={{ height: 150 }}>
           {PLACEHOLDER.map((p, idx) => (
             <div
@@ -97,10 +97,10 @@ export function DirectionTrends() {
                 <div className="w-full rounded-t transition-all" style={{ height: `${(p.sales26 / maxSales) * 100}%`, background: "var(--accent)", opacity: hovered === idx ? 1 : p.sales26 ? 0.95 : 0.15 }} />
                 <div className="w-full rounded-t transition-all" style={{ height: `${(p.sales25 / maxSales) * 100}%`, background: "#f59e0b", opacity: hovered === idx ? 0.95 : 0.85 }} />
               </div>
-              <span className="text-[10px] text-[var(--fg-4)]">{p.m}</span>
+              <span className="text-[10px] text-(--fg-4)">{p.m}</span>
               {hovered === idx && (
                 <div
-                  className="pointer-events-none absolute z-10 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-lg"
+                  className="pointer-events-none absolute z-10 rounded-md border border-(--line) bg-(--surface) px-3 py-2 shadow-lg"
                   style={{ bottom: 125, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap" }}
                 >
                   <p className="text-xs font-semibold">{p.mLong}</p>
@@ -123,12 +123,12 @@ export function DirectionTrends() {
       </div>
 
       {/* Tableau annuel — Ventes seulement */}
-      <div className="rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface)] p-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--fg-3)]">Tableau annuel — Ventes</h3>
+      <div className="rounded-(--r-lg) border border-(--line) bg-(--surface) p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-(--fg-3)">Tableau annuel — Ventes</h3>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[var(--line)] text-left text-xs text-[var(--fg-4)]">
+              <tr className="border-b border-(--line) text-left text-xs text-(--fg-4)">
                 <th className="py-2 font-medium">Mois</th>
                 <th className="py-2 text-right font-medium">Ventes 26</th>
                 <th className="py-2 text-right font-medium">Ventes 25</th>
@@ -139,10 +139,10 @@ export function DirectionTrends() {
               {PLACEHOLDER.map((p) => {
                 const ch = pct(p.sales26, p.sales25);
                 return (
-                  <tr key={p.m} className="border-b border-[var(--line-2)] last:border-0">
+                  <tr key={p.m} className="border-b border-(--line-2) last:border-0">
                     <td className="py-2 font-medium">{p.mLong}</td>
                     <td className="py-2 text-right font-mono tabular-nums">{p.sales26 ? `฿${fmtM(p.sales26)}` : "—"}</td>
-                    <td className="py-2 text-right font-mono tabular-nums text-[var(--fg-4)]">฿{fmtM(p.sales25)}</td>
+                    <td className="py-2 text-right font-mono tabular-nums text-(--fg-4)">฿{fmtM(p.sales25)}</td>
                     <td className="py-2 text-right font-mono tabular-nums" style={{ color: ch !== null && ch > 0 ? "var(--good)" : ch !== null && ch < 0 ? "var(--bad)" : "var(--fg-4)" }}>{ch !== null ? `${ch > 0 ? "+" : ""}${ch.toFixed(1)}%` : "—"}</td>
                   </tr>
                 );

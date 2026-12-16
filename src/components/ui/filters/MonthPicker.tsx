@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { addMonthsStr, currentMonth, formatMonthLabel } from "./dates";
 
 const chevronClass =
-  "flex h-6 w-6 items-center justify-center rounded-[var(--r-sm)] text-[var(--fg-3)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)] disabled:pointer-events-none disabled:opacity-30";
+  "flex h-6 w-6 items-center justify-center rounded-(--r-sm) text-(--fg-3) transition-colors hover:bg-(--row-hover) hover:text-(--fg) disabled:pointer-events-none disabled:opacity-30";
 
 export function MonthPicker({
   value,
@@ -53,9 +53,9 @@ export function MonthPicker({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line)]",
-        "bg-[var(--bg)] text-[13px] text-[var(--fg)]",
-        labelMode ? "h-10 px-2" : "h-8 py-0 pl-[var(--s-3)] pr-1",
+        "inline-flex items-center gap-1 rounded-(--r-sm) border border-(--line)",
+        "bg-(--bg) text-[13px] text-(--fg)",
+        labelMode ? "h-10 px-2" : "h-8 py-0 pl-(--s-3) pr-1",
         "relative",
         className,
       )}
@@ -81,8 +81,8 @@ export function MonthPicker({
           }}
           className={
             labelMode
-              ? "min-w-[170px] rounded-[var(--r-sm)] px-2 text-center text-[15px] font-semibold tabular-nums hover:bg-[var(--row-hover)]"
-              : "min-w-[110px] rounded-[var(--r-sm)] px-1 text-center font-medium tabular-nums hover:bg-[var(--row-hover)]"
+              ? "min-w-[170px] rounded-(--r-sm) px-2 text-center text-[15px] font-semibold tabular-nums hover:bg-(--row-hover)"
+              : "min-w-[110px] rounded-(--r-sm) px-1 text-center font-medium tabular-nums hover:bg-(--row-hover)"
           }
           aria-label="Jump to month"
           title="Jump to month"
@@ -110,7 +110,7 @@ export function MonthPicker({
         <>
           <div className="fixed inset-0 z-40" onClick={() => setPickerOpen(false)} aria-hidden />
           <div
-            className="absolute left-0 top-9 z-50 w-60 rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--surface)] p-3"
+            className="absolute left-0 top-9 z-50 w-60 rounded-(--r-md) border border-(--line) bg-(--surface) p-3"
             style={{ boxShadow: "var(--shadow-2)" }}
           >
             <div className="mb-2 flex items-center justify-between">
@@ -134,10 +134,10 @@ export function MonthPicker({
                     disabled={disabled}
                     onClick={() => pick(m)}
                     className={cn(
-                      "h-8 rounded-[var(--r-sm)] text-[13px] transition-colors disabled:pointer-events-none disabled:opacity-30",
+                      "h-8 rounded-(--r-sm) text-[13px] transition-colors disabled:pointer-events-none disabled:opacity-30",
                       active
-                        ? "bg-[var(--accent)] font-semibold text-white"
-                        : "text-[var(--fg-3)] hover:bg-[var(--row-hover)] hover:text-[var(--fg)]",
+                        ? "bg-(--accent) font-semibold text-white"
+                        : "text-(--fg-3) hover:bg-(--row-hover) hover:text-(--fg)",
                     )}
                   >
                     {label}

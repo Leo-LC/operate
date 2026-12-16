@@ -430,7 +430,7 @@ export function RecurringCostsClient() {
             <span className="mono" style={{ fontSize: 22, fontWeight: 700 }}>฿{monthTotals.recurring.toLocaleString()}</span>
             <span style={{ fontSize: 11, color: "var(--fg-4)" }}>{selectedMonth} • {locationName}</span>
           </div>
-          <Card shopName={locationName} onClick={openPayroll} style={{ gap: 12, background: "var(--surface)", cursor: "pointer", transition: "border-color 150ms, box-shadow 150ms", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }} className="hover:!border-[var(--line-strong)] hover:!shadow-sm">
+          <Card shopName={locationName} onClick={openPayroll} style={{ gap: 12, background: "var(--surface)", cursor: "pointer", transition: "border-color 150ms, box-shadow 150ms", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }} className="hover:border-(--line-strong)! hover:shadow-sm!">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div>
                 <span style={{ fontSize: 11, color: "var(--fg-4)", textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 600 }}>Payroll</span>
@@ -462,7 +462,7 @@ export function RecurringCostsClient() {
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
-          {displayedCosts.map((cost) => <Card key={cost.id} onClick={() => startEdit(cost)} style={{ gap: 8, cursor: "pointer", transition: "border-color 150ms" }} className="hover:!border-[var(--line-strong)]"><span style={{ fontSize: 12, color: "var(--fg-4)" }}>{categoryLabels[cost.category] ?? cost.label}</span><strong style={{ fontSize: 16 }}>{cost.label}</strong><span className="mono" style={{ fontSize: 22 }}>฿{Number(cost.estimated_amount).toLocaleString()}</span><span style={{ fontSize: 12, color: "var(--fg-4)" }}>{cost.custom_allocations?.amount_mode === "variable" ? "Variable each month" : "Same each month"}</span></Card>)}
+          {displayedCosts.map((cost) => <Card key={cost.id} onClick={() => startEdit(cost)} style={{ gap: 8, cursor: "pointer", transition: "border-color 150ms" }} className="hover:border-(--line-strong)!"><span style={{ fontSize: 12, color: "var(--fg-4)" }}>{categoryLabels[cost.category] ?? cost.label}</span><strong style={{ fontSize: 16 }}>{cost.label}</strong><span className="mono" style={{ fontSize: 22 }}>฿{Number(cost.estimated_amount).toLocaleString()}</span><span style={{ fontSize: 12, color: "var(--fg-4)" }}>{cost.custom_allocations?.amount_mode === "variable" ? "Variable each month" : "Same each month"}</span></Card>)}
         </div>
         {displayedCosts.length === 0 ? <Card shopName={locationName} style={{ alignItems: "center", padding: 36, color: "var(--fg-4)" }}>No monthly costs for this shop yet.</Card> : null}
       </div>

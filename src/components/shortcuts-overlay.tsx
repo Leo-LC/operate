@@ -60,7 +60,7 @@ export function ShortcutsOverlay({ open, onClose }: ShortcutsOverlayProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex items-center justify-center p-6"
+      className="fixed inset-0 z-300 flex items-center justify-center p-6"
       style={{ background: "var(--overlay-soft)", backdropFilter: "blur(2px)" }}
       onClick={onClose}
     >

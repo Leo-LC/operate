@@ -56,7 +56,7 @@ function relevanceColor(r: CatalogEndpoint["relevance"]): string {
 function ConnectionCard({ status, loading }: { status: StatusResponse | null; loading: boolean }) {
   if (loading) {
     return (
-      <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-4 text-sm text-[var(--fg-mute)]">
+      <div className="rounded-lg border border-(--line) bg-(--surface) p-4 text-sm text-(--fg-mute)">
         Checking Loyverse connection…
       </div>
     );
@@ -77,7 +77,7 @@ function ConnectionCard({ status, loading }: { status: StatusResponse | null; lo
           <div className="text-sm font-semibold" style={{ color: ok ? "var(--good)" : "var(--bad)" }}>
             {ok ? "Connected to Loyverse" : status.configured ? "Connection failed" : "Not configured"}
           </div>
-          <div className="mt-1 text-xs text-[var(--fg-mute)]">
+          <div className="mt-1 text-xs text-(--fg-mute)">
             {status.message ??
               (ok
                 ? `${status.store_count ?? 0} store(s) found`
@@ -85,7 +85,7 @@ function ConnectionCard({ status, loading }: { status: StatusResponse | null; lo
           </div>
         </div>
         {ok && status.stores && (
-          <div className="text-right text-xs text-[var(--fg-mute)]">
+          <div className="text-right text-xs text-(--fg-mute)">
             {status.stores.map((s) => (
               <div key={s.id}>{s.name}</div>
             ))}
@@ -199,11 +199,11 @@ function ApiExplorerTab({
       </header>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-3">
-          <label className="text-xs font-medium text-[var(--fg-mute)]">Endpoint</label>
+          <label className="text-xs font-medium text-(--fg-mute)">Endpoint</label>
           <select
             value={resource}
             onChange={(e) => setResource(e.target.value)}
-            className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm"
+            className="rounded-md border border-(--line) bg-(--surface) px-3 py-2 text-sm"
           >
             {(["high", "medium", "low"] as const).map((rel) =>
               grouped[rel].length > 0 ? (
@@ -218,7 +218,7 @@ function ApiExplorerTab({
             )}
           </select>
           {endpoint && (
-            <p className="text-xs text-[var(--fg-mute)]">
+            <p className="text-xs text-(--fg-mute)">
               <span style={{ color: relevanceColor(endpoint.relevance) }}>●</span>{" "}
               {endpoint.description}
             </p>
@@ -228,7 +228,7 @@ function ApiExplorerTab({
         <div className="flex flex-col gap-3">
           {endpoint?.supportsStoreFilter && (
             <div>
-              <label className="text-xs font-medium text-[var(--fg-mute)]">Store ID</label>
+              <label className="text-xs font-medium text-(--fg-mute)">Store ID</label>
               <div className="mt-1">
                 <ShopSingleSelect
                   options={status?.stores ?? []}
@@ -243,23 +243,23 @@ function ApiExplorerTab({
           {endpoint?.supportsDateFilter && (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-xs font-medium text-[var(--fg-mute)]">From</label>
+                <label className="text-xs font-medium text-(--fg-mute)">From</label>
                 <SingleDatePicker value={dateFrom} onChange={setDateFrom} className="mt-1" />
               </div>
               <div>
-                <label className="text-xs font-medium text-[var(--fg-mute)]">To</label>
+                <label className="text-xs font-medium text-(--fg-mute)">To</label>
                 <SingleDatePicker value={dateTo} onChange={setDateTo} className="mt-1" />
               </div>
             </div>
           )}
           <div className="flex items-end gap-2">
             <div className="flex-1">
-              <label className="text-xs font-medium text-[var(--fg-mute)]">Limit</label>
+              <label className="text-xs font-medium text-(--fg-mute)">Limit</label>
               <input
                 type="number"
                 value={limit}
                 onChange={(e) => setLimit(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-md border border-(--line) bg-(--surface) px-3 py-2 text-sm"
               />
             </div>
             <label className="flex items-center gap-2 pb-2 text-xs">
@@ -287,8 +287,8 @@ function ApiExplorerTab({
         )}
       </div>
 
-      <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3">
-        <div className="mb-2 text-xs font-medium text-[var(--fg-mute)]">Endpoint notes (saved locally)</div>
+      <div className="rounded-lg border border-(--line) bg-(--surface) p-3">
+        <div className="mb-2 text-xs font-medium text-(--fg-mute)">Endpoint notes (saved locally)</div>
         <div className="flex flex-wrap gap-2">
           {(["useful", "needs_mapping", "useless", "unset"] as const).map((s) => (
             <button
@@ -309,7 +309,7 @@ function ApiExplorerTab({
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
           placeholder="Notes while exploring…"
-          className="mt-2 w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm"
+          className="mt-2 w-full rounded-md border border-(--line) bg-(--bg) px-3 py-2 text-sm"
           rows={2}
         />
         <Button size="sm" variant="outline" className="mt-2" onClick={saveEndpointNote}>
@@ -319,7 +319,7 @@ function ApiExplorerTab({
 
       {result !== null && (
         <pre
-          className="max-h-[480px] overflow-auto rounded-lg border border-[var(--line)] bg-[var(--bg)] p-4 text-xs"
+          className="max-h-[480px] overflow-auto rounded-lg border border-(--line) bg-(--bg) p-4 text-xs"
         >
           {JSON.stringify(result, null, 2)}
         </pre>
@@ -364,13 +364,13 @@ function MappingPreviewTab({ stores }: { stores: { id: string; name: string }[] 
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label className="text-xs font-medium text-[var(--fg-mute)]">Store</label>
+          <label className="text-xs font-medium text-(--fg-mute)">Store</label>
           <div className="mt-1">
             <ShopSingleSelect options={stores} value={storeId} onChange={setStoreId} />
           </div>
         </div>
         <div>
-          <label className="text-xs font-medium text-[var(--fg-mute)]">Date</label>
+          <label className="text-xs font-medium text-(--fg-mute)">Date</label>
           <SingleDatePicker value={date} onChange={setDate} className="mt-1" />
         </div>
         <Button onClick={loadSummary} disabled={loading || !storeId}>
@@ -381,22 +381,22 @@ function MappingPreviewTab({ stores }: { stores: { id: string; name: string }[] 
       {summary && (
         <>
           <div className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-lg border border-[var(--line)] p-3">
-              <div className="text-xs text-[var(--fg-mute)]">Auto-fillable fields</div>
+            <div className="rounded-lg border border-(--line) p-3">
+              <div className="text-xs text-(--fg-mute)">Auto-fillable fields</div>
               <div className="text-2xl font-semibold">{summary.coverage.percent}%</div>
-              <div className="text-xs text-[var(--fg-mute)]">
+              <div className="text-xs text-(--fg-mute)">
                 {summary.coverage.auto_fillable_count} of {summary.coverage.total_trackable} daily entry fields
               </div>
             </div>
-            <div className="rounded-lg border border-[var(--line)] p-3">
-              <div className="text-xs text-[var(--fg-mute)]">Receipts</div>
+            <div className="rounded-lg border border-(--line) p-3">
+              <div className="text-xs text-(--fg-mute)">Receipts</div>
               <div className="text-2xl font-semibold">{summary.meta.receipt_count}</div>
-              <div className="text-xs text-[var(--fg-mute)]">
+              <div className="text-xs text-(--fg-mute)">
                 {summary.meta.sale_count} sales, {summary.meta.refund_count} refunds
               </div>
             </div>
-            <div className="rounded-lg border border-[var(--line)] p-3">
-              <div className="text-xs text-[var(--fg-mute)]">Challenges</div>
+            <div className="rounded-lg border border-(--line) p-3">
+              <div className="text-xs text-(--fg-mute)">Challenges</div>
               <div className="text-sm">
                 entry_count: <strong>{summary.challenges.entry_count}</strong>
               </div>
@@ -407,23 +407,23 @@ function MappingPreviewTab({ stores }: { stores: { id: string; name: string }[] 
           </div>
 
           {!summary.location_id && (
-            <div className="rounded-lg border border-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_10%,var(--surface))] p-3 text-sm">
+            <div className="rounded-lg border border-(--warn) bg-[color-mix(in_srgb,var(--warn)_10%,var(--surface))] p-3 text-sm">
               No store → location mapping yet. Add entries in{" "}
               <code className="text-xs">store-mapping.ts</code> to compare with existing accounting data.
             </div>
           )}
 
           {(summary.meta.unmapped_line_items > 0 || summary.meta.unmapped_payments > 0) && (
-            <div className="rounded-lg border border-[var(--warn)] p-3 text-sm text-[var(--fg-mute)]">
+            <div className="rounded-lg border border-(--warn) p-3 text-sm text-(--fg-mute)">
               Unmapped: {summary.meta.unmapped_line_items} line items, {summary.meta.unmapped_payments} payments —
               refine <code className="text-xs">mapping-config.ts</code>
             </div>
           )}
 
-          <div className="overflow-x-auto rounded-lg border border-[var(--line)]">
+          <div className="overflow-x-auto rounded-lg border border-(--line)">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-[var(--line)] bg-[var(--muted)] text-left text-xs text-[var(--fg-mute)]">
+                <tr className="border-b border-(--line) bg-(--muted) text-left text-xs text-(--fg-mute)">
                   <th className="px-3 py-2">Field</th>
                   <th className="px-3 py-2">Loyverse</th>
                   <th className="px-3 py-2">Accounting</th>
@@ -432,7 +432,7 @@ function MappingPreviewTab({ stores }: { stores: { id: string; name: string }[] 
               </thead>
               <tbody>
                 {summary.field_diffs.map((row) => (
-                  <tr key={row.field} className="border-b border-[var(--line)]">
+                  <tr key={row.field} className="border-b border-(--line)">
                     <td className="px-3 py-2">{row.label}</td>
                     <td className="px-3 py-2 font-mono text-xs">{thb(row.proposed)}</td>
                     <td className="px-3 py-2 font-mono text-xs">
@@ -457,7 +457,7 @@ function MappingPreviewTab({ stores }: { stores: { id: string; name: string }[] 
             </table>
           </div>
 
-          <div className="text-xs text-[var(--fg-mute)]">
+          <div className="text-xs text-(--fg-mute)">
             Manual fields (not from Loyverse): {summary.coverage.manual_fields.join(", ")}
           </div>
         </>
@@ -480,34 +480,34 @@ function StoreMappingTab() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="text-sm text-[var(--fg-mute)]">Loading mappings…</div>;
+  if (loading) return <div className="text-sm text-(--fg-mute)">Loading mappings…</div>;
   if (!data) return null;
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-[var(--fg-mute)]">
+      <p className="text-sm text-(--fg-mute)">
         Edit <code className="text-xs">{data.config_file}</code> to link Loyverse stores to Nexus locations.
       </p>
 
       {data.mappings.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg border border-[var(--line)]">
+        <div className="overflow-x-auto rounded-lg border border-(--line)">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--muted)] text-left text-xs text-[var(--fg-mute)]">
+              <tr className="border-b border-(--line) bg-(--muted) text-left text-xs text-(--fg-mute)">
                 <th className="px-3 py-2">Loyverse store</th>
                 <th className="px-3 py-2">Nexus location</th>
               </tr>
             </thead>
             <tbody>
               {data.mappings.map((m) => (
-                <tr key={m.store_id} className="border-b border-[var(--line)]">
+                <tr key={m.store_id} className="border-b border-(--line)">
                   <td className="px-3 py-2">
                     {m.store_name ?? m.store_id}
-                    <div className="font-mono text-xs text-[var(--fg-mute)]">{m.store_id}</div>
+                    <div className="font-mono text-xs text-(--fg-mute)">{m.store_id}</div>
                   </td>
                   <td className="px-3 py-2">
                     {m.location_name ?? m.location_id}
-                    <div className="font-mono text-xs text-[var(--fg-mute)]">{m.location_id}</div>
+                    <div className="font-mono text-xs text-(--fg-mute)">{m.location_id}</div>
                   </td>
                 </tr>
               ))}
@@ -515,19 +515,19 @@ function StoreMappingTab() {
           </table>
         </div>
       ) : (
-        <div className="rounded-lg border border-dashed border-[var(--line)] p-4 text-sm text-[var(--fg-mute)]">
+        <div className="rounded-lg border border-dashed border-(--line) p-4 text-sm text-(--fg-mute)">
           No mappings configured yet.
         </div>
       )}
 
       {data.unmapped_stores.length > 0 && (
         <div>
-          <div className="mb-2 text-xs font-medium text-[var(--fg-mute)]">Unmapped Loyverse stores</div>
+          <div className="mb-2 text-xs font-medium text-(--fg-mute)">Unmapped Loyverse stores</div>
           <div className="flex flex-col gap-1">
             {data.unmapped_stores.map((s) => (
-              <div key={s.id} className="rounded-md border border-[var(--line)] px-3 py-2 text-sm">
+              <div key={s.id} className="rounded-md border border-(--line) px-3 py-2 text-sm">
                 {s.name}
-                <span className="ml-2 font-mono text-xs text-[var(--fg-mute)]">{s.id}</span>
+                <span className="ml-2 font-mono text-xs text-(--fg-mute)">{s.id}</span>
               </div>
             ))}
           </div>
@@ -535,12 +535,12 @@ function StoreMappingTab() {
       )}
 
       <div>
-        <div className="mb-2 text-xs font-medium text-[var(--fg-mute)]">Nexus locations (for reference)</div>
+        <div className="mb-2 text-xs font-medium text-(--fg-mute)">Nexus locations (for reference)</div>
         <div className="grid gap-1 sm:grid-cols-2">
           {data.nexus_locations.map((l) => (
-            <div key={l.id} className="rounded-md border border-[var(--line)] px-3 py-2 text-sm">
+            <div key={l.id} className="rounded-md border border-(--line) px-3 py-2 text-sm">
               {l.name}
-              <span className="ml-2 font-mono text-xs text-[var(--fg-mute)]">{l.id}</span>
+              <span className="ml-2 font-mono text-xs text-(--fg-mute)">{l.id}</span>
             </div>
           ))}
         </div>
@@ -590,26 +590,26 @@ function DemoReportTab({ stores }: { stores: { id: string; name: string }[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-[var(--fg-mute)]">
+      <p className="text-sm text-(--fg-mute)">
         Read-only coverage report for your boss — shows what Loyverse can auto-fill vs what stays manual.
       </p>
 
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label className="text-xs font-medium text-[var(--fg-mute)]">Store</label>
+          <label className="text-xs font-medium text-(--fg-mute)">Store</label>
           <div className="mt-1">
             <ShopSingleSelect options={stores} value={storeId} onChange={setStoreId} />
           </div>
         </div>
         <div>
-          <label className="text-xs font-medium text-[var(--fg-mute)]">Days</label>
+          <label className="text-xs font-medium text-(--fg-mute)">Days</label>
           <input
             type="number"
             min={1}
             max={30}
             value={days}
             onChange={(e) => setDays(e.target.value)}
-            className="mt-1 block w-20 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm"
+            className="mt-1 block w-20 rounded-md border border-(--line) bg-(--surface) px-3 py-2 text-sm"
           />
         </div>
         <Button onClick={loadReport} disabled={loading || !storeId}>
@@ -625,15 +625,15 @@ function DemoReportTab({ stores }: { stores: { id: string; name: string }[] }) {
       {report && (
         <>
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-lg border border-[var(--line)] p-4">
-              <div className="text-xs text-[var(--fg-mute)]">Average field coverage</div>
+            <div className="rounded-lg border border-(--line) p-4">
+              <div className="text-xs text-(--fg-mute)">Average field coverage</div>
               <div className="text-3xl font-semibold">{report.average_coverage_percent}%</div>
-              <div className="mt-1 text-xs text-[var(--fg-mute)]">
+              <div className="mt-1 text-xs text-(--fg-mute)">
                 Target: 85% — sales + payments + VAT from Loyverse; expenses/HR/cash stay manual
               </div>
             </div>
-            <div className="rounded-lg border border-[var(--line)] p-4">
-              <div className="text-xs text-[var(--fg-mute)]">Challenges automated</div>
+            <div className="rounded-lg border border-(--line) p-4">
+              <div className="text-xs text-(--fg-mute)">Challenges automated</div>
               <ul className="mt-2 list-inside list-disc text-sm">
                 {report.challenges_automated.map((c) => (
                   <li key={c}>{c}</li>
@@ -642,10 +642,10 @@ function DemoReportTab({ stores }: { stores: { id: string; name: string }[] }) {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-[var(--line)]">
+          <div className="overflow-x-auto rounded-lg border border-(--line)">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-[var(--line)] bg-[var(--muted)] text-left text-xs text-[var(--fg-mute)]">
+                <tr className="border-b border-(--line) bg-(--muted) text-left text-xs text-(--fg-mute)">
                   <th className="px-3 py-2">Date</th>
                   <th className="px-3 py-2">Receipts</th>
                   <th className="px-3 py-2">Coverage</th>
@@ -654,7 +654,7 @@ function DemoReportTab({ stores }: { stores: { id: string; name: string }[] }) {
               </thead>
               <tbody>
                 {report.days.map((d) => (
-                  <tr key={d.date} className="border-b border-[var(--line)]">
+                  <tr key={d.date} className="border-b border-(--line)">
                     <td className="px-3 py-2">{d.date}</td>
                     <td className="px-3 py-2">{d.receipt_count}</td>
                     <td className="px-3 py-2">{d.coverage_percent}%</td>

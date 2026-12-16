@@ -64,7 +64,7 @@ function LoadingView() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Chargement du coffre">
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="h-32 animate-pulse rounded-[var(--r-lg)] border border-[var(--line)] bg-[var(--surface-2)]" />
+        <div key={i} className="h-32 animate-pulse rounded-(--r-lg) border border-(--line) bg-(--surface-2)" />
       ))}
     </div>
   );
@@ -77,7 +77,7 @@ let cashSafesCache: CashSafesData | null = null;
 
 // ── Modale d'ajustement (owner) ──────────────────────────────────────
 const ADJ_INPUT =
-  "w-full rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface-2)] px-2 py-1.5 text-[12px] text-[var(--fg)] outline-none transition-colors focus:border-[var(--accent)] focus:bg-[var(--surface)]";
+  "w-full rounded-(--r-sm) border border-(--line) bg-(--surface-2) px-2 py-1.5 text-[12px] text-(--fg) outline-none transition-colors focus:border-(--accent) focus:bg-(--surface)";
 
 /** "200 000" / "200,000" / "200000" / "−50000" → nombre (null si non parsable). */
 function parseAmount(value: string): number | null {
@@ -264,28 +264,28 @@ function CashAdjustModal({
       }
     >
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Réel (sheets)</p>
-          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">{fmtMoney(real)}</p>
-          {shop.cashSafeDate && <p className="text-[10px] text-[var(--fg-4)]">au {dateLabel(shop.cashSafeDate, false)}</p>}
+        <div className="rounded-(--r-sm) border border-(--line) bg-(--surface-2) px-3 py-2">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Réel (sheets)</p>
+          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-(--fg)">{fmtMoney(real)}</p>
+          {shop.cashSafeDate && <p className="text-[10px] text-(--fg-4)">au {dateLabel(shop.cashSafeDate, false)}</p>}
         </div>
-        <div className="rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Ajustement</p>
-          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">
+        <div className="rounded-(--r-sm) border border-(--line) bg-(--surface-2) px-3 py-2">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Ajustement</p>
+          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-(--fg)">
             {totalDelta === 0 ? "—" : `${totalDelta > 0 ? "+" : ""}${fmtMoney(totalDelta)}`}
           </p>
-          <p className="text-[10px] text-[var(--fg-4)]">virtuel</p>
+          <p className="text-[10px] text-(--fg-4)">virtuel</p>
         </div>
-        <div className="rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Affiché</p>
-          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-[var(--fg)]">{fmtMoney(displayed)}</p>
-          <p className="text-[10px] text-[var(--fg-4)]">sur la fiche</p>
+        <div className="rounded-(--r-sm) border border-(--line) bg-(--surface-2) px-3 py-2">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Affiché</p>
+          <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-(--fg)">{fmtMoney(displayed)}</p>
+          <p className="text-[10px] text-(--fg-4)">sur la fiche</p>
         </div>
       </div>
 
       {/* Ajustement signé unique : le mouvement est virtuel, les sheets intactes */}
       <div className="mt-4">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Ajuster le montant affiché</p>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-(--fg-4)">Ajuster le montant affiché</p>
         <div className="mt-1.5 flex gap-2">
           <input
             type="text"
@@ -313,22 +313,22 @@ function CashAdjustModal({
         </div>
       </div>
 
-      {error && <p className="mt-2 text-[12px] text-[var(--bad)]">{error}</p>}
+      {error && <p className="mt-2 text-[12px] text-(--bad)">{error}</p>}
 
       {/* Historique du registre (les 100 dernières opérations) */}
       <div className="mt-5">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Historique · modifier ou supprimer au survol</p>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-(--fg-4)">Historique · modifier ou supprimer au survol</p>
         {history === null ? (
-          <p className="mt-2 text-[12px] text-[var(--fg-4)]">Chargement…</p>
+          <p className="mt-2 text-[12px] text-(--fg-4)">Chargement…</p>
         ) : history.length === 0 ? (
-          <p className="mt-2 text-[12px] text-[var(--fg-4)]">Aucun ajustement pour ce shop</p>
+          <p className="mt-2 text-[12px] text-(--fg-4)">Aucun ajustement pour ce shop</p>
         ) : (
-          <div className="mt-2 max-h-64 overflow-y-auto rounded-[var(--r-sm)] border border-[var(--line)]">
+          <div className="mt-2 max-h-64 overflow-y-auto rounded-(--r-sm) border border-(--line)">
             <ul>
               {history.map((a) => (
                 <li
                   key={a.id}
-                  className="group relative border-b border-[var(--line-2)] px-3 py-2 last:border-0"
+                  className="group relative border-b border-(--line-2) px-3 py-2 last:border-0"
                 >
                   {editingId === a.id ? (
                     /* Édition inline : mêmes champs que la saisie, préremplis. */
@@ -363,11 +363,11 @@ function CashAdjustModal({
                     </div>
                   ) : (
                     <>
-                      <p className="text-[12px] font-medium text-[var(--fg)]">
+                      <p className="text-[12px] font-medium text-(--fg)">
                         {adjustmentLabel(a)}
-                        {a.comment && <span className="font-normal italic text-[var(--fg-3)]"> · « {a.comment} »</span>}
+                        {a.comment && <span className="font-normal italic text-(--fg-3)"> · « {a.comment} »</span>}
                       </p>
-                      <p className="text-[10px] text-[var(--fg-4)]">
+                      <p className="text-[10px] text-(--fg-4)">
                         {dateTimeLabel(a.createdAt)} · {authorLabel(a.createdBy)}
                         {a.updatedAt && ` · modifié le ${dateTimeLabel(a.updatedAt)} par ${authorLabel(a.updatedBy ?? "")}`}
                       </p>
@@ -377,7 +377,7 @@ function CashAdjustModal({
                           onClick={() => openEdit(a)}
                           aria-label={`Modifier l'ajustement ${fmtMoney(a.delta)}`}
                           title="Modifier"
-                          className="rounded-[var(--r-sm)] p-1.5 text-[var(--fg-4)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+                          className="rounded-(--r-sm) p-1.5 text-(--fg-4) transition-colors hover:bg-(--row-hover) hover:text-(--fg)"
                           disabled={deletingId !== null}
                         >
                           <PencilIcon className="size-3.5" />
@@ -387,7 +387,7 @@ function CashAdjustModal({
                           onClick={() => void deleteAdjustment(a)}
                           aria-label={`Supprimer l'ajustement ${fmtMoney(a.delta)}`}
                           title="Supprimer"
-                          className="rounded-[var(--r-sm)] p-1.5 text-[var(--fg-4)] transition-colors hover:bg-[var(--bad-soft)] hover:text-[var(--bad)]"
+                          className="rounded-(--r-sm) p-1.5 text-(--fg-4) transition-colors hover:bg-(--bad-soft) hover:text-(--bad)"
                           disabled={deletingId !== null}
                         >
                           <Trash2Icon className="size-3.5" />
@@ -477,9 +477,9 @@ export function DirectionCashSafes({ canSync = false, canAdjust = false }: { can
   if (loading && !data) return <LoadingView />;
   if (!data && error) {
     return (
-      <Card className="gap-3 border-[var(--bad)] bg-[var(--bad-soft)]">
+      <Card className="gap-3 border-(--bad) bg-(--bad-soft)">
         <CardTitle>Le coffre n’est pas disponible</CardTitle>
-        <CardDescription className="text-[var(--bad)]">{error}</CardDescription>
+        <CardDescription className="text-(--bad)">{error}</CardDescription>
         <Button variant="secondary" className="w-fit" onClick={() => void load()}>Réessayer</Button>
       </Card>
     );
@@ -497,7 +497,7 @@ export function DirectionCashSafes({ canSync = false, canAdjust = false }: { can
       </div>
       <div className="flex items-center justify-end gap-3">
         {data.lastUpdatedAt && (
-          <span className="text-[11px] text-[var(--fg-4)]">
+          <span className="text-[11px] text-(--fg-4)">
             Données mises à jour le {dateTimeLabel(data.lastUpdatedAt)}
           </span>
         )}
@@ -517,7 +517,7 @@ export function DirectionCashSafes({ canSync = false, canAdjust = false }: { can
             style={{ gap: 6, ...shopColorStyle(shopColorKeyForOption(shop.locationName, shop.locationId)) ?? undefined }}
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="flex min-w-0 items-center gap-2 truncate text-[13px] font-semibold text-[var(--fg)]">
+              <h3 className="flex min-w-0 items-center gap-2 truncate text-[13px] font-semibold text-(--fg)">
                 <span className="shop-dot" style={shopColorStyle(shopColorKeyForOption(shop.locationName, shop.locationId)) ?? undefined} aria-hidden="true" />
                 {shortShopName(shop.locationName)}
               </h3>
@@ -525,7 +525,7 @@ export function DirectionCashSafes({ canSync = false, canAdjust = false }: { can
                 <button
                   type="button"
                   onClick={() => setAdjustShopId(shop.locationId)}
-                  className="shrink-0 text-[var(--fg-4)] transition-colors hover:text-[var(--fg)]"
+                  className="shrink-0 text-(--fg-4) transition-colors hover:text-(--fg)"
                   aria-label={`Ajuster le coffre de ${shortShopName(shop.locationName)}`}
                   title="Ajuster le coffre (owner)"
                 >
@@ -536,11 +536,11 @@ export function DirectionCashSafes({ canSync = false, canAdjust = false }: { can
             <span className={`dir-equation-value ${shop.cashSafe === null ? "opacity-40" : ""}`} style={{ fontSize: "clamp(1.5rem, 2.4vw, 2.1rem)" }}>
               {shop.cashSafe === null ? "Non renseigné" : fmtMoney(shop.cashSafe)}
             </span>
-            <p className="text-[11px] text-[var(--fg-4)]">
+            <p className="text-[11px] text-(--fg-4)">
               {shop.cashSafeDate ? `Coffre au ${dateLabel(shop.cashSafeDate, false)}` : "Aucune saisie de coffre"}
               {/* Mention owner only : la direction ne doit pas voir les retraits virtuels. */}
               {canAdjust && (shop.totalDelta ?? 0) !== 0 && (
-                <span className="block text-[var(--fg-3)]">ajusté de {fmtMoney(shop.totalDelta ?? 0)}</span>
+                <span className="block text-(--fg-3)">ajusté de {fmtMoney(shop.totalDelta ?? 0)}</span>
               )}
             </p>
           </div>

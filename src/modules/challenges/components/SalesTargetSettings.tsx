@@ -102,8 +102,8 @@ export function SalesTargetSettings({ onlyShop }: { onlyShop?: string }) {
           return (
             <div key={key} className="grid grid-cols-[1fr_auto] items-center gap-3" style={{ padding: "10px 12px", borderRadius: "var(--r-md)", border: "1px solid var(--line)", background: "transparent" }}>
               <div className="flex flex-col">
-                <span className="text-xs font-medium text-[var(--fg)]">{shop.name}</span>
-                <span className="text-[11px] text-[var(--fg-4)]">
+                <span className="text-xs font-medium text-(--fg)">{shop.name}</span>
+                <span className="text-[11px] text-(--fg-4)">
                   Default {shop.default !== null ? `${shop.default.toLocaleString()} ฿` : "—"}
                   {isOverride && <span style={{ color: "var(--bronze-2)" }}> · custom value</span>}
                 </span>
@@ -119,7 +119,7 @@ export function SalesTargetSettings({ onlyShop }: { onlyShop?: string }) {
                   onChange={(e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }))}
                   style={FIELD}
                 />
-                <span className="text-xs text-[var(--fg-4)]">฿</span>
+                <span className="text-xs text-(--fg-4)">฿</span>
               </div>
             </div>
           );
@@ -131,9 +131,9 @@ export function SalesTargetSettings({ onlyShop }: { onlyShop?: string }) {
             {saving ? "Saving…" : "Save sales targets"}
           </Button>
         ) : (
-          <span className="text-xs text-[var(--fg-4)]">Only the owner can change sales targets.</span>
+          <span className="text-xs text-(--fg-4)">Only the owner can change sales targets.</span>
         )}
-        <span className="text-[11px] text-[var(--fg-4)]">Leave empty to use the default.</span>
+        <span className="text-[11px] text-(--fg-4)">Leave empty to use the default.</span>
       </div>
     </div>
   );

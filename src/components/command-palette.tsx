@@ -175,7 +175,7 @@ export function CommandPalette({ open, onClose, permissions }: CommandPalettePro
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex items-start justify-center"
+      className="fixed inset-0 z-300 flex items-start justify-center"
       style={{
         background: "var(--overlay-soft)",
         backdropFilter: "blur(2px)",
