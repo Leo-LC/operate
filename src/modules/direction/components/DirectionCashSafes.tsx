@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PencilIcon, RefreshCwIcon } from "lucide-react";
+import { PencilIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -49,13 +49,15 @@ interface CashSafesData {
   shops: ShopSafes[];
 }
 
-/** Ligne du registre immuable /api/direction/cash-adjustments (owner only). */
+/** Ligne du registre /api/direction/cash-adjustments (owner only). */
 interface AdjustmentRow {
   id: string;
   delta: number;
   comment: string | null;
   createdBy: string;
   createdAt: string;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
 }
 
 function LoadingView() {
@@ -96,24 +98,12 @@ function authorLabel(email: string): string {
 /**
  * Modale d'ajustement du coffre affiché d'un shop (owner only).
  *
- * Registre immuable : chaque opération est une ligne ajoutée à
- * /api/direction/cash-adjustments ; une erreur se corrige par l'opération
- * inverse. Trois opérations :
- *  - Mettre de côté : l'argent reste dans le coffre réel mais disparaît de la
- *    fiche (mini-coffre) — évite que la direction veuille le récupérer.
- *  - Réintégrer : retour d'une partie du mini-coffre vers l'affiché.
- *  - Ajustement direct (signé) : corrige l'affiché sans toucher aux sheets
- *    (cash attendu pas encore visible, bug de saisie…).
- */
-/**
- * Modale d'ajustement du coffre affiché d'un shop (owner only).
- *
  * Un seul mécanisme : un ajustement signé (delta) sur le montant affiché,
  * sans jamais altérer les Google Sheets. Retirer 200k de trésorerie de la
  * fiche = −200000 (le cash reste dans le coffre réel) ; corriger un bug de
- * sheet ou anticiper du cash attendu = ±X. Registre immuable : chaque
- * opération est une ligne ajoutée à /api/direction/cash-adjustments ; une
- * erreur se corrige par l'opération inverse.
+ * sheet ou anticiper du cash attendu = ±X. Le registre est modifiable :
+ * chaque ligne de l'historique peut être éditée (PATCH) ou supprimée
+ * (DELETE) — corriger sans avoir à passer par l'opération inverse.
  */
 function CashAdjustModal({
   shop,
@@ -131,6 +121,12 @@ function CashAdjustModal({
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Édition d'une ligne existante du registre (id édité + préremplissage).
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editAmount, setEditAmount] = useState("");
+  const [editComment, setEditComment] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadHistory = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -149,10 +145,76 @@ function CashAdjustModal({
     setComment("");
     setError(null);
     setHistory(null);
+    setEditingId(null);
     const controller = new AbortController();
     void loadHistory(controller.signal);
     return () => controller.abort();
   }, [open, loadHistory]);
+
+  function openEdit(a: AdjustmentRow) {
+    setEditingId(a.id);
+    // Montant brut ("−200000" signé, parsable par parseAmount) + commentaire.
+    setEditAmount(String(a.delta));
+    setEditComment(a.comment ?? "");
+    setError(null);
+  }
+
+  function closeEdit() {
+    setEditingId(null);
+    setEditAmount("");
+    setEditComment("");
+  }
+
+  async function saveEdit() {
+    if (!editingId) return;
+    const delta = parseAmount(editAmount);
+    if (delta === null || delta === 0) {
+      setError("Montant invalide (non nul).");
+      return;
+    }
+    setSavingEdit(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/direction/cash-adjustments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingId, amount: delta, comment: editComment || null }),
+      });
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Modification impossible.");
+      }
+      toast.success("Ajustement modifié");
+      closeEdit();
+      await loadHistory();
+      onChanged();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Modification impossible.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function deleteAdjustment(a: AdjustmentRow) {
+    if (!window.confirm(`Supprimer l'ajustement ${adjustmentLabel(a)} ?`)) return;
+    setDeletingId(a.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/direction/cash-adjustments?id=${encodeURIComponent(a.id)}`, { method: "DELETE" });
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Suppression impossible.");
+      }
+      toast.success("Ajustement supprimé");
+      if (editingId === a.id) closeEdit();
+      await loadHistory();
+      onChanged();
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Suppression impossible.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function submit() {
     const delta = parseAmount(amount);
@@ -193,7 +255,7 @@ function CashAdjustModal({
       open={open}
       onClose={onClose}
       title={`Ajuster le coffre — ${shortShopName(shop.locationName)}`}
-      description="Mouvement virtuel : ajuste le montant affiché sans jamais altérer les Google Sheets. Une erreur se corrige par l'opération inverse."
+      description="Mouvement virtuel : ajuste le montant affiché sans jamais altérer les Google Sheets. Chaque ligne de l'historique peut être modifiée ou supprimée."
       width={520}
       footer={
         <div className="ml-auto">
@@ -255,7 +317,7 @@ function CashAdjustModal({
 
       {/* Historique du registre (les 100 dernières opérations) */}
       <div className="mt-5">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Historique</p>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-4)]">Historique · modifier ou supprimer au survol</p>
         {history === null ? (
           <p className="mt-2 text-[12px] text-[var(--fg-4)]">Chargement…</p>
         ) : history.length === 0 ? (
@@ -264,14 +326,75 @@ function CashAdjustModal({
           <div className="mt-2 max-h-64 overflow-y-auto rounded-[var(--r-sm)] border border-[var(--line)]">
             <ul>
               {history.map((a) => (
-                <li key={a.id} className="border-b border-[var(--line-2)] px-3 py-2 last:border-0">
-                  <p className="text-[12px] font-medium text-[var(--fg)]">
-                    {adjustmentLabel(a)}
-                    {a.comment && <span className="font-normal italic text-[var(--fg-3)]"> · « {a.comment} »</span>}
-                  </p>
-                  <p className="text-[10px] text-[var(--fg-4)]">
-                    {dateTimeLabel(a.createdAt)} · {authorLabel(a.createdBy)}
-                  </p>
+                <li
+                  key={a.id}
+                  className="group relative border-b border-[var(--line-2)] px-3 py-2 last:border-0"
+                >
+                  {editingId === a.id ? (
+                    /* Édition inline : mêmes champs que la saisie, préremplis. */
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          aria-label="Montant de l'ajustement"
+                          className={`${ADJ_INPUT} font-mono tabular-nums`}
+                          value={editAmount}
+                          onChange={(e) => setEditAmount(e.target.value)}
+                          disabled={savingEdit}
+                        />
+                        <input
+                          type="text"
+                          placeholder="Raison (optionnel)"
+                          className={ADJ_INPUT}
+                          value={editComment}
+                          onChange={(e) => setEditComment(e.target.value)}
+                          disabled={savingEdit}
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button size="sm" variant="ghost" onClick={closeEdit} disabled={savingEdit}>
+                          Annuler
+                        </Button>
+                        <Button size="sm" onClick={() => void saveEdit()} disabled={savingEdit || (parseAmount(editAmount) ?? 0) === 0}>
+                          Enregistrer
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-[12px] font-medium text-[var(--fg)]">
+                        {adjustmentLabel(a)}
+                        {a.comment && <span className="font-normal italic text-[var(--fg-3)]"> · « {a.comment} »</span>}
+                      </p>
+                      <p className="text-[10px] text-[var(--fg-4)]">
+                        {dateTimeLabel(a.createdAt)} · {authorLabel(a.createdBy)}
+                        {a.updatedAt && ` · modifié le ${dateTimeLabel(a.updatedAt)} par ${authorLabel(a.updatedBy ?? "")}`}
+                      </p>
+                      <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(a)}
+                          aria-label={`Modifier l'ajustement ${fmtMoney(a.delta)}`}
+                          title="Modifier"
+                          className="rounded-[var(--r-sm)] p-1.5 text-[var(--fg-4)] transition-colors hover:bg-[var(--row-hover)] hover:text-[var(--fg)]"
+                          disabled={deletingId !== null}
+                        >
+                          <PencilIcon className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deleteAdjustment(a)}
+                          aria-label={`Supprimer l'ajustement ${fmtMoney(a.delta)}`}
+                          title="Supprimer"
+                          className="rounded-[var(--r-sm)] p-1.5 text-[var(--fg-4)] transition-colors hover:bg-[var(--bad-soft)] hover:text-[var(--bad)]"
+                          disabled={deletingId !== null}
+                        >
+                          <Trash2Icon className="size-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
