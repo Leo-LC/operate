@@ -1251,66 +1251,50 @@ export function LoyverseDashboard({
                 </div>
 
                 <CardContent className="space-y-3 px-4 pb-4 pt-3">
-                  <div className="grid grid-cols-2 gap-0 divide-x divide-(--line) border-b border-(--line)">
-                    <div className="px-3 py-2">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Revenue</p>
-                      <p className="font-mono text-[13px] font-semibold tabular-nums text-(--fg)">{fmtTHB(store.revenue_total)}</p>
-                    </div>
-                    <div className="px-3 py-2">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Customers</p>
-                      <p className="font-mono text-[13px] font-semibold tabular-nums text-(--fg)">{fmtInt(store.ticket_count)}</p>
-                    </div>
+                  {/* Mini KPI — the same shape as the global KPI cards above:
+                      Revenue headline, and its context (customers + avg
+                      ticket) as the small faded note under the value. */}
+                  <div className="border-b border-(--line) pb-2.5">
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Revenue</p>
+                    <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-(--fg)">{fmtTHB(store.revenue_total)}</p>
+                    <p className="mt-0.5 text-[10px] text-(--fg-4)">
+                      {fmtInt(store.ticket_count)} customers · avg {fmtTHB(store.avg_ticket)}
+                    </p>
                   </div>
 
-                  {/* Sales breakdown and Payment mix side by side, divided
-                      like the Breakdown panel above: a shop card reads as a
-                      miniature of it — same zones, same names. Bars scale
-                      within their own column (max of the column); the % is
-                      the share of the shop's revenue (left) / payments
-                      (right). Payment colors are the Reports payment-method
-                      identities, as in the PaymentDonut. */}
-                  <div className="grid grid-cols-1 divide-y divide-(--line) sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                    <div className="flex flex-col gap-1.5 px-1 py-2 sm:py-1 sm:pr-3">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Sales breakdown</p>
+                  {/* No zone titles: a shop card is a miniature of the
+                      Breakdown panel, and the figures speak for themselves —
+                      category bars left, payment donut right. Bar rows share
+                      one grid (fixed label column, fixed figures column) so
+                      every track is the same width and fills the free space. */}
+                  <div className="grid grid-cols-1 gap-3 divide-y divide-(--line) sm:grid-cols-[1.15fr_1fr] sm:divide-x sm:divide-y-0">
+                    <div className="flex flex-col gap-1.5 sm:pr-3">
                       {bucketEntries.map((b) => (
                         <div key={b.label} className="flex items-center gap-2">
-                          <span className="min-w-[72px] shrink-0 text-[11px] text-(--fg-3)">{b.label}</span>
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--line-2)">
+                          <span className="w-[78px] shrink-0 text-[11px] text-(--fg-3)">{b.label}</span>
+                          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-(--line-2)">
                             <div className="h-full rounded-full" style={{ width: `${(b.value / bucketMax) * 100}%`, background: "var(--accent)" }} />
                           </div>
-                          <span className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-[11px] tabular-nums">
+                          <span className="flex w-[100px] shrink-0 items-baseline justify-end gap-1.5 font-mono text-[11px] tabular-nums">
                             <span className="text-(--fg-2)">{fmtTHB(b.value)}</span>
                             <span className="w-[44px] text-right text-(--fg-4)">{fmtPct(b.value, store.revenue_total)}</span>
                           </span>
                         </div>
                       ))}
                     </div>
-                    <div className="flex flex-col gap-1.5 px-1 py-2 sm:py-1 sm:pl-3">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Payment mix</p>
-                      {(() => {
-                        const parts = [
-                          { label: "Cash", value: store.payments.cash, color: "var(--good)" },
-                          { label: "Scan", value: store.payments.scan, color: "var(--info)" },
-                          { label: "Card", value: store.payments.credit_card, color: "var(--bronze)" },
-                        ];
-                        const total = parts.reduce((s, p) => s + p.value, 0);
-                        const max = Math.max(...parts.map((p) => p.value), 0);
-                        if (total === 0) {
-                          return <span className="text-[11px] text-(--fg-4)">No payments</span>;
-                        }
-                        return parts.map((p) => (
-                          <div key={p.label} className="flex items-center gap-2">
-                            <span className="min-w-[72px] shrink-0 text-[11px] text-(--fg-3)">{p.label}</span>
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--line-2)">
-                              <div className="h-full rounded-full" style={{ width: `${max > 0 ? (p.value / max) * 100 : 0}%`, background: p.color }} />
-                            </div>
-                            <span className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-[11px] tabular-nums">
-                              <span className="text-(--fg-2)">{fmtTHB(p.value)}</span>
-                              <span className="w-[44px] text-right text-(--fg-4)">{fmtPct(p.value, total)}</span>
-                            </span>
-                          </div>
-                        ));
-                      })()}
+                    <div className="sm:pl-3">
+                      {store.payments.cash + store.payments.scan + store.payments.credit_card > 0 ? (
+                        <PaymentDonut
+                          height={116}
+                          data={[
+                            { label: "Cash", value: store.payments.cash, color: "var(--good)" },
+                            { label: "Scan / QR", value: store.payments.scan, color: "var(--info)" },
+                            { label: "Card", value: store.payments.credit_card, color: "var(--bronze)" },
+                          ]}
+                        />
+                      ) : (
+                        <p className="text-[11px] text-(--fg-4)">No payments</p>
+                      )}
                     </div>
                   </div>
 

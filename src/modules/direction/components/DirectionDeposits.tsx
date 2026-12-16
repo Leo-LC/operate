@@ -84,6 +84,8 @@ let depositsCache: { key: string; data: DepositsData } | null = null;
 // ── Saisie en tableau (owner) ────────────────────────────────────────
 interface GridRow {
   key: number;
+  /** Dépôt existant (mode modification) : PATCH à l'enregistrement. */
+  id?: string;
   date: string;
   locationId: string;
   personId: string;
@@ -119,12 +121,26 @@ function DepositGridDrawer({
   const nextKey = useRef(1);
 
   // Une ligne neuve au début d'une session de saisie, pré-remplie à la date du jour.
-  // En modification : une seule ligne, pré-remplie avec le dépôt existant.
+  // En modification : TOUS les dépôts du jour du dépôt cliqué — corriger un
+  // jour entier d'un coup plutôt qu'une ligne isolée dans un grand tableau.
   useEffect(() => {
     if (!open) return;
     if (editing) {
-      setRows([{
+      const sameDay = (data?.deposits ?? [])
+        .filter((d) => d.entryDate === editing.entryDate)
+        .map((d) => ({
+          key: nextKey.current++,
+          id: d.id,
+          date: d.entryDate,
+          locationId: d.locationId,
+          personId: d.personId ?? "",
+          amount: String(d.amount),
+          bank: d.bank,
+          comment: d.comment ?? "",
+        }));
+      setRows(sameDay.length > 0 ? sameDay : [{
         key: nextKey.current++,
+        id: editing.id,
         date: editing.entryDate,
         locationId: editing.locationId,
         personId: editing.personId ?? "",
@@ -137,7 +153,7 @@ function DepositGridDrawer({
       setRows([{ key: nextKey.current++, date: today, locationId: "", personId: "", amount: "", bank: "", comment: "" }]);
     }
     setGridError(null);
-  }, [open, editing]);
+  }, [open, editing, data]);
 
   const people = data?.people ?? [];
   const locations = data?.locations ?? [];
@@ -207,6 +223,28 @@ function DepositGridDrawer({
   }
 
   function removeRow(key: number) {
+    const row = rows.find((r) => r.key === key);
+    if (!row) return;
+    if (row.id) {
+      // Dépôt existant : suppression immédiate (même chemin que la liste),
+      // confirmée — le jour reste ouvert pour continuer les corrections.
+      if (!window.confirm(`Supprimer le dépôt de ${fmtMoney(Number(row.amount))} (${row.bank}) ?`)) return;
+      void (async () => {
+        try {
+          const res = await fetch(`/api/direction/deposits?id=${encodeURIComponent(row.id!)}`, { method: "DELETE" });
+          if (!res.ok) {
+            const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(payload?.error ?? "Suppression impossible.");
+          }
+          toast.success("Dépôt supprimé");
+          setRows((rs) => rs.filter((r) => r.key !== key));
+          onSaved();
+        } catch (deleteError) {
+          setGridError(deleteError instanceof Error ? deleteError.message : "Suppression impossible.");
+        }
+      })();
+      return;
+    }
     setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.key !== key) : rs));
   }
 
@@ -227,42 +265,49 @@ function DepositGridDrawer({
     setSaving(true);
     setGridError(null);
     try {
-      // Modification : PATCH sur le dépôt ouvert ; saisie : POST en série.
-      const res = await fetch("/api/direction/deposits", {
-        method: editing ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          editing
-            ? {
-                id: editing.id,
-                entryDate: rows[0].date,
-                locationId: rows[0].locationId,
-                personId: rows[0].personId,
-                amount: Number(rows[0].amount),
-                bank: rows[0].bank,
-                comment: rows[0].comment,
-              }
-            : {
-                deposits: rows.map((r) => ({
-                  entryDate: r.date,
-                  locationId: r.locationId,
-                  personId: r.personId,
-                  amount: Number(r.amount),
-                  bank: r.bank,
-                  comment: r.comment,
-                })),
-              },
-        ),
+      // Modification : PATCH chaque dépôt existant du jour, POST en série
+      // pour les lignes ajoutées (un dépôt existant garde son historique).
+      const existing = rows.filter((r) => r.id);
+      const fresh = rows.filter((r) => !r.id);
+      const fields = (r: GridRow) => ({
+        entryDate: r.date,
+        locationId: r.locationId,
+        personId: r.personId,
+        amount: Number(r.amount),
+        bank: r.bank,
+        comment: r.comment,
       });
-      if (!res.ok) {
-        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error ?? "Enregistrement impossible.");
+      await Promise.all(
+        existing.map((r) =>
+          fetch("/api/direction/deposits", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: r.id, ...fields(r) }),
+          }).then(async (res) => {
+            if (!res.ok) {
+              const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+              throw new Error(payload?.error ?? "Enregistrement impossible.");
+            }
+          }),
+        ),
+      );
+      if (fresh.length > 0) {
+        const res = await fetch("/api/direction/deposits", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deposits: fresh.map(fields) }),
+        });
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(payload?.error ?? "Enregistrement impossible.");
+        }
       }
-      if (editing) toast.success("Dépôt modifié");
-      else {
-        const created = rows.length;
-        toast.success(`${created} dépôt${created > 1 ? "s" : ""} enregistré${created > 1 ? "s" : ""}`);
-      }
+      const touched = rows.length;
+      toast.success(
+        editing
+          ? `Dépôts du jour enregistrés (${touched})`
+          : `${touched} dépôt${touched > 1 ? "s" : ""} enregistré${touched > 1 ? "s" : ""}`,
+      );
       onSaved();
       onClose();
     } catch (saveError) {
@@ -278,10 +323,10 @@ function DepositGridDrawer({
     <Drawer
       open={open}
       onClose={onClose}
-      title={editing ? "Modifier le dépôt" : "Ajouter des dépôts"}
+      title={editing ? `Dépôts du ${dateLabel(editing.entryDate, false)}` : "Ajouter des dépôts"}
       description={
         editing
-          ? "Ajuste les champs puis enregistre — le dépôt garde son historique de création."
+          ? "Tous les dépôts du jour — corrige, ajoute ou supprime une ligne, puis enregistre."
           : "Une ligne par virement — Tab pour passer d'une cellule à l'autre, les lignes se remplissent en chaîne."
       }
       width={860}
@@ -293,7 +338,7 @@ function DepositGridDrawer({
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" onClick={onClose} disabled={saving}>Annuler</Button>
             <Button onClick={() => void saveAll()} disabled={saving}>
-              {editing ? "Enregistrer les modifications" : "Enregistrer tout"}
+              Enregistrer
             </Button>
           </div>
         </>
@@ -400,17 +445,15 @@ function DepositGridDrawer({
                     />
                   </td>
                   <td className="px-1 py-1 text-right">
-                    {!editing && (
-                      <button
-                        type="button"
-                        onClick={() => removeRow(row.key)}
-                        disabled={saving}
-                        className="text-(--fg-4) transition-colors hover:text-(--bad)"
-                        aria-label="Supprimer cette ligne"
-                      >
-                        <Trash2Icon className="size-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeRow(row.key)}
+                      disabled={saving}
+                      className="text-(--fg-4) transition-colors hover:text-(--bad)"
+                      aria-label={row.id ? "Supprimer ce dépôt" : "Supprimer cette ligne"}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </button>
                   </td>
                 </tr>
               );
@@ -418,14 +461,12 @@ function DepositGridDrawer({
           </tbody>
         </table>
       </div>
-      {!editing && (
-        <div className="mt-3">
-          <Button variant="outline" size="sm" onClick={addRow} disabled={saving}>
-            <PlusIcon />
-            Ajouter une ligne
-          </Button>
-        </div>
-      )}
+      <div className="mt-3">
+        <Button variant="outline" size="sm" onClick={addRow} disabled={saving}>
+          <PlusIcon />
+          Ajouter une ligne
+        </Button>
+      </div>
       {gridError && <p className="mt-2 text-[12px] text-(--bad)">{gridError}</p>}
     </Drawer>
   );

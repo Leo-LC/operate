@@ -636,7 +636,7 @@ function Months({ className, style, children, ...props }: HTMLAttributes<HTMLDiv
             // fill glides to the pointer like the single-select highlight
             // instead of jumping from cell to cell. Its ring is the overlay's.
             previewGlides
-              ? "bg-foreground"
+              ? "bg-(--accent)"
               : cn(
                   // Otherwise it's the hover fill, pressed like a ghost
                   // Button: a surface 1px in with a same-color 1px spread at
@@ -650,7 +650,7 @@ function Months({ className, style, children, ...props }: HTMLAttributes<HTMLDiv
           )}
           from={pickStart}
           fadeIn={!pickStart}
-          transition={snap ? false : undefined}
+          transition={false}
         />
         {/* The highlight sits under a filled start or end, so it brings an
             inner ring on top (1px in, concentric radius) at 40%, gliding on
@@ -662,7 +662,7 @@ function Months({ className, style, children, ...props }: HTMLAttributes<HTMLDiv
           className={cn(
             "z-[3] bg-transparent",
             cellRadius,
-            "before:pointer-events-none before:absolute before:inset-px before:border before:border-background before:transition-opacity before:duration-80",
+            "before:pointer-events-none before:absolute before:inset-px before:border before:border-white before:transition-opacity before:duration-80",
             cal.pill
               ? "before:rounded-full"
               : cal.sharp
@@ -676,7 +676,7 @@ function Months({ className, style, children, ...props }: HTMLAttributes<HTMLDiv
           )}
           from={pickStart}
           fadeIn={!pickStart}
-          transition={snap ? false : undefined}
+          transition={false}
         />
         <AnimatePresence>
           {focusRect && (
@@ -1513,7 +1513,7 @@ function Day({ day, modifiers, className, style, children, ...props }: DayProps)
             {ghostEnd && (
               <span
                 className={cn(
-                  "relative bg-foreground",
+                  "relative bg-(--accent)",
                   cal.fill ? "aspect-square h-full max-w-full" : "size-[var(--cell-size)]",
                   cal.pill ? "rounded-full" : cal.sharp ? "rounded-[1px]" : "rounded-lg"
                 )}
@@ -1608,9 +1608,9 @@ function DayButton({ day, modifiers, className, style, children, ...props }: Day
         cal.pill ? "rounded-full" : cal.sharp ? "rounded-[1px]" : "rounded-lg",
         typeClass("body", compact ? "compact" : "default"),
         isEnd
-          ? "bg-foreground text-background"
+          ? "bg-(--accent) text-(--accent-fg)"
           : isPreviewEnd
-            ? "cursor-pointer text-background"
+            ? "cursor-pointer text-(--accent-fg)"
             : unavailable
             ? cn("cursor-default text-muted-foreground opacity-50", booked && "line-through")
             : day.outside
@@ -1622,6 +1622,14 @@ function DayButton({ day, modifiers, className, style, children, ...props }: Day
         ...style,
         // Selection never changes weight; only today is semibold.
         fontVariationSettings: modifiers.today ? fontWeights.semibold : fontWeights.normal,
+        // Ends paint INLINE on purpose: the stock react-day-picker stylesheet
+        // (unlayered, imported for SingleDatePicker/WeekPicker) also targets
+        // these buttons and would always beat layered Tailwind utilities.
+        ...(isEnd
+          ? { backgroundColor: "var(--accent)", color: "var(--accent-fg)" }
+          : isPreviewEnd
+            ? { color: "var(--accent-fg)" }
+            : null),
       }}
     >
       <span className="[text-box:trim-both_cap_alphabetic]">{children}</span>

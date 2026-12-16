@@ -1553,16 +1553,14 @@ function DatePickerCore(props: DatePickerProps & { Popover: ComponentType<DatePi
       setValue(r);
       return;
     }
-    // A pick that lands the end commits and closes. Escape restoring the
-    // previous range lands here too, sharing no endpoint with the draft.
+    // A pick that lands the end commits. Escape restoring the previous range
+    // lands here too, sharing no endpoint with the draft.
     const completes = !!r?.from && !!r.to && (sameDay(r.from, draft?.from) || sameDay(r.to, draft?.from));
     if (completes) {
+      // The app convention: a complete range does NOT close the popover —
+      // it stays open so a misclick can be corrected (the next click starts
+      // a new pick) and closes only on an outside press.
       setValue(r);
-      if (ackRef.current !== null) clearTimeout(ackRef.current);
-      ackRef.current = window.setTimeout(() => {
-        ackRef.current = null;
-        setOpen(false);
-      }, pickAckMs);
     }
   };
 

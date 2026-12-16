@@ -88,7 +88,7 @@ export function DateRangePicker({
       numberOfMonths={2}
       clearable={false}
       locale={locale}
-      calendarProps={{ weekStartsOn: 1, showOutsideDays: true, today: base, locale: language === "fr" ? fr : undefined }}
+      calendarProps={{ weekStartsOn: 1, showOutsideDays: true, today: base, locale: language === "fr" ? fr : undefined, disabled: { after: base } }}
       aria-label={language === "fr" ? "Plage de dates" : "Date range"}
     />
   );

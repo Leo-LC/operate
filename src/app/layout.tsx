@@ -9,17 +9,18 @@ import { ACCENT_INIT_SCRIPT } from "@/lib/accent";
 
 // Inter as a VARIABLE font (no fixed weights) with the optical-size axis:
 // the Fluid components animate labels through font-variation-settings, which
-// only does anything on a variable font.
+// only does anything on a variable font. The variables use an app- prefix so
+// they can never collide with Tailwind's own --font-sans theme variable.
 const sans = Inter({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-app-sans",
   axes: ["opsz"],
   display: "swap",
 });
 
 const mono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--font-app-mono",
   weight: ["400", "500", "600"],
   display: "swap",
 });

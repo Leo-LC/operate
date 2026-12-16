@@ -114,12 +114,12 @@
   --spacing-s-8: var(--s-8);
   --spacing-s-9: var(--s-9);
 
-  --font-sans: var(--font-sans, system-ui), system-ui, sans-serif;
-  --font-serif: var(--font-serif), Georgia, serif;
-  --font-display: var(--font-display), Georgia, serif;
-  --font-script: var(--font-script), cursive;
-  --font-mono: var(--font-mono), ui-monospace, monospace;
-  --font-decorative: var(--font-display), Georgia, serif;
+  /* Fonts: next/font provides --font-app-sans / --font-app-mono inline on
+     <html>. The @theme keys map Tailwind's font-sans / font-mono utilities
+     onto them (a same-named @theme key would shadow the inline var and drop
+     the whole app to the browser default font). */
+  --font-sans: var(--font-app-sans, system-ui);
+  --font-mono: var(--font-app-mono, ui-monospace);
 
   --ease-ease: var(--ease);
 
@@ -1525,6 +1525,25 @@
 .nexus-dp .rdp-in-week .rdp-day_button { background: var(--accent-soft); border-radius: 0; }
 .nexus-dp .rdp-in-week_first .rdp-day_button { border-radius: 6px 0 0 6px; }
 .nexus-dp .rdp-in-week_last .rdp-day_button { border-radius: 0 6px 6px 0; }
+
+/* ── Fluid date-picker scope ─────────────────────────────────────────────
+   The Fluid calendar reuses DayPicker's rdp-* class names on its DOM, so the
+   stock react-day-picker stylesheet (imported for SingleDatePicker and
+   WeekPicker) paints its default blue selection on top of the Fluid day
+   buttons. Inside the Fluid picker only, those paints are neutralized —
+   the Fluid components carry their own (app-token) colors. */
+[data-slot="date-picker-popup"] .rdp-root {
+  --rdp-accent-color: var(--accent);
+  --rdp-accent-background-color: var(--accent-soft);
+  --rdp-range_start-background: transparent;
+  --rdp-range_start-date-background-color: transparent;
+  --rdp-range_end-background: transparent;
+  --rdp-range_end-date-background-color: transparent;
+  --rdp-range_middle-background-color: transparent;
+  --rdp-range_middle-date-background-color: transparent;
+  --rdp-selected-background: transparent;
+  --rdp-selected-date-background-color: transparent;
+}
 
   /* Compact single-shop filter (mobile disclosure for pill-based shop filters) */
   .shop-compact {
