@@ -1,6 +1,10 @@
 import { isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
+import { withServerCache } from "@/lib/server-cache";
+
+/** TTL court : les receipts ne changent qu'à la sync (invalidée dans /sync). */
+const HOURLY_CACHE_TTL_MS = 60_000;
 
 export async function GET(request: Request) {
   const guard = await requireLoyverseAccess();
@@ -61,32 +65,40 @@ export async function GET(request: Request) {
     // Sur plage: on cumule tous les jours (le client divise par le nb de jours pour la moyenne).
     // Lecture de la base (loyverse_receipts, écrit par la sync) — `time` est
     // déjà l'heure Bangkok HH:mm ; plus aucun fetch Loyverse par affichage.
-    const OPEN_FROM = 9;
-    const OPEN_TO = 21;
-    const byHour = new Map<number, { revenue: number; count: number }>();
-    for (let h = OPEN_FROM; h <= OPEN_TO; h++) byHour.set(h, { revenue: 0, count: 0 });
+    // Requête + agrégation en cache (clé = store + dates : la réponse est
+    // identique pour tout utilisateur autorisé).
+    const hourly = await withServerCache(
+      `loyverse:hourly:${storeId}:${dates.join(",")}`,
+      HOURLY_CACHE_TTL_MS,
+      async () => {
+        const OPEN_FROM = 9;
+        const OPEN_TO = 21;
+        const byHour = new Map<number, { revenue: number; count: number }>();
+        for (let h = OPEN_FROM; h <= OPEN_TO; h++) byHour.set(h, { revenue: 0, count: 0 });
 
-    const supabase = getSupabaseServerClient();
-    const { data: rows, error } = await supabase
-      .from("loyverse_receipts")
-      .select("time, total, type")
-      .eq("store_id", storeId)
-      .in("date", dates);
-    if (error) throw error;
+        const supabase = getSupabaseServerClient();
+        const { data: rows, error } = await supabase
+          .from("loyverse_receipts")
+          .select("time, total, type")
+          .eq("store_id", storeId)
+          .in("date", dates);
+        if (error) throw error;
 
-    for (const r of rows ?? []) {
-      if (r.type === "CANCELLED") continue;
-      // time = "HH:mm" Bangkok (calculé à la sync)
-      const hour = parseInt((r.time ?? "").slice(0, 2), 10);
-      if (!Number.isFinite(hour) || hour < OPEN_FROM || hour > OPEN_TO) continue;
-      const total = r.type === "REFUND" ? -(r.total ?? 0) : (r.total ?? 0);
-      const entry = byHour.get(hour);
-      if (!entry) continue;
-      entry.revenue += total;
-      entry.count += 1;
-    }
+        for (const r of rows ?? []) {
+          if (r.type === "CANCELLED") continue;
+          // time = "HH:mm" Bangkok (calculé à la sync)
+          const hour = parseInt((r.time ?? "").slice(0, 2), 10);
+          if (!Number.isFinite(hour) || hour < OPEN_FROM || hour > OPEN_TO) continue;
+          const total = r.type === "REFUND" ? -(r.total ?? 0) : (r.total ?? 0);
+          const entry = byHour.get(hour);
+          if (!entry) continue;
+          entry.revenue += total;
+          entry.count += 1;
+        }
 
-    const hourly = Array.from(byHour.entries()).map(([hour, v]) => ({ hour, revenue: v.revenue, count: v.count }));
+        return Array.from(byHour.entries()).map(([hour, v]) => ({ hour, revenue: v.revenue, count: v.count }));
+      },
+    );
     return Response.json({ date: dates.length === 1 ? dates[0] : undefined, from: dates[0], to: dates[dates.length - 1], days: dates.length, store_id: storeId, hourly });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

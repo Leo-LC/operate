@@ -1,12 +1,21 @@
 import { getAccountsAsync, isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
+import { withServerCache } from "@/lib/server-cache";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import { markStaleRunsInterrupted } from "@/modules/loyverse/lib/sync";
+
+/** TTL court : la dernière synchro change à chaque sync (invalidée dans /sync). */
+const STATUS_CACHE_TTL_MS = 60_000;
 
 export async function GET() {
   const guard = await requireLoyverseAccess();
   if (!guard.ok) return guard.response;
 
+  // Le compte de snapshots dépend du scope (restrictions par boutique) : il
+  // entre dans la clé de cache.
+  const scopeKey = guard.allowedLocationIds === null ? "all" : guard.allowedLocationIds.slice().sort().join(",");
+
+  const body = await withServerCache(`loyverse:status:${scopeKey}`, STATUS_CACHE_TTL_MS, async () => {
   const configured = await isLoyverseConfiguredAsync();
   const accounts = (await getAccountsAsync()).map((a) => ({ key: a.key, label: a.label }));
 
@@ -47,12 +56,15 @@ export async function GET() {
     }
   }
 
-  return Response.json({
+  return {
     configured,
     accounts,
     account_count: accounts.length,
     last_run: lastRun,
     snapshot_count: snapshotCount,
     error,
+  };
   });
+
+  return Response.json(body);
 }

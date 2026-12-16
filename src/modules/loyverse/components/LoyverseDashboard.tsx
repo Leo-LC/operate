@@ -585,19 +585,14 @@ export function LoyverseDashboard({
       return;
     }
     setHourlyLoading(true);
-    Promise.all(
-      storesToFetch.map((store) =>
-        fetch(`/api/loyverse/hourly?date=${effectiveEnd}&store_id=${store.store_id}&account_key=${store.account_key}`, { cache: "no-store" })
-          .then((r) => r.json())
-          .then((j) => (j.hourly as { hour: number; revenue: number; count: number }[] | undefined) ?? [])
-          .catch(() => [] as { hour: number; revenue: number; count: number }[])
-      )
-    )
-      .then((results) => {
+    // One batched call for ALL shops (was: one request per shop = N round-trips).
+    fetch(`/api/loyverse/hourly-batch?date=${effectiveEnd}&store_ids=${storesToFetch.map((s) => s.store_id).join(",")}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j: { stores?: { store_id: string; hourly: { hour: number; revenue: number; count: number }[] }[] }) => {
         const merged = new Map<number, { revenue: number; count: number }>();
         for (let h = 9; h <= 21; h++) merged.set(h, { revenue: 0, count: 0 });
-        for (const arr of results) {
-          for (const entry of arr) {
+        for (const store of j.stores ?? []) {
+          for (const entry of store.hourly ?? []) {
             const cur = merged.get(entry.hour);
             if (cur) {
               cur.revenue += entry.revenue;
@@ -610,9 +605,9 @@ export function LoyverseDashboard({
         const hourly = Array.from(merged.entries())
           .sort(([a], [b]) => a - b)
           .map(([hour, v]) => ({ hour, revenue: v.revenue, count: v.count }));
-        const hasData = hourly.some((h) => h.revenue > 0);
-        setHourlyData(hasData ? hourly : hourly);
+        setHourlyData(hourly);
       })
+      .catch(() => setHourlyData(null))
       .finally(() => setHourlyLoading(false));
   }, [effectiveEnd, rangeDays, selectedStores, data, mappedStores]);
 
@@ -629,19 +624,14 @@ export function LoyverseDashboard({
       return;
     }
     setRangeHourlyLoading(true);
-    Promise.all(
-      storesToFetch.map((store) =>
-        fetch(`/api/loyverse/hourly?from=${dateRange.from}&to=${dateRange.to}&store_id=${store.store_id}&account_key=${store.account_key}`, { cache: "no-store" })
-          .then((r) => r.json())
-          .then((j) => (j.hourly as { hour: number; revenue: number; count: number }[] | undefined) ?? [])
-          .catch(() => [] as { hour: number; revenue: number; count: number }[])
-      )
-    )
-      .then((results) => {
+    // One batched call for ALL shops over the period (was: one per shop).
+    fetch(`/api/loyverse/hourly-batch?from=${dateRange.from}&to=${dateRange.to}&store_ids=${storesToFetch.map((s) => s.store_id).join(",")}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j: { stores?: { store_id: string; hourly: { hour: number; revenue: number; count: number }[] }[] }) => {
         const merged = new Map<number, { revenue: number; count: number }>();
         for (let h = 9; h <= 21; h++) merged.set(h, { revenue: 0, count: 0 });
-        for (const arr of results) {
-          for (const entry of arr) {
+        for (const store of j.stores ?? []) {
+          for (const entry of store.hourly ?? []) {
             const cur = merged.get(entry.hour);
             if (cur) {
               cur.revenue += entry.revenue;
@@ -657,6 +647,7 @@ export function LoyverseDashboard({
             .map(([hour, v]) => ({ hour, revenue: v.revenue, count: v.count }))
         );
       })
+      .catch(() => setRangeHourlyData(null))
       .finally(() => setRangeHourlyLoading(false));
   }, [chartView, dateRange.from, dateRange.to, rangeDays, selectedStores, data, mappedStores]);
 

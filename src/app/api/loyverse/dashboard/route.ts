@@ -1,7 +1,11 @@
 import { isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
+import { withServerCache } from "@/lib/server-cache";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import { bangkokToday } from "@/lib/dates";
+
+/** Cache TTL: the snapshots only change on sync (invalidated in /api/loyverse/sync). */
+const DASHBOARD_CACHE_TTL_MS = 60_000;
 
 export async function GET(request: Request) {
   const guard = await requireLoyverseAccess();
@@ -44,25 +48,32 @@ export async function GET(request: Request) {
       });
     }
 
-    // Fetch current period + previous period for delta (single query)
-    let query = supabase
-      .from("loyverse_daily_snapshots")
-      .select("*")
-      .gte("date", prevStartStr)
-      .lte("date", effectiveEnd)
-      .order("date", { ascending: false })
-      .order("store_id", { ascending: true })
-      .limit(1500);
+    // The payload depends on the period AND on the location scope (restricted
+    // users get a filtered query) — both belong in the cache key.
+    const scopeKey = guard.allowedLocationIds === null ? "all" : guard.allowedLocationIds.slice().sort().join(",");
+    const payload = await withServerCache(
+      `loyverse:dashboard:${startStr}:${effectiveEnd}:${days}:${scopeKey}`,
+      DASHBOARD_CACHE_TTL_MS,
+      async () => {
+        // Fetch current period + previous period for delta (single query)
+        let query = supabase
+          .from("loyverse_daily_snapshots")
+          .select("*")
+          .gte("date", prevStartStr)
+          .lte("date", effectiveEnd)
+          .order("date", { ascending: false })
+          .order("store_id", { ascending: true })
+          .limit(1500);
 
-    if (guard.allowedLocationIds !== null) {
-      query = query.in("location_id", guard.allowedLocationIds);
-    }
+        if (guard.allowedLocationIds !== null) {
+          query = query.in("location_id", guard.allowedLocationIds);
+        }
 
-    const { data: snapshots, error } = await query;
+        const { data: snapshots, error } = await query;
 
-    if (error) throw error;
+        if (error) throw error;
 
-    const rows = snapshots ?? [];
+        const rows = snapshots ?? [];
 
     // Separate current period vs previous period
     const currentRows = rows.filter((r) => r.date >= startStr && r.date <= effectiveEnd);
@@ -171,13 +182,16 @@ export async function GET(request: Request) {
     const prevRevenue = prevRows.reduce((s, r) => s + Number(r.revenue_total ?? 0), 0);
     const deltaVsPrev = prevRevenue > 0 ? ((kpis.revenue_total - prevRevenue) / prevRevenue) * 100 : null;
 
-    return Response.json({
+    return {
       date_range: { start: startStr, end: effectiveEnd, days, prev_start: prevStartStr, prev_end: prevEndStr },
       kpis: { ...kpis, avg_ticket: avgTicket, delta_vs_week_ago_pct: deltaVsPrev, delta_vs_prev_period_pct: deltaVsPrev, prev_revenue_total: prevRevenue, prev_vat_7: prevRows.reduce((s, r) => s + Number(r.vat_7 ?? 0), 0) },
       per_store: perStore,
       snapshots: rows,
       prev_snapshots: prevRows,
+    };
     });
+
+    return Response.json(payload);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return Response.json({ error: message }, { status: 500 });

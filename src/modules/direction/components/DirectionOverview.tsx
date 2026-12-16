@@ -106,6 +106,41 @@ function LoadingView() {
   );
 }
 
+// ── Cache local des dernières données connues ────────────────────────────
+// L'onglet est démonté à chaque changement (DirectionClient) : sans cache,
+// chaque retour sur la Vue d'ensemble affiche un squelette pendant tout le
+// fetch. Le snapshot localStorage rend la réouverture instantanée ; le fetch
+// tourne quand même en arrière-plan, sous la bannière « mise à jour en cours »
+// (même pattern que useReviews côté Reviews). TTL long : c'est une fraîcheur
+// indicative, la vraie donnée remplace toujours le snapshot.
+const SNAPSHOT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+function snapshotKey(from: string, to: string, locParam: string): string {
+  return `direction:overview:${from}:${to}:${locParam}`;
+}
+
+function readSnapshot(key: string): AccountingData | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { savedAt: number; data: AccountingData };
+    if (!parsed?.data || typeof parsed.savedAt !== "number") return null;
+    if (Date.now() - parsed.savedAt > SNAPSHOT_MAX_AGE_MS) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function writeSnapshot(key: string, data: AccountingData): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
+  } catch {
+    // Quota / navigation privée : le snapshot est un bonus, jamais requis.
+  }
+}
+
 // ── Vue d'ensemble — fusion Dashboard + ancienne Vue d'ensemble ─────────
 // Source unique : les accounting sheets (/api/reports/accounting). Jamais la
 // journée en cours (sheets remplis à J+1) : la période est bornée à la veille.
@@ -115,6 +150,7 @@ export function DirectionOverview() {
   const { selectedShops, setSelectedShops } = useDirectionShops();
   const [data, setData] = useState<AccountingData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // locations is derived from server response (already filtered to allowed shops)
@@ -122,21 +158,36 @@ export function DirectionOverview() {
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
-      setLoading(true);
       setError(null);
       const locParam = selectedShops.length > 0 ? selectedShops.join(",") : "all";
+      const key = snapshotKey(from, to, locParam);
+      // Dernières données connues d'abord : affichage instantané + bannière
+      // « mise à jour en cours » pendant que le fetch frais tourne.
+      const cached = readSnapshot(key);
+      if (cached) {
+        setData(cached);
+        setUpdating(true);
+      } else {
+        setUpdating(false);
+        setLoading(true);
+      }
       try {
         const res = await fetch(`/api/reports/accounting?from=${from}&to=${to}&locations=${locParam}`, { cache: "no-store", signal });
         if (!res.ok) {
           throw new Error(res.status === 403 ? "Vous n’avez pas accès à ces chiffres." : "Impossible de charger les chiffres.");
         }
-        setData((await res.json()) as AccountingData);
+        const json = (await res.json()) as AccountingData;
+        writeSnapshot(key, json);
+        setData(json);
       } catch (loadError) {
         if ((loadError as Error).name !== "AbortError") {
           setError(loadError instanceof Error ? loadError.message : "Impossible de charger les chiffres.");
         }
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+          setUpdating(false);
+        }
       }
     },
     [from, to, selectedShops],
@@ -222,6 +273,14 @@ export function DirectionOverview() {
 
   return (
     <div className="dir-stack">
+      {/* Snapshot instantané + fetch frais en arrière-plan : la bannière dit
+          que ce qui est affiché peut être légèrement en retard. */}
+      {updating && (
+        <p className="flex items-center gap-2 text-[12px] text-[var(--fg-3)]" role="status">
+          <RefreshCwIcon className="size-3.5 animate-spin" aria-hidden />
+          Données de la dernière consultation — mise à jour en cours…
+        </p>
+      )}
       {/* Filtres — même interface que Loyverse : sélecteurs nus, sans labels */}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">

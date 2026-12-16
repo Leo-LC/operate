@@ -1,7 +1,13 @@
 import { getAccountsAsync, isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
 import { LoyverseApiError } from "@/lib/loyverse/client";
+import { invalidateServerCache } from "@/lib/server-cache";
 import { requireLoyverseSync } from "@/modules/loyverse/lib/guard";
 import { syncAllLoyverse, SYNC_BUDGET_MS_DEFAULT } from "@/modules/loyverse/lib/sync";
+
+/** La sync réécrit les snapshots/receipts : toutes les caches loyverse tombent. */
+function invalidateLoyverseCache() {
+  invalidateServerCache("loyverse:");
+}
 
 /**
  * The sync is budget-bounded (~250s) and resumable: a pass that hits the
@@ -32,7 +38,11 @@ async function runSync(request: Request, bodyOverride?: Record<string, unknown>)
   const resume: string | undefined = typeof raw?.resume === "string" ? raw.resume : undefined;
 
   try {
+    // Chaque passe écrit dans la base : les caches tombent avant la réponse,
+    // qu'elle soit complète (200), interrompue proprement (202) ou refusée
+    // (409 — une autre run active, rien écrit mais on purge par sécurité).
     const result = await syncAllLoyverse({ triggeredBy: "manual", dates, days, backfill, force, resume, budgetMs: SYNC_BUDGET_MS });
+    invalidateLoyverseCache();
     if (result.status === "running") {
       // Another run is active (another tab / another user / cron). The client
       // polls /api/loyverse/status and resumes when the coast is clear.
@@ -77,6 +87,7 @@ export async function GET(request: Request) {
       return Response.json({ error: "No accounts" }, { status: 503 });
     }
     const result = await syncAllLoyverse({ triggeredBy: "manual", dates, days, backfill, force, resume, budgetMs: SYNC_BUDGET_MS });
+    invalidateLoyverseCache();
     if (result.status === "running") return Response.json(result, { status: 409 });
     if (result.status === "interrupted") return Response.json(result, { status: 202 });
     return Response.json(result);
