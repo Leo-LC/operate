@@ -1,7 +1,7 @@
-import { getAccountsAsync } from "@/lib/loyverse/accounts-server";
-import { isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
+import { getAccountsAsync, isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
+import { markStaleRunsInterrupted } from "@/modules/loyverse/lib/sync";
 
 export async function GET() {
   const guard = await requireLoyverseAccess();
@@ -17,6 +17,11 @@ export async function GET() {
   if (configured) {
     try {
       const supabase = getSupabaseServerClient();
+      // A lambda killed at the platform timeout leaves its run row in
+      // 'running' forever — heal it before reading so the UI never shows a
+      // phantom "sync in progress" (the fresh heartbeat of an ACTIVE run
+      // keeps it untouched).
+      await markStaleRunsInterrupted(supabase);
       const { data: run } = await supabase
         .from("loyverse_sync_runs")
         .select("*")

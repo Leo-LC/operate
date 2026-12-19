@@ -32,7 +32,23 @@ export type LoyverseSnapshot = {
 
 export type LoyverseSnapshotRow = LoyverseSnapshot;
 
-export type LoyverseSyncStatus = "running" | "completed" | "failed";
+export type LoyverseSyncStatus = "running" | "completed" | "failed" | "interrupted";
+
+/** Live progress of a sync run — persisted on loyverse_sync_runs.progress. */
+export type SyncProgress = {
+  /** Planned (account, store, date) tasks across all passes; grows with resume. */
+  total_tasks: number;
+  /** Tasks done across all passes (resume-inclusive). */
+  done_tasks: number;
+  error_tasks: number;
+  accounts: Array<{
+    key: string;
+    total: number;
+    done: number;
+    errors: number;
+    snapshots: number;
+  }>;
+};
 
 export type LoyverseSyncRun = {
   id: string;
@@ -52,6 +68,12 @@ export type LoyverseSyncRun = {
   }>;
   error: string | null;
   created_at: string;
+  // Resumability columns (see 20261219130000_loyverse_sync_runs_resume.sql).
+  heartbeat_at?: string | null;
+  total_tasks?: number;
+  done_tasks?: number;
+  error_tasks?: number;
+  progress?: SyncProgress | null;
 };
 
 export type LoyverseSyncRunRow = LoyverseSyncRun;
@@ -83,6 +105,8 @@ export type SyncAllResult = {
   total_snapshots: number;
   per_account: SyncPerAccountResult[];
   error: string | null;
+  /** Live progress (present when the run is claimed/resumed or active elsewhere). */
+  progress?: SyncProgress;
 };
 
 export type LoyverseShiftRawRow = {

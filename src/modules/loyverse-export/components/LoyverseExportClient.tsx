@@ -15,6 +15,7 @@ import {
 import { ExportCopyTab } from "./ExportCopyTab";
 import { PayInOutTab } from "./PayInOutTab";
 import type { SnapshotLike } from "@/modules/loyverse/lib/accounting-copy";
+import { runLoyverseSync } from "@/modules/loyverse/lib/sync-client";
 
 export type ShiftRow = {
   id: string;
@@ -187,19 +188,17 @@ export function LoyverseExportClient() {
     setForceProgress(null);
     setError(null);
     try {
-      // Small chunks (2 days) to stay under serverless timeouts — upserts are
-      // idempotent so a failed chunk can simply be retried.
+      // Small chunks (2 days) to keep each pass light — the sync is resumable
+      // server-side, so an interrupted chunk simply continues where it stopped.
       const chunks: string[][] = [];
       for (let i = 0; i < days.length; i += 2) chunks.push(days.slice(i, i + 2));
       for (let i = 0; i < chunks.length; i++) {
         setForceProgress(`Sync ${i + 1}/${chunks.length}…`);
-        const res = await fetch("/api/loyverse/sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ dates: chunks[i] }),
-        });
-        const j = await res.json();
-        if (!res.ok) throw new Error(j.error ?? `Sync failed (partie ${i + 1})`);
+        const result = await runLoyverseSync(
+          { dates: chunks[i] },
+          { onProgress: (p) => p.total_tasks > 0 && setForceProgress(`Sync ${i + 1}/${chunks.length} — ${p.done_tasks}/${p.total_tasks}…`) },
+        );
+        if (!result.ok) throw new Error(result.error ?? `Sync failed (partie ${i + 1})`);
       }
       await fetchRange(from, to);
     } catch (e) {
@@ -215,13 +214,8 @@ export function LoyverseExportClient() {
     setSyncing(true);
     setError(null);
     try {
-      const res = await fetch("/api/loyverse/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dates: days }),
-      });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? "Sync failed");
+      const result = await runLoyverseSync({ dates: days });
+      if (!result.ok) throw new Error(result.error ?? "Sync failed");
       await fetchRange(from, to);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

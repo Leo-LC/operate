@@ -11,9 +11,15 @@ import { bangkokToday } from "@/lib/dates";
 async function main() {
   const today = bangkokToday();
   console.log(`Resync snapshots 30 jours (jusqu'à ${today})…`);
-  const result = await syncAllLoyverse({ triggeredBy: "manual", force: true, days: 30 });
+  // Script local (pas de limite serverless) : budget large pour couvrir les
+  // 30 jours en un seul passage — le budget par défaut (240s) est prévu pour
+  // les routes Vercel.
+  const result = await syncAllLoyverse({ triggeredBy: "manual", force: true, days: 30, budgetMs: 60 * 60 * 1000 });
   console.log(`status=${result.status} total_snapshots=${result.total_snapshots}`);
   if (result.error) console.log(`error: ${result.error}`);
+  if (result.status === "interrupted") {
+    console.log("Interrompue avant la fin — relancer avec resume=" + result.run_id);
+  }
 
   // Mois couverts par la fenêtre : en principe le mois courant + le précédent.
   const months = Array.from(new Set(

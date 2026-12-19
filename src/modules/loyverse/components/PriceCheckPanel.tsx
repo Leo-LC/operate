@@ -21,6 +21,7 @@ import {
 import type { AuditedReceipt } from "@/modules/loyverse/lib/receipts-audit";
 import type { PriceAuditResponse, ShopPriceSummary } from "@/modules/loyverse/lib/price-audit";
 import { TicketDetailModal, type TicketRef } from "./TicketDetailModal";
+import { runLoyverseSync } from "../lib/sync-client";
 
 // ── Onglet "Price Check" (owner-only) ─────────────────────────────────────────
 // Une case par shop : chaque prix DISCOUNT doit avoir au moins une boisson
@@ -223,13 +224,8 @@ export function PriceCheckPanel({ canSync = true }: Props) {
     setSyncing(true);
     setSyncError(null);
     try {
-      const res = await fetch("/api/loyverse/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dates: [date] }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((json as { error?: string }).error ?? "Sync failed");
+      const result = await runLoyverseSync({ dates: [date] });
+      if (!result.ok) throw new Error(result.error ?? "Sync failed");
       await loadData(date);
     } catch (e) {
       setSyncError(e instanceof Error ? e.message : String(e));

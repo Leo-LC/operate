@@ -23,6 +23,7 @@ import { AnalysisPanel } from "./AnalysisPanel";
 import { PriceCheckPanel } from "./PriceCheckPanel";
 import { ShiftsPreview } from "./ShiftsPreview";
 import { bangkokYesterday } from "@/lib/dates";
+import { runLoyverseSync } from "../lib/sync-client";
 
 function daysBetween(from: string, to: string): number {
   const a = parseDay(from);
@@ -502,6 +503,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
   const [status, setStatus] = React.useState<StatusData | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [syncing, setSyncing] = React.useState(false);
+  const [syncProgress, setSyncProgress] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [syncError, setSyncError] = React.useState<string | null>(null);
   const [hourlyData, setHourlyData] = React.useState<{ hour: number; revenue: number; count: number }[] | null>(null);
@@ -650,22 +652,27 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
   const handleSync = async () => {
     setSyncing(true);
     setSyncError(null);
+    setSyncProgress(null);
     try {
       const body: Record<string, unknown> = {};
       if (rangeDays > 1) body.days = rangeDays;
       if (rangeDays === 1 && effectiveEnd !== bangkokToday()) body.dates = [effectiveEnd];
-      const res = await fetch("/api/loyverse/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+      // Budget-bounded + resumable on the server: the helper handles 409
+      // (run active elsewhere) and 202 (pass budget hit → resume) so a
+      // multi-day sync always converges instead of dying at 300s.
+      const result = await runLoyverseSync(body, {
+        onProgress: (p) => setSyncProgress(p.total_tasks > 0 ? `${p.done_tasks}/${p.total_tasks}` : null),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Sync failed");
+      if (!result.ok) throw new Error(result.error ?? "Sync failed");
+      if (result.status === "interrupted") {
+        setSyncError("Synchronisation partiellement terminée — relancer pour reprendre.");
+      }
       await Promise.all([fetchDashboard(effectiveEnd, rangeDays), fetchStatus()]);
     } catch (e) {
       setSyncError(e instanceof Error ? e.message : String(e));
     } finally {
       setSyncing(false);
+      setSyncProgress(null);
     }
   };
 
@@ -896,7 +903,7 @@ export function LoyverseDashboard({ canSync = true, isOwner = false }: { canSync
         {canSync && (
           <Button onClick={handleSync} disabled={syncing} size="default">
             <RefreshCwIcon className={cn("size-3.5", syncing && "animate-spin")} />
-            {syncing ? "Syncing…" : "Sync Loyverse"}
+            {syncing ? (syncProgress ? `Syncing ${syncProgress}…` : "Syncing…") : "Sync Loyverse"}
           </Button>
         )}
         <div className="ml-auto flex items-center gap-2">

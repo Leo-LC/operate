@@ -169,15 +169,32 @@ async function syncAllChallengesInner(opts?: {
   try {
     // Retro mode: force-rewrite the whole range with the current mapping
     // (backfill would skip already-synced dates).
-    const result = retroDates
-      ? await syncAllLoyverse({ triggeredBy, force: true, days: retroDates.length })
-      : await syncAllLoyverse({ triggeredBy, backfill: true });
+    // The sync is budget-bounded and resumable: a pass that hits the budget
+    // returns "interrupted" with progress — keep resuming the same run (done
+    // tasks are skipped server-side) while the pipeline still has time, so a
+    // wide retro range converges instead of being cut off at the first pass.
+    const passBudgetMs = 120_000;
+    const stepDeadline = Date.now() + 240_000;
+    const first = retroDates
+      ? await syncAllLoyverse({ triggeredBy, force: true, days: retroDates.length, budgetMs: passBudgetMs })
+      : await syncAllLoyverse({ triggeredBy, backfill: true, budgetMs: passBudgetMs });
+    let result = first;
+    if (result.status === "running") {
+      // Another sync is active elsewhere — don't wait inside the pipeline.
+      throw new Error("Loyverse sync déjà en cours — attendre la fin de l'exécution en cours.");
+    }
+    while (result.status === "interrupted" && Date.now() < stepDeadline) {
+      result = await syncAllLoyverse({ triggeredBy, resume: result.run_id, budgetMs: passBudgetMs });
+    }
     steps.loyverse = {
-      ok: result.status !== "failed",
+      ok: result.status !== "failed" && result.status !== "interrupted",
       error: result.error ?? undefined,
       summary: { total_snapshots: result.total_snapshots, status: result.status },
     };
     if (result.status === "failed") throw new Error(result.error ?? "Loyverse sync failed");
+    if (result.status === "interrupted") {
+      throw new Error("Loyverse sync interrompue (budget) — relancer « Refresh all data » pour reprendre.");
+    }
   } catch (e) {
     steps.loyverse = { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

@@ -16,6 +16,7 @@ import { buildTicketsCsv, buildReconciliationCsv, buildShiftSummaryCsv, download
 import type { TicketRow } from "@/modules/loyverse/lib/ticket-reconciliation";
 import { ShiftTicketsSection } from "./ShiftTicketsSection";
 import { TicketDetailModal } from "./TicketDetailModal";
+import { runLoyverseSync } from "../lib/sync-client";
 
 function fmtDateTime(v: string | null | undefined): string {
   if (!v) return "—";
@@ -425,9 +426,8 @@ export function ShiftsPreview({ initialDate }: { initialDate?: string }) {
     setSyncing(true);
     setError(null);
     try {
-      const res = await fetch("/api/loyverse/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dates: [date] }) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? "Sync failed");
+      const result = await runLoyverseSync({ dates: [date] });
+      if (!result.ok) throw new Error(result.error ?? "Sync failed");
       await fetchAll(date);
       setTicketsRefresh((n) => n + 1);
     } catch (e) {

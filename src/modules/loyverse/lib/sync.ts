@@ -3,15 +3,18 @@ import { getAccountsAsync } from "@/lib/loyverse/accounts-server";
 import { fetchCatalogWithCache } from "@/lib/loyverse/catalog-cache";
 import { loyverseFetch, loyverseFetchAll, LoyverseApiError } from "@/lib/loyverse/client";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
-import { bangkokDates as getBangkokDates } from "@/lib/dates";
+import { bangkokDates as getBangkokDates, bangkokToday as getBangkokToday } from "@/lib/dates";
 import { aggregateReceipts, dateRangeForDay } from "@/modules/loyverse-sandbox/lib/aggregate-receipts";
 import { getLocationIdForStoreAsync } from "./store-mapping";
+import { planDatesForStore, taskKey, type SyncTaskKey } from "./sync-plan";
 import { projectReceipt, upsertReceiptRows, type StoredReceiptRow } from "./receipts-store";
 import { invalidatePriceAuditCache } from "./price-audit-cache";
 import { normalizeName, type PriceBucket, type VariantBucket } from "./item-analysis";
 import type { LoyverseReceipt, LoyverseStore } from "@/modules/loyverse-sandbox/types";
 import { LOYVERSE_SYNC_CONCURRENCY } from "../config";
-import type { SyncAllResult, SyncPerAccountResult, SyncPerStoreResult } from "../types";
+import type { SyncAllResult, SyncPerAccountResult, SyncPerStoreResult, SyncProgress } from "../types";
+
+export type { SyncTaskKey };
 
 export type LoyverseShiftRaw = Record<string, unknown> & { id: string; store_id?: string };
 
@@ -70,7 +73,7 @@ async function getMissingDatesForBackfill(): Promise<string[]> {
   }
 }
 
-function pLimit<T>(concurrency: number) {
+function pLimit(concurrency: number): <T>(fn: () => Promise<T>) => Promise<T> {
   let active = 0;
   const queue: Array<() => void> = [];
   const next = () => {
@@ -80,7 +83,7 @@ function pLimit<T>(concurrency: number) {
       fn();
     }
   };
-  return (fn: () => Promise<T>): Promise<T> =>
+  return (<T>(fn: () => Promise<T>): Promise<T> =>
     new Promise<T>((resolve, reject) => {
       const run = () => {
         active++;
@@ -90,7 +93,7 @@ function pLimit<T>(concurrency: number) {
       };
       if (active < concurrency) run();
       else queue.push(run);
-    });
+    })) as <T>(fn: () => Promise<T>) => Promise<T>;
 }
 
 async function upsertSnapshot(
@@ -461,55 +464,193 @@ async function syncStoreDate(
   }
 }
 
-async function syncAccount(
+// ── Run bookkeeping: single-flight claim, heartbeat, progress, resume ────────
+
+/**
+ * Wall-time budget per pass. The runner stops cleanly at the deadline and
+ * returns status "interrupted" with progress; the client re-POSTs with
+ * resume=<run_id> to continue (done tasks are skipped via done_keys). This
+ * keeps every request far below the 300s function timeout instead of letting
+ * Vercel kill the lambda mid-run.
+ */
+export const SYNC_BUDGET_MS_DEFAULT = 240_000;
+
+const HEARTBEAT_MS = 5_000;
+/** A 'running' row whose heartbeat is older than this is dead (killed lambda). */
+const HEARTBEAT_STALE_MS = 120_000;
+
+export type SyncRunParams = {
+  dates?: string[];
+  days?: number;
+  backfill?: boolean;
+  force?: boolean;
+  triggeredBy: "manual" | "cron";
+};
+
+type ClaimedRun = {
+  id: string;
+  params: SyncRunParams;
+  doneKeys: Set<SyncTaskKey>;
+  resumed: boolean;
+};
+
+/** Self-heal rows left in 'running' by a killed lambda (timeout, cold restart). */
+export async function markStaleRunsInterrupted(supabase: ReturnType<typeof getSupabaseServerClient>): Promise<void> {
+  const cutoff = new Date(Date.now() - HEARTBEAT_STALE_MS).toISOString();
+  try {
+    await supabase
+      .from("loyverse_sync_runs")
+      .update({
+        status: "interrupted",
+        finished_at: new Date().toISOString(),
+        error: "Interrompue — exécution tuée (timeout) ou heartbeat expiré",
+      })
+      .eq("status", "running")
+      .or(`heartbeat_at.lt.${cutoff},and(heartbeat_at.is.null,started_at.lt.${cutoff})`);
+  } catch {
+    // non-blocking: worst case the claim below fails and the caller reports busy
+  }
+}
+
+/**
+ * Claim a fresh run. The partial unique index (one 'running' row max) makes
+ * this atomic across lambdas: on conflict we return null and the caller
+ * answers 409 with the active run instead of starting a duplicate.
+ */
+async function claimNewRun(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  params: SyncRunParams,
+  accountsCount: number,
+): Promise<ClaimedRun | null> {
+  await markStaleRunsInterrupted(supabase);
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("loyverse_sync_runs")
+    .insert({
+      status: "running",
+      triggered_by: params.triggeredBy,
+      started_at: now,
+      heartbeat_at: now,
+      total_accounts: accountsCount,
+      params: params as unknown as never,
+    })
+    .select("id")
+    .single();
+  if (error || !data) return null;
+  return { id: data.id as string, params, doneKeys: new Set(), resumed: false };
+}
+
+/** Resume an interrupted/failed/completed run — guarded update, no double resume. */
+async function claimResume(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  runId: string,
+): Promise<ClaimedRun | null> {
+  await markStaleRunsInterrupted(supabase);
+  const now = new Date().toISOString();
+  const { data } = await supabase
+    .from("loyverse_sync_runs")
+    .update({ status: "running", heartbeat_at: now })
+    .eq("id", runId)
+    .neq("status", "running")
+    .select("id, params, done_keys, triggered_by")
+    .maybeSingle();
+  if (!data) return null;
+  const stored = (data.params ?? {}) as Partial<SyncRunParams>;
+  return {
+    id: data.id as string,
+    params: { ...stored, triggeredBy: data.triggered_by === "cron" ? "cron" : "manual" },
+    doneKeys: new Set(((data.done_keys ?? []) as string[]).map((k) => String(k))),
+    resumed: true,
+  };
+}
+
+async function readActiveRun(supabase: ReturnType<typeof getSupabaseServerClient>) {
+  const { data } = await supabase
+    .from("loyverse_sync_runs")
+    .select("id, started_at, progress")
+    .eq("status", "running")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  return { id: data.id as string, started_at: (data.started_at as string) ?? null, progress: (data.progress ?? null) as SyncProgress | null };
+}
+
+async function flushRun(supabase: ReturnType<typeof getSupabaseServerClient>, runId: string, progress: SyncProgress, doneKeys: Set<SyncTaskKey>) {
+  const now = new Date().toISOString();
+  await supabase
+    .from("loyverse_sync_runs")
+    .update({
+      heartbeat_at: now,
+      total_tasks: progress.total_tasks,
+      done_tasks: progress.done_tasks,
+      error_tasks: progress.error_tasks,
+      progress: progress as unknown as never,
+      done_keys: Array.from(doneKeys) as unknown as never,
+    })
+    .eq("id", runId);
+}
+
+function makeFlusher(supabase: ReturnType<typeof getSupabaseServerClient>, runId: string, progress: SyncProgress, doneKeys: Set<SyncTaskKey>) {
+  let last = 0;
+  return async (force = false): Promise<void> => {
+    if (!force && Date.now() - last < HEARTBEAT_MS) return;
+    last = Date.now();
+    try {
+      await flushRun(supabase, runId, progress, doneKeys);
+    } catch {
+      // heartbeat is best-effort; never fail the sync over it
+    }
+  };
+}
+
+// ── Planning ─────────────────────────────────────────────────────────────────
+
+type PlannedAccount = {
+  account: Account;
+  storeIds: string[];
+  catalog: Awaited<ReturnType<typeof fetchCatalogWithCache>> | null;
+  error?: string;
+  tasks: SyncTask[];
+};
+
+type SyncTask = {
+  account: Account;
+  storeId: string;
+  locationId: string | null;
+  date: string;
+  isSamui: boolean;
+};
+
+async function planAccount(
   account: Account,
   dates: string[],
   supabase: ReturnType<typeof getSupabaseServerClient>,
-  triggeredBy: "manual" | "cron" = "cron",
-  opts?: { force?: boolean },
-): Promise<SyncPerAccountResult> {
-  const start = Date.now();
+  samuiIds: Set<string>,
+  opts: { force: boolean; manualExplicit: boolean; bangkokToday: string },
+): Promise<PlannedAccount> {
   try {
     const storesData = await loyverseFetch<{ stores: LoyverseStore[] }>(account, "/stores", { limit: 50 });
     const stores = storesData.stores ?? [];
     if (stores.length === 0) {
-      return {
-        account_key: account.key,
-        stores_attempted: 0,
-        snapshots_upserted: 0,
-        per_store: [],
-        error: "No stores returned for account",
-        duration_ms: Date.now() - start,
-      };
+      return { account, storeIds: [], catalog: null, tasks: [], error: "No stores returned for account" };
     }
 
-    let catalog;
+    let catalog: PlannedAccount["catalog"];
     try {
       catalog = await fetchCatalogWithCache(account);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      return {
-        account_key: account.key,
-        stores_attempted: stores.length,
-        snapshots_upserted: 0,
-        per_store: [],
-        error: `Catalog fetch failed: ${msg}`,
-        duration_ms: Date.now() - start,
-      };
+      return { account, storeIds: stores.map((s) => s.id), catalog: null, tasks: [], error: `Catalog fetch failed: ${msg}` };
     }
 
-    const per_store: SyncPerStoreResult[] = [];
-    let snapshots_upserted = 0;
-    const bangkokToday = getBangkokDates(1)[0];
-    const samuiIds = await getSamuiLocationIds(supabase);
-
+    const tasks: SyncTask[] = [];
     for (const store of stores) {
       const location_id = await getLocationIdForStoreAsync(store.id, account.key);
       const isSamui = isSamuiStore(store, account, location_id, samuiIds);
 
       let datesForStore = dates;
-      const isManualExplicitDates = triggeredBy === "manual" && dates.length <= 5;
-      if (!isManualExplicitDates && !opts?.force) {
+      if (!opts.manualExplicit && !opts.force) {
         try {
           const [snapRes, shiftsRes, salesRes, receiptsRes] = await Promise.all([
             supabase
@@ -548,37 +689,27 @@ async function syncAccount(
               .map((r) => r.date as string),
           );
 
-          // Store looks stale for the requested dates → catch up. Capped at
-          // 7 days: stores are synced at least daily (Sales > Overview), so a
-          // 30-day expansion only made routine runs take minutes. Longer gaps
-          // are handled by the DB-driven backfill (missing dates in the last
-          // 30 days) or a retro `since=` run.
-          if ((existingShiftSet.size === 0 || existingSalesSet.size === 0) && dates.length <= 2) {
-            const backfill = getBangkokDates(7);
-            const extra = backfill.filter((d) => !dates.includes(d));
-            datesForStore = [...dates, ...extra];
-          } else if (existingSnapSet.size === 0 && dates.length <= 2) {
-            const backfill = getBangkokDates(7);
-            const extra = backfill.filter((d) => !dates.includes(d));
-            datesForStore = [...dates, ...extra];
-          } else {
-            datesForStore = dates.filter((d) => {
-              if (d === bangkokToday) return true;
-              return !existingSnapSet.has(d) || !existingShiftSet.has(d) || !existingSalesSet.has(d) || !existingReceiptSet.has(d);
-            });
-            if (datesForStore.length === 0) datesForStore = [bangkokToday];
-          }
+          datesForStore = planDatesForStore({
+            requestedDates: dates,
+            bangkokToday: opts.bangkokToday,
+            force: opts.force,
+            manualExplicit: opts.manualExplicit,
+            existingSnap: existingSnapSet,
+            existingShifts: existingShiftSet,
+            existingSales: existingSalesSet,
+            existingReceipts: existingReceiptSet,
+          });
 
           // Store migration guard: when this (account, store) pair is new
           // (e.g. Pattaya switched to a new Loyverse account with a different
-          // store_id), the 30d backfill above would duplicate history — the
+          // store_id), the 7d catch-up above would duplicate history — the
           // old store's rows for the same location_id are still in DB and
           // downstream aggregates (challenges, accounting) sum by
           // location_id across stores. So drop backfill dates already
           // covered by ANY store for this location (today always refreshes).
           if (location_id && datesForStore.length > dates.length) {
             try {
-              const range = datesForStore.length > 0 ? [...datesForStore].sort() : [];
+              const range = [...datesForStore].sort();
               const { data: covered } = await supabase
                 .from("loyverse_daily_snapshots")
                 .select("date")
@@ -590,9 +721,9 @@ async function syncAccount(
               // are legitimately re-synced, not duplicates.
               for (const d of Array.from(existingSnapSet)) coveredSet.delete(d);
               const filtered = datesForStore.filter(
-                (d) => d === bangkokToday || !coveredSet.has(d)
+                (d) => d === opts.bangkokToday || !coveredSet.has(d),
               );
-              datesForStore = filtered.length > 0 ? filtered : [bangkokToday];
+              datesForStore = filtered.length > 0 ? filtered : [opts.bangkokToday];
             } catch {
               // non-blocking: keep the computed dates on lookup failure
             }
@@ -603,36 +734,34 @@ async function syncAccount(
       }
 
       for (const date of datesForStore) {
-        const res = await syncStoreDate(account, store.id, date, catalog, supabase, location_id, { isSamui });
-        per_store.push(res);
-        if (res.snapshot) snapshots_upserted++;
-        const shiftRes = await syncShiftsForStoreDate(account, store.id, date, supabase, location_id);
-        if (shiftRes.error) {
-          const target = per_store[per_store.length - 1];
-          if (target) target.error = [target.error, `shifts: ${shiftRes.error}`].filter(Boolean).join(" | ");
-        }
+        tasks.push({ account, storeId: store.id, locationId: location_id, date, isSamui });
       }
     }
 
-    return {
-      account_key: account.key,
-      stores_attempted: stores.length,
-      snapshots_upserted,
-      per_store,
-      duration_ms: Date.now() - start,
-    };
+    return { account, storeIds: stores.map((s) => s.id), catalog, tasks };
   } catch (err) {
     const message = err instanceof LoyverseApiError ? `${err.message} (${err.status})` : err instanceof Error ? err.message : String(err);
-    return {
-      account_key: account.key,
-      stores_attempted: 0,
-      snapshots_upserted: 0,
-      per_store: [],
-      error: message,
-      duration_ms: Date.now() - start,
-    };
+    return { account, storeIds: [], catalog: null, tasks: [], error: message };
   }
 }
+
+/** One (account, store, date) unit: receipts + shifts fetched concurrently, then upserts. */
+async function runStoreDateTask(
+  task: SyncTask,
+  catalog: NonNullable<PlannedAccount["catalog"]>,
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+): Promise<SyncPerStoreResult> {
+  const [storeRes, shiftRes] = await Promise.all([
+    syncStoreDate(task.account, task.storeId, task.date, catalog, supabase, task.locationId, { isSamui: task.isSamui }),
+    syncShiftsForStoreDate(task.account, task.storeId, task.date, supabase, task.locationId),
+  ]);
+  if (shiftRes.error) {
+    storeRes.error = [storeRes.error, `shifts: ${shiftRes.error}`].filter(Boolean).join(" | ");
+  }
+  return storeRes;
+}
+
+// ── Orchestrator ─────────────────────────────────────────────────────────────
 
 export async function syncAllLoyverse(opts?: {
   triggeredBy?: "manual" | "cron";
@@ -640,17 +769,12 @@ export async function syncAllLoyverse(opts?: {
   days?: number;
   backfill?: boolean;
   force?: boolean;
+  /** Resume this run (returns "interrupted" passes) — skips tasks in its done_keys. */
+  resume?: string;
+  /** Wall-time budget for this pass. Default SYNC_BUDGET_MS_DEFAULT. */
+  budgetMs?: number;
 }): Promise<SyncAllResult> {
-  const triggeredBy = opts?.triggeredBy ?? "manual";
-  let dates = opts?.dates;
-  if (!dates && opts?.days) {
-    dates = getBangkokDates(Math.min(30, Math.max(1, opts.days)));
-  }
-  if (!dates && opts?.backfill) {
-    // Backfill: find missing dates in last 30d (J..J-29) per DB, else sync those missing
-    dates = await getMissingDatesForBackfill();
-  }
-  if (!dates) dates = getBangkokDates(2);
+  const budgetMs = opts?.budgetMs ?? SYNC_BUDGET_MS_DEFAULT;
   const started_at = new Date().toISOString();
   const startMs = Date.now();
   const supabase = getSupabaseServerClient();
@@ -660,47 +784,169 @@ export async function syncAllLoyverse(opts?: {
     throw new LoyverseApiError("No Loyverse accounts configured (table loyverse_accounts or LOYVERSE_ACCOUNTS env)", 503);
   }
 
-  // Insert running row
-  const { data: runRow, error: insertErr } = await supabase
-    .from("loyverse_sync_runs")
-    .insert({
-      status: "running",
-      triggered_by: triggeredBy,
-      started_at,
-      total_accounts: accounts.length,
-    })
-    .select("id")
-    .single();
-
-  if (insertErr || !runRow) {
-    throw new Error(`Failed to create sync run: ${insertErr?.message ?? "no id"}`);
+  // 1. Claim: fresh run, or resume an interrupted one. If another run is
+  //    active (DB-enforced single-flight) answer "running" — the client polls
+  //    and retries instead of stacking a duplicate sync.
+  let claimed: ClaimedRun | null;
+  if (opts?.resume) {
+    claimed = await claimResume(supabase, opts.resume);
+    if (!claimed) {
+      const active = await readActiveRun(supabase);
+      throw new LoyverseApiError(
+        active ? `Sync déjà en cours (${active.id})` : `Sync run ${opts.resume} introuvable ou déjà actif`,
+        active ? 409 : 404,
+      );
+    }
+  } else {
+    claimed = await claimNewRun(
+      supabase,
+      {
+        dates: opts?.dates,
+        days: opts?.days,
+        backfill: opts?.backfill,
+        force: opts?.force,
+        triggeredBy: opts?.triggeredBy ?? "manual",
+      },
+      accounts.length,
+    );
+    if (!claimed) {
+      const active = await readActiveRun(supabase);
+      return {
+        run_id: active?.id ?? "",
+        status: "running",
+        triggered_by: opts?.triggeredBy ?? "manual",
+        started_at: active?.started_at ?? started_at,
+        finished_at: started_at,
+        duration_ms: 0,
+        total_snapshots: 0,
+        per_account: [],
+        error: null,
+        progress: active?.progress ?? undefined,
+      };
+    }
   }
 
-  const run_id = runRow.id as string;
-
-  const limit = pLimit<SyncPerAccountResult>(LOYVERSE_SYNC_CONCURRENCY);
+  // 2. Resolve the date window (stored params on resume).
+  const params = claimed.params;
+  let dates = params.dates;
+  if (!dates && params.days) {
+    dates = getBangkokDates(Math.min(30, Math.max(1, params.days)));
+  }
+  if (!dates && params.backfill) {
+    // Backfill: find missing dates in last 30d (J..J-29) per DB, else sync those missing
+    dates = await getMissingDatesForBackfill();
+  }
+  if (!dates) dates = getBangkokDates(2);
   const finalDates = dates ?? getBangkokDates(2);
-  const per_account = await Promise.all(accounts.map((acc) => limit(() => syncAccount(acc, finalDates, supabase, triggeredBy, { force: opts?.force } ))));
 
+  // 3. Plan: (account, store, date) tasks, filtered by what the DB already has.
+  const deadMs = Date.now() + budgetMs;
+  const bangkokToday = getBangkokToday();
+  const samuiIds = await getSamuiLocationIds(supabase);
+  const manualExplicit = params.triggeredBy === "manual" && finalDates.length <= 5;
+  const accountLimit = pLimit(LOYVERSE_SYNC_CONCURRENCY);
+  const planned = await Promise.all(
+    accounts.map((acc) => accountLimit(() => planAccount(acc, finalDates, supabase, samuiIds, { force: params.force === true, manualExplicit, bangkokToday }))),
+  );
+
+  // Resume guard: drop tasks already completed in an earlier pass — required
+  // for force runs (planning re-includes everything) so each pass makes
+  // forward progress instead of redoing the same work until the budget dies.
+  if (claimed.doneKeys.size > 0) {
+    for (const p of planned) {
+      p.tasks = p.tasks.filter((t) => !claimed.doneKeys.has(taskKey(p.account.key, t.storeId, t.date)));
+    }
+  }
+
+  // 4. Progress bookkeeping. done_tasks spans passes (resume), so a resumed
+  //    run starts where the previous one stopped instead of from zero.
+  const progress: SyncProgress = {
+    total_tasks: claimed.doneKeys.size + planned.reduce((s, p) => s + p.tasks.length, 0),
+    done_tasks: claimed.doneKeys.size,
+    error_tasks: 0,
+    accounts: planned.map((p) => ({ key: p.account.key, total: p.tasks.length, done: 0, errors: 0, snapshots: 0 })),
+  };
+  // Accumulator for done task keys — carried over from previous passes and
+  // flushed to the run row so a resume (even with force) skips finished work.
+  const allDoneKeys = claimed.doneKeys;
+  const flusher = makeFlusher(supabase, claimed.id, progress, allDoneKeys);
+  const heartbeatTimer = setInterval(() => {
+    void flusher();
+  }, HEARTBEAT_MS);
+
+  // 5. Process: one concurrency limiter per account (≤3 units in flight per
+  //    token — Loyverse rate limits are per token; accounts run in parallel).
+  //    Each unit fetches receipts + shifts concurrently, then upserts.
+  //    Replaces the old strictly serial stores×dates loop that could not
+  //    finish inside the function timeout.
+  let skipped = 0;
+  const per_account: SyncPerAccountResult[] = planned.map((p) => ({
+    account_key: p.account.key,
+    stores_attempted: p.storeIds.length,
+    snapshots_upserted: 0,
+    per_store: [],
+    error: p.error,
+    duration_ms: 0,
+  }));
+
+  try {
+    await Promise.all(
+      planned.map((p, idx) => {
+        const result = per_account[idx];
+        const acct = progress.accounts[idx];
+        const limit = pLimit(3);
+        return Promise.all(
+          p.tasks.map((task) =>
+            limit(async () => {
+              // Budget guard: stop scheduling new work at the deadline — the
+              // pass ends with status "interrupted" and the client resumes.
+              if (Date.now() >= deadMs) {
+                skipped++;
+                return;
+              }
+              const res = await runStoreDateTask(task, p.catalog!, supabase);
+              allDoneKeys.add(taskKey(p.account.key, task.storeId, task.date));
+              progress.done_tasks++;
+              if (acct) acct.done++;
+              result.per_store.push(res);
+              if (res.snapshot) {
+                result.snapshots_upserted++;
+                if (acct) acct.snapshots++;
+              }
+              if (res.error) {
+                progress.error_tasks++;
+                if (acct) acct.errors++;
+              }
+              await flusher();
+            }),
+          ),
+        );
+      }),
+    );
+  } finally {
+    clearInterval(heartbeatTimer);
+    await flusher(true);
+  }
+
+  // 6. Collect results & finalize.
+  for (const r of per_account) r.duration_ms = Date.now() - startMs;
+
+  const interrupted = skipped > 0 || Date.now() >= deadMs;
   const total_snapshots = per_account.reduce((s, a) => s + a.snapshots_upserted, 0);
   const total_stores = per_account.reduce((s, a) => s + a.stores_attempted, 0);
-  const hasErrors = per_account.some((a) => a.error);
+  const hasErrors = per_account.some((a) => a.error) || progress.error_tasks > 0;
+  const status: SyncAllResult["status"] = interrupted ? "interrupted" : hasErrors && total_snapshots === 0 ? "failed" : "completed";
+  const error = interrupted
+    ? `Budget de ${Math.round(budgetMs / 1000)}s atteint — ${skipped} tâche(s) restante(s). Relancer pour reprendre (les tâches déjà faites sont ignorées).`
+    : hasErrors
+      ? per_account
+          .filter((a) => a.error)
+          .map((a) => `${a.account_key}: ${a.error}`)
+          .join("; ")
+      : null;
+
   const finished_at = new Date().toISOString();
   const duration_ms = Date.now() - startMs;
-  const status = hasErrors && total_snapshots === 0 ? "failed" : "completed";
-  const error = hasErrors
-    ? per_account
-        .filter((a) => a.error)
-        .map((a) => `${a.account_key}: ${a.error}`)
-        .join("; ")
-    : null;
-
-  const per_account_json = per_account.map((a) => ({
-    account_key: a.account_key,
-    stores: a.stores_attempted,
-    snapshots: a.snapshots_upserted,
-    error: a.error,
-  }));
 
   await supabase
     .from("loyverse_sync_runs")
@@ -711,20 +957,33 @@ export async function syncAllLoyverse(opts?: {
       total_accounts: accounts.length,
       total_stores,
       total_snapshots,
-      per_account: per_account_json,
+      per_account: per_account.map((a) => ({
+        account_key: a.account_key,
+        stores: a.stores_attempted,
+        snapshots: a.snapshots_upserted,
+        error: a.error,
+      })) as unknown as never,
       error,
+      total_tasks: progress.total_tasks,
+      done_tasks: progress.done_tasks,
+      error_tasks: progress.error_tasks,
+      progress: progress as unknown as never,
+      done_keys: Array.from(allDoneKeys) as unknown as never,
+      heartbeat_at: finished_at,
     })
-    .eq("id", run_id);
+    .eq("id", claimed.id);
 
   return {
-    run_id,
+    run_id: claimed.id,
     status,
-    triggered_by: triggeredBy,
+    triggered_by: params.triggeredBy,
     started_at,
     finished_at,
     duration_ms,
     total_snapshots,
     per_account,
     error,
+    progress,
   };
 }
+

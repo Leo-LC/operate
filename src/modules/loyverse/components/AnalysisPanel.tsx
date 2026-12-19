@@ -11,6 +11,7 @@ import { SearchIcon, SaveIcon, XIcon, Loader2Icon, ChevronDownIcon, DownloadIcon
 import { bangkokToday, previousMonth } from "@/lib/dates";
 import { capitalizeShop } from "@/lib/loyverse/dates";
 import { monthRange, searchMatch, normalizeName, NO_LOCATION_KEY, type ItemAggregate } from "../lib/item-analysis";
+import { runLoyverseSync } from "../lib/sync-client";
 
 // ── Types (shape de GET /api/loyverse/item-sales) ─────────────────────────────
 
@@ -305,13 +306,8 @@ export function AnalysisPanel({ canSync = false }: { canSync?: boolean }) {
     if (!window.confirm(`Synchroniser les ${Math.min(missingDays.length, 30)} jours manquants ?`)) return;
     setSyncing(true);
     try {
-      const res = await fetch("/api/loyverse/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dates: missingDays.slice(0, 30) }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      const result = await runLoyverseSync({ dates: missingDays.slice(0, 30) });
+      if (!result.ok) throw new Error(result.error ?? "Sync failed");
       loadSales();
     } catch (err) {
       alert(err instanceof Error ? err.message : String(err));
