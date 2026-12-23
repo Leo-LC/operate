@@ -6,7 +6,7 @@ import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import {
-  StarIcon, CalendarDaysIcon, ClockIcon, BanknoteIcon,
+  StarIcon, CalendarDaysIcon, CalendarCheckIcon, ClockIcon, BanknoteIcon,
   PawPrintIcon, FileTextIcon, CalculatorIcon, TrendingUpIcon,
   UsersIcon, BookOpenIcon, PaletteIcon, ShieldIcon, SearchIcon, ReceiptTextIcon, SlidersHorizontalIcon, CopyIcon,
   SunIcon, MoonIcon, LogOutIcon, TrophyIcon, VaultIcon, MenuIcon, XIcon, PlugIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, CrownIcon, StoreIcon,
@@ -74,6 +74,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "employees",  label: "Team",      href: "/employees",  icon: UsersIcon,        module: "admin" },
       { id: "attendance", label: "Attendance", href: "/attendance", icon: ClockIcon,        module: "attendance" },
       { id: "scheduling", label: "Scheduling", href: "/scheduling/annual", icon: CalendarDaysIcon, module: "schedules" },
+      { id: "bookings", label: "Bookings", href: "/bookings", icon: CalendarCheckIcon, module: "bookings" },
       { id: "payments",   label: "Payments",   href: "/payments",   icon: BanknoteIcon,     module: "payments" },
     ],
   },
