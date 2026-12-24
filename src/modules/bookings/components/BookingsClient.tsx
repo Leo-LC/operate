@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PlusIcon, SearchIcon, TableIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,20 +32,10 @@ interface Props {
 const LAST_VIEW_KEY = "bookings:last-view";
 
 export function BookingsClient({ locations, initialDate, canManage }: Props) {
-  const lastView = useMemo(() => {
-    try {
-      const raw = localStorage.getItem(LAST_VIEW_KEY);
-      if (raw) return JSON.parse(raw) as { shopId: string; mode: CalendarMode; date: string };
-    } catch {}
-    return null;
-  }, []);
-
   const [tab, setTab] = useState<TabValue>("calendar");
-  const [shopId, setShopId] = useState(
-    lastView?.shopId && locations.some((l) => l.id === lastView.shopId) ? lastView.shopId : locations[0].id,
-  );
-  const [mode, setMode] = useState<CalendarMode>(lastView?.mode ?? "week");
-  const [date, setDate] = useState(lastView?.date ?? initialDate);
+  const [shopId, setShopId] = useState(locations[0].id);
+  const [mode, setMode] = useState<CalendarMode>("week");
+  const [date, setDate] = useState(initialDate);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [settings, setSettings] = useState<BookingSettings[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,6 +46,20 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
   const [searching, setSearching] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const calendarRef = useRef<CalendarHandle>(null);
+
+  // Restore the last used shop/mode/date after mount (never during render —
+  // reading localStorage server-side caused a hydration mismatch).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(LAST_VIEW_KEY);
+      if (!raw) return;
+      const v = JSON.parse(raw) as { shopId?: string; mode?: CalendarMode; date?: string };
+      if (v.shopId && locations.some((l) => l.id === v.shopId)) setShopId(v.shopId);
+      if (v.mode && ["day", "week", "month"].includes(v.mode)) setMode(v.mode);
+      if (v.date && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) setDate(v.date);
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Drawers / dialogs
   const [drawer, setDrawer] = useState<{
