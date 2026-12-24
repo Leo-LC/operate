@@ -73,6 +73,14 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
     } catch {}
   }, [shopId, mode, date]);
 
+  // Keep the FullCalendar view in sync with the Day/Week/Month switch.
+  useEffect(() => {
+    const view = mode === "day" ? "timeGridDay" : mode === "week" ? "timeGridWeek" : "dayGridMonth";
+    calendarRef.current?.changeView(view);
+    calendarRef.current?.gotoDate(date);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
   const shop = locations.find((l) => l.id === shopId) ?? locations[0];
   const shopOptions: ShopOption[] = locations.map((l) => ({ id: l.id, name: l.name, color: l.color }));
   const capacityLimit = settings.find((s) => s.location_id === shopId)?.capacity_warning ?? null;

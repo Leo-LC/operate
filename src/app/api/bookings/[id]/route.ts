@@ -165,20 +165,25 @@ export async function PATCH(
   }
 
   // Marketing consent: explicit and positive only — never inferred, and
-  // unchecking never erases an existing consent record.
+  // unchecking never erases an existing consent record. (Select-then-insert:
+  // the live-consent unique index is partial, which upserts cannot target.)
   if (body.marketing_opt_in && customerId) {
-    await supabase
+    const { data: liveConsent } = await supabase
       .from("customer_consents")
-      .upsert(
-        {
-          customer_id: customerId,
-          channel: "email_marketing",
-          status: "granted",
-          evidence: { source: "booking_form", decided_by: session.user.userId ?? null },
-          decided_at: new Date().toISOString(),
-        },
-        { onConflict: "customer_id,channel" },
-      );
+      .select("id")
+      .eq("customer_id", customerId)
+      .eq("channel", "email_marketing")
+      .eq("status", "granted")
+      .limit(1);
+    if (!liveConsent || liveConsent.length === 0) {
+      await supabase.from("customer_consents").insert({
+        customer_id: customerId,
+        channel: "email_marketing",
+        status: "granted",
+        evidence: { source: "booking_form", decided_by: session.user.userId ?? null },
+        decided_at: new Date().toISOString(),
+      });
+    }
   }
 
   const updates: Record<string, unknown> = {

@@ -196,20 +196,28 @@ export async function POST(request: Request) {
 
   // Marketing consent: explicit, positive, with provenance. Never inferred —
   // unchecked box records nothing, and unchecking never erases history.
+  // (Select-then-insert: the live-consent unique index is partial, which
+  // PostgREST upserts cannot target.)
   if (body.marketing_opt_in && customerId) {
-    const { error: consentErr } = await supabase
+    const { data: liveConsent } = await supabase
       .from("customer_consents")
-      .upsert(
-        {
+      .select("id")
+      .eq("customer_id", customerId)
+      .eq("channel", "email_marketing")
+      .eq("status", "granted")
+      .limit(1);
+    if (!liveConsent || liveConsent.length === 0) {
+      const { error: consentErr } = await supabase
+        .from("customer_consents")
+        .insert({
           customer_id: customerId,
           channel: "email_marketing",
           status: "granted",
           evidence: { source: "booking_form", decided_by: actorId },
           decided_at: new Date().toISOString(),
-        },
-        { onConflict: "customer_id,channel" },
-      );
-    if (consentErr) return Response.json({ error: consentErr.message }, { status: 500 });
+        });
+      if (consentErr) return Response.json({ error: consentErr.message }, { status: 500 });
+    }
   }
 
   // Stable human reference, unique per table.

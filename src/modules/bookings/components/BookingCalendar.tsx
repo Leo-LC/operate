@@ -164,6 +164,7 @@ export const BookingCalendar = forwardRef<CalendarHandle, Props>(function Bookin
         slotMaxTime="21:00:00"
         slotDuration="00:30:00"
         slotLabelInterval="00:30:00"
+        slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false, meridiem: false }}
         snapDuration="00:15:00"
         allDaySlot={false}
         slotEventOverlap={false}
