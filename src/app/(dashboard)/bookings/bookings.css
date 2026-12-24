@@ -5,6 +5,8 @@
 .bk {
   --bk-soft: color-mix(in srgb, var(--accent) 11%, var(--surface));
   --bk-soft-strong: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  /* 09:00–21:00 at 72px per hour (prototype PX=1.2 px/min). */
+  --bk-lane-h: 864px;
 }
 
 /* ── Tabs (management) ─────────────────────────────────────────────────── */
@@ -68,9 +70,8 @@
   min-height: 31px;
   font-weight: 500;
   color: var(--fg-3);
-  background: transparent;
-  border-color: transparent;
-  border: 1px solid transparent;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
   display: inline-flex;
@@ -82,9 +83,10 @@
 .bk-shoprail button:hover {
   color: var(--fg);
   background: var(--surface-2);
+  border-color: var(--line-strong);
 }
 .bk-shoprail button[data-chosen="true"] {
-  border-color: var(--line);
+  border-color: var(--line-strong);
   background: var(--bk-soft);
   color: var(--fg);
   font-weight: 650;
@@ -355,8 +357,8 @@
   overflow: hidden;
 }
 .bk-calwrap {
-  max-height: calc(100dvh - 210px);
-  min-height: 250px;
+  max-height: min(820px, calc(100dvh - 175px));
+  min-height: 480px;
   overflow: auto;
   scrollbar-width: thin;
   position: relative;

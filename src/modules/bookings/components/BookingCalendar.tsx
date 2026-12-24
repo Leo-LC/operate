@@ -276,18 +276,17 @@ export function BookingCalendar({
           })}
         </div>
 
-        {/* Body row: time axis + lanes */}
-        <div style={gridStyle}>
-          {/* Time axis — 25 boundary labels from 09:00 to 21:00 */}
+        {/* Body row: time axis + lanes (top padding keeps the 09:00 label
+            clear of the sticky header) */}
+        <div style={{ ...gridStyle, paddingTop: 9 }}>
+          {/* Time axis — 25 boundary labels from 09:00 to 21:00, centered on
+              their boundary; the body row's top padding keeps 09:00 clear of
+              the sticky header */}
           <div className="bk-timeaxis">
             {Array.from({ length: 25 }, (_, i) => {
               const m = CAL_START + i * 30;
-              // First/last labels shift inward so neither is clipped by the
-              // sticky header or the scroll edge (blueprint: 09:00 must stay
-              // fully visible, 21:00 fully visible at the bottom).
-              const transform = i === 0 ? "translateY(-2px)" : i === 24 ? "translateY(-100%)" : "translateY(-50%)";
               return (
-                <span key={m} className="bk-timelabel" style={{ top: (m - CAL_START) * PX_PER_MIN, transform }}>
+                <span key={m} className="bk-timelabel" style={{ top: (m - CAL_START) * PX_PER_MIN }}>
                   {minutesToTime(m)}
                 </span>
               );
