@@ -226,13 +226,17 @@ export function BookingCalendar({
   }
 
   /* ── Day / Week grid ────────────────────────────────────────────────── */
+  const cols = mode === "day" ? 1 : 7;
+  const gridStyle = {
+    display: "grid",
+    gridTemplateColumns: mode === "day" ? "58px minmax(0, 1fr)" : `58px repeat(${cols}, minmax(140px, 1fr))`,
+    minWidth: mode === "day" ? 0 : `calc(58px + ${cols} * 140px)`,
+  } as const;
   return (
     <div className="bk-schedule-panel">
       <div className="bk-calwrap">
-        <div
-          className={`bk-calendar-grid${mode === "day" ? " single-day" : ""}`}
-          style={{ ["--bk-cols" as string]: mode === "day" ? 1 : 7 }}
-        >
+        {/* Header row (sticky) — same column template as the body row */}
+        <div style={{ ...gridStyle, position: "sticky", top: 0, zIndex: 3 }}>
           {/* Axis head with previous arrow (grid-edge navigation) */}
           <div className="bk-calhead axis-head">
             <button
@@ -270,13 +274,20 @@ export function BookingCalendar({
               </div>
             );
           })}
+        </div>
 
+        {/* Body row: time axis + lanes */}
+        <div style={gridStyle}>
           {/* Time axis — 25 boundary labels from 09:00 to 21:00 */}
           <div className="bk-timeaxis">
             {Array.from({ length: 25 }, (_, i) => {
               const m = CAL_START + i * 30;
+              // First/last labels shift inward so neither is clipped by the
+              // sticky header or the scroll edge (blueprint: 09:00 must stay
+              // fully visible, 21:00 fully visible at the bottom).
+              const transform = i === 0 ? "translateY(-2px)" : i === 24 ? "translateY(-100%)" : "translateY(-50%)";
               return (
-                <span key={m} className="bk-timelabel" style={{ top: (m - CAL_START) * PX_PER_MIN }}>
+                <span key={m} className="bk-timelabel" style={{ top: (m - CAL_START) * PX_PER_MIN, transform }}>
                   {minutesToTime(m)}
                 </span>
               );

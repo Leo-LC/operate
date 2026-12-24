@@ -56,6 +56,7 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
   const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerMonth, setPickerMonth] = useState(initialDate);
+  const seqRef = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Booking[] | null>(null);
@@ -97,6 +98,7 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
   const capacityLimit = settings.find((s) => s.location_id === shopId)?.capacity_warning ?? null;
 
   const load = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
     try {
       const window = periodFor(mode, date);
@@ -104,11 +106,15 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
       const res = await fetch(`/api/bookings?${params}`);
       const json = (await res.json().catch(() => ({}))) as { bookings?: Booking[]; error?: string };
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      // Ignore stale responses (out-of-order completion when the shop/date
+      // changes quickly — the older request would overwrite the newer one).
+      if (seq !== seqRef.current) return;
       setBookings(json.bookings ?? []);
     } catch (err) {
+      if (seq !== seqRef.current) return;
       toast.error(err instanceof Error ? err.message : "Could not load bookings");
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) setLoading(false);
     }
   }, [mode, date, shopId]);
 
