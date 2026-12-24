@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ interface LoginCardProps {
   minimal?: boolean;
 }
 
-function PreviewLoginForm() {
+function PreviewLoginForm({ passwordless }: { passwordless: boolean | null }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -28,6 +28,17 @@ function PreviewLoginForm() {
     } else if (result?.url) {
       window.location.href = result.url;
     }
+  }
+
+  if (passwordless) {
+    return (
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <Button type="submit" size="lg" className="w-full" disabled={loading}>
+          {loading ? "Signing in…" : "Enter preview"}
+          <ArrowRightIcon className="size-4" />
+        </Button>
+      </form>
+    );
   }
 
   return (
@@ -119,11 +130,26 @@ export function LoginCard({ minimal }: LoginCardProps) {
     </Button>
   );
 
+  // Preview surfaces (Vercel preview / local dev) log in with one click.
+  const [passwordless, setPasswordless] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/preview-config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg: { enabled?: boolean; passwordless?: boolean } | null) => {
+        if (!cancelled && cfg) setPasswordless(!!cfg.passwordless);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (isPreviewMode) {
     if (minimal) {
       return (
         <div className="flex flex-col gap-3">
-          <PreviewLoginForm />
+          <PreviewLoginForm passwordless={passwordless} />
           <div className="flex items-center gap-2">
             <div className="flex-1 border-t border-border" />
             <span className="text-xs text-muted-foreground">or an individual account</span>
@@ -137,10 +163,12 @@ export function LoginCard({ minimal }: LoginCardProps) {
       <Card className="h-full w-full border-border/70 bg-card shadow-lg backdrop-blur">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="font-serif text-xl font-normal">Preview access</CardTitle>
-          <CardDescription>Enter the preview password to browse the UI.</CardDescription>
+          <CardDescription>
+            {passwordless ? "One click to browse the UI." : "Enter the preview password to browse the UI."}
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <PreviewLoginForm />
+          <PreviewLoginForm passwordless={passwordless} />
           <div className="flex items-center gap-2">
             <div className="flex-1 border-t border-border" />
             <span className="text-xs text-muted-foreground">or an individual account</span>
