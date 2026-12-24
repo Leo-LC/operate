@@ -1,0 +1,132 @@
+/* Bookings V4 — FullCalendar tuned to Operate tokens (dark/light themes). */
+
+.bk-calendar {
+  --fc-border-color: var(--line);
+  --fc-page-bg-color: var(--surface);
+  --fc-today-bg-color: color-mix(in srgb, var(--accent) 7%, transparent);
+  --fc-neutral-bg-color: var(--bg-2);
+  --fc-event-bg-color: transparent;
+  --fc-event-border-color: transparent;
+  font-size: 12px;
+}
+
+.bk-calendar .fc-theme-standard td,
+.bk-calendar .fc-theme-standard th {
+  border-color: var(--line);
+}
+
+.bk-calendar .fc-col-header-cell {
+  background: var(--surface);
+  padding: 6px 0;
+}
+
+.bk-calendar .fc-col-header-cell-cushion {
+  color: var(--fg-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: none;
+  padding: 4px 6px;
+  border-radius: var(--r-sm);
+}
+
+.bk-calendar .fc-timegrid-axis-cushion,
+.bk-calendar .fc-timegrid-slot-label-cushion {
+  color: var(--fg-4);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+/* Time axis kept at the blueprint's 54px. */
+.bk-calendar .fc-timegrid-axis,
+.bk-calendar .fc-timegrid-slot-label-frame {
+  width: 54px !important;
+  min-width: 54px !important;
+}
+
+/* Half-hour lines lighter than hour lines (9:00–21:00, 24 equal rows). */
+.bk-calendar .fc-timegrid-slot {
+  height: 26px;
+}
+.bk-calendar .fc-timegrid-slot-minor {
+  border-top-style: dotted;
+  border-top-color: color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+/* Terminal 21:00 label under the grid (slotMaxTime is exclusive). */
+.bk-terminal-label {
+  display: flex;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.bk-terminal-label .bk-terminal-spacer {
+  width: 55px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--line);
+}
+.bk-terminal-label .bk-terminal-text {
+  padding: 2px 8px;
+  color: var(--fg-4);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Booking cards */
+.bk-event {
+  border-radius: var(--r-sm);
+  border: none;
+  border-left: 3px solid var(--shop-color);
+  background: color-mix(in srgb, var(--shop-color) 14%, var(--surface));
+  padding: 2px 7px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.bk-event[data-cancelled="true"] {
+  opacity: 0.45;
+}
+.bk-event[data-cancelled="true"] .bk-event-name {
+  text-decoration: line-through;
+}
+.bk-event-time {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bk-event-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bk-event-group {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-left: 3px solid var(--accent);
+}
+.bk-event-group .bk-event-name {
+  font-weight: 600;
+}
+
+/* Month view cells */
+.bk-month-cell {
+  padding: 2px 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--fg-2);
+}
+.bk-month-cell .bk-month-count {
+  color: var(--fg);
+  font-weight: 500;
+}
+.bk-month-cell[data-above="true"] .bk-month-peak {
+  color: var(--warn);
+  font-weight: 500;
+}
+
+/* Empty-day column placeholder so clicks land on the grid */
+.bk-calendar .fc-timegrid-col {
+  cursor: copy;
+}

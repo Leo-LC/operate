@@ -8,6 +8,7 @@ import { shopCodeFromSlug, shopCodeFromName } from "@/lib/shops";
 import { normalizeShopColor } from "@/lib/shop-colors";
 import { BookingsClient } from "@/modules/bookings/components/BookingsClient";
 import type { BookingShop } from "@/modules/bookings/types";
+import "./bookings.css";
 
 function todayBangkok(): string {
   const fmt = new Intl.DateTimeFormat("en-CA", {
@@ -49,7 +50,7 @@ export default async function BookingsPage() {
     <BookingsClient
       locations={locations}
       initialDate={todayBangkok()}
-      canEdit={isOperationalAdmin(session.user.role)}
+      canManage={isOperationalAdmin(session.user.role)}
     />
   );
 }

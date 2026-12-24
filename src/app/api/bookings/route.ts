@@ -4,28 +4,22 @@ import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { hasModuleAccess, isOperationalAdmin } from "@/core/permissions/guards";
 import { getUserPermissionsFromSession, getAllowedLocationIds } from "@/core/permissions/server";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
+import { shopCodeFromSlug } from "@/lib/shops";
 import { writeAuditLog } from "@/modules/admin/lib/audit";
-import { bangkokInstant, isPlausibleEmail, timeToMinutes } from "@/modules/bookings/lib/time";
-
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const EMAIL_NORM_MAX = 320;
-
-/** Derived columns written by the API (booking_date = Bangkok day, ends_at = start + duration). */
-function deriveColumns(date: string, startMin: number, durationMinutes: number) {
-  return {
-    booking_date: date,
-    ends_at: bangkokInstant(date, startMin + durationMinutes),
-  };
-}
+import { bangkokInstant, timeToMinutes } from "@/modules/bookings/lib/time";
+import { validateNativeBooking, NATIVE_DURATION_MIN } from "@/modules/bookings/lib/validation";
+import { capacityAdvisory, type CapacitySource } from "@/modules/bookings/lib/capacity";
+import { generateBookingReference } from "@/modules/bookings/lib/reference";
+import { instantToBangkok } from "@/modules/bookings/lib/time";
 
 /**
- * Bookings API.
- * GET  ?from=YYYY-MM-DD&to=YYYY-MM-DD[&location_id=&status=&q=] → { bookings }
- * POST create a booking (owner/admin only).
+ * Bookings API (V4).
+ * GET  ?from=&to=[&location_id=&status=&q=] → { bookings }
+ * POST create a native booking (owner/admin only) → { booking, advisory }
  *
- * Times arrive as Bangkok wall clock (`date` + `start_time`) and are stored as
- * absolute instants. Guests without an email are valid — no customer row is
- * created in that case.
+ * V4 rules: fixed 30-minute visits, starts 09:00–20:30 Bangkok, channels
+ * messenger/instagram/email/phone/other, explicit marketing consent only,
+ * indicative capacity advisory (peak simultaneous guests) — never a block.
  */
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
@@ -39,7 +33,8 @@ export async function GET(request: Request) {
   const locationId = searchParams.get("location_id");
   const status = searchParams.get("status");
   const q = searchParams.get("q")?.trim();
-  if (!from || !to || !DAY_RE.test(from) || !DAY_RE.test(to) || from > to) {    return Response.json({ error: "from, to (YYYY-MM-DD, from<=to) are required" }, { status: 400 });
+  if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
+    return Response.json({ error: "from, to (YYYY-MM-DD, from<=to) are required" }, { status: 400 });
   }
   const spanDays = Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000);
   if (spanDays > 62) return Response.json({ error: "Range too large (max 62 days)" }, { status: 400 });
@@ -47,7 +42,6 @@ export async function GET(request: Request) {
     return Response.json({ error: "status must be confirmed|cancelled" }, { status: 400 });
   }
 
-  // Location scope: null = all allowed, [] = none, [...] = explicit list.
   const allowed = await getAllowedLocationIds(
     session.user.userId,
     session.user.role === "owner" || session.user.role === "admin",
@@ -58,14 +52,13 @@ export async function GET(request: Request) {
   }
 
   const supabase = getSupabaseServerClient();
-  // Inclusive day window expressed as Bangkok instants (UTC+7, no DST).
   const fromIso = new Date(`${from}T00:00:00+07:00`).toISOString();
   const toIso = new Date(`${to}T23:59:59.999+07:00`).toISOString();
 
   let query = supabase
     .from("bookings")
     .select(
-      "id, location_id, customer_id, guest_name, guest_email, party_size, starts_at, ends_at, " +
+      "id, reference, location_id, customer_id, guest_name, guest_email, party_size, starts_at, ends_at, " +
         "duration_minutes, channel, capture_source, origin, status, cancelled_at, notes, created_at, version",
     )
     .eq("organization_id", DEFAULT_ORG_ID)
@@ -75,9 +68,8 @@ export async function GET(request: Request) {
   if (locationId) query = query.eq("location_id", locationId);
   if (status) query = query.eq("status", status);
   if (q) {
-    // Strip PostgREST `.or()` operators and wildcards from user input.
     const safe = q.replace(/[(),%_\\]/g, " ").trim();
-    if (safe) query = query.or(`guest_name.ilike.%${safe}%,guest_email.ilike.%${safe}%`);
+    if (safe) query = query.or(`guest_name.ilike.%${safe}%,guest_email.ilike.%${safe}%,reference.ilike.%${safe}%`);
   }
 
   const { data, error } = await query;
@@ -89,18 +81,23 @@ interface CreateBookingBody {
   location_id: string;
   date: string;
   start_time: string;
-  duration_minutes?: number;
   party_size?: number;
   guest_name: string;
   guest_email?: string | null;
   channel?: string;
   notes?: string | null;
-  capture_source?: string;
+  /** Explicit marketing consent — unchecked by default, only recorded when true. */
+  marketing_opt_in?: boolean;
+  /** Client-generated UUID for idempotent double-click/retry protection. */
+  id?: string;
 }
 
-/** Shape returned by the select above (untyped Supabase client → cast). */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Shape returned by the selects above (untyped Supabase client → cast). */
 interface BookingRow {
   id: string;
+  reference: string | null;
   location_id: string;
   customer_id: string | null;
   guest_name: string;
@@ -135,32 +132,23 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  // ── Validation (server-side, per the brief) ──────────────────────────────
-  const errors: string[] = [];
-  if (!body.location_id) errors.push("location_id is required");
-  if (!body.date || !DAY_RE.test(body.date)) errors.push("date must be YYYY-MM-DD");
-  if (!body.start_time) errors.push("start_time is required");
-  const startMin = body.start_time ? timeToMinutes(body.start_time) : null;
-  if (body.start_time && startMin === null) errors.push("start_time must be HH:MM");
-  const duration = body.duration_minutes ?? 30;
-  if (!Number.isInteger(duration) || duration <= 0 || duration > 600) {
-    errors.push("duration_minutes must be an integer between 1 and 600");
-  }
-  const partySize = body.party_size ?? 2;
-  if (!Number.isInteger(partySize) || partySize < 1 || partySize > 100) {
-    errors.push("party_size must be an integer between 1 and 100");
-  }
-  const guestName = body.guest_name?.trim();
-  if (!guestName) errors.push("guest_name is required");
+  // Native bookings: fixed 30 minutes, window 09:00–20:30.
+  const duration = NATIVE_DURATION_MIN;
   const guestEmail = body.guest_email?.trim() || null;
-  if (guestEmail && !isPlausibleEmail(guestEmail)) errors.push("guest_email is not a valid email");
-  const channel = body.channel ?? "other";
-  if (!["messenger", "instagram", "other"].includes(channel)) errors.push("invalid channel");
-  const captureSource = body.capture_source ?? "form";
-  if (!["form", "calendar_click", "calendar_import", "calendar_edit"].includes(captureSource)) {
-    errors.push("invalid capture_source");
+  const issues = validateNativeBooking({
+    date: body.date ?? "",
+    start_time: body.start_time ?? "",
+    party_size: body.party_size ?? 2,
+    guest_name: body.guest_name ?? "",
+    guest_email: guestEmail,
+    channel: body.channel ?? "other",
+    duration_minutes: duration,
+    origin: "operate",
+  });
+  if (!body.location_id) issues.push({ field: "location_id", message: "location_id is required" });
+  if (issues.length > 0) {
+    return Response.json({ error: "Validation failed", details: issues }, { status: 422 });
   }
-  if (errors.length > 0) return Response.json({ error: "Validation failed", details: errors }, { status: 422 });
 
   const allowed = await getAllowedLocationIds(
     session.user.userId,
@@ -172,13 +160,14 @@ export async function POST(request: Request) {
 
   const supabase = getSupabaseServerClient();
   const actorId = session.user.userId ?? null;
-  const startsAt = bangkokInstant(body.date, startMin!);
+  const startMin = timeToMinutes(body.start_time)!;
+  const startsAt = bangkokInstant(body.date, startMin);
 
   // Link the guest to the shared customer reference when an email exists.
   // No email → no customer row; the booking stays self-describing.
   let customerId: string | null = null;
   if (guestEmail) {
-    const emailNorm = guestEmail.toLowerCase().slice(0, EMAIL_NORM_MAX);
+    const emailNorm = guestEmail.toLowerCase().slice(0, 320);
     const { data: existing } = await supabase
       .from("customers")
       .select("id")
@@ -194,7 +183,7 @@ export async function POST(request: Request) {
           organization_id: DEFAULT_ORG_ID,
           email: guestEmail,
           email_norm: emailNorm,
-          display_name: guestName,
+          display_name: body.guest_name.trim(),
           first_source: "booking",
           created_by: actorId,
         })
@@ -205,40 +194,123 @@ export async function POST(request: Request) {
     }
   }
 
+  // Marketing consent: explicit, positive, with provenance. Never inferred —
+  // unchecked box records nothing, and unchecking never erases history.
+  if (body.marketing_opt_in && customerId) {
+    const { error: consentErr } = await supabase
+      .from("customer_consents")
+      .upsert(
+        {
+          customer_id: customerId,
+          channel: "email_marketing",
+          status: "granted",
+          evidence: { source: "booking_form", decided_by: actorId },
+          decided_at: new Date().toISOString(),
+        },
+        { onConflict: "customer_id,channel" },
+      );
+    if (consentErr) return Response.json({ error: consentErr.message }, { status: 500 });
+  }
+
+  // Stable human reference, unique per table.
+  const { data: locRow } = await supabase
+    .from("locations")
+    .select("slug")
+    .eq("id", body.location_id)
+    .single();
+  const shopCode = locRow ? shopCodeFromSlug((locRow as unknown as { slug: string }).slug ?? "") : null;
+  const reference = await generateBookingReference(supabase, shopCode, body.date);
+
   const { data: booking, error: insErr } = await supabase
     .from("bookings")
     .insert({
+      ...(body.id && UUID_RE.test(body.id) ? { id: body.id } : {}),
       organization_id: DEFAULT_ORG_ID,
       location_id: body.location_id,
       customer_id: customerId,
-      guest_name: guestName,
+      reference,
+      guest_name: body.guest_name.trim(),
       guest_email: guestEmail,
-      party_size: partySize,
+      party_size: body.party_size ?? 2,
       starts_at: startsAt,
       duration_minutes: duration,
-      channel,
-      capture_source: captureSource,
+      channel: body.channel ?? "other",
+      capture_source: "form",
       origin: "operate",
       status: "confirmed",
       notes: body.notes?.trim() || null,
       created_by: actorId,
-      ...deriveColumns(body.date, startMin!, duration),
+      booking_date: body.date,
+      ends_at: bangkokInstant(body.date, startMin + duration),
     })
     .select(
-      "id, location_id, customer_id, guest_name, guest_email, party_size, starts_at, ends_at, " +
+      "id, reference, location_id, customer_id, guest_name, guest_email, party_size, starts_at, ends_at, " +
         "duration_minutes, channel, capture_source, origin, status, cancelled_at, notes, created_at, version",
     )
     .single();
-  if (insErr) return Response.json({ error: insErr.message }, { status: 500 });
+  if (insErr) {
+    // Idempotency: a duplicate client-generated id means the booking already
+    // exists (double-click/retry) — return it instead of failing.
+    if (body.id && UUID_RE.test(body.id) && (insErr as { code?: string }).code === "23505") {
+      const { data: existing } = await supabase
+        .from("bookings")
+        .select(
+          "id, reference, location_id, customer_id, guest_name, guest_email, party_size, starts_at, ends_at, " +
+            "duration_minutes, channel, capture_source, origin, status, cancelled_at, notes, created_at, version",
+        )
+        .eq("id", body.id)
+        .single();
+      if (existing) {
+        return Response.json({ booking: existing as unknown as BookingRow, duplicate: true });
+      }
+    }
+    return Response.json({ error: insErr.message }, { status: 500 });
+  }
+  const row = booking as unknown as BookingRow;
+
+  // Indicative capacity advisory (peak simultaneous guests) — never a block.
+  const { data: settings } = await supabase
+    .from("location_bookings_settings")
+    .select("capacity_warning")
+    .eq("location_id", body.location_id)
+    .single();
+  const limit = settings
+    ? ((settings as unknown as { capacity_warning: number | null }).capacity_warning ?? null)
+    : null;
+  const { data: sameDay } = await supabase
+    .from("bookings")
+    .select("starts_at, ends_at, duration_minutes, party_size, status")
+    .eq("organization_id", DEFAULT_ORG_ID)
+    .eq("location_id", body.location_id)
+    .eq("booking_date", body.date);
+  const sources: CapacitySource[] = ((sameDay ?? []) as unknown as Array<{
+    starts_at: string;
+    duration_minutes: number;
+    party_size: number;
+    status: string;
+  }>).map((b) => ({
+    startMin: instantToBangkok(b.starts_at).minutes,
+    endMin: instantToBangkok(b.starts_at).minutes + b.duration_minutes,
+    partySize: b.party_size,
+    status: b.status,
+  }));
+  const advisory = capacityAdvisory(sources, startMin, startMin + duration, body.party_size ?? 2, limit);
 
   void writeAuditLog({
     userId: actorId,
     action: "bookings.create",
     moduleKey: "bookings",
     entityType: "booking",
-    entityId: (booking as unknown as { id: string }).id,
-    payload: { location_id: body.location_id, starts_at: startsAt, party_size: partySize, has_email: !!guestEmail },
+    entityId: row.id,
+    payload: {
+      reference,
+      location_id: body.location_id,
+      starts_at: startsAt,
+      party_size: body.party_size,
+      has_email: !!guestEmail,
+      marketing_opt_in: !!body.marketing_opt_in,
+    },
   }).catch(() => {});
 
-  return Response.json({ booking: booking as unknown as BookingRow }, { status: 201 });
+  return Response.json({ booking: row, advisory }, { status: 201 });
 }

@@ -1,13 +1,18 @@
-/** Bookings module — shared types. One booking = one party. */
-import type { ShopColorKey } from "@/lib/shop-colors";
+/** Bookings module — shared types (V4). One booking = one party, fixed 30 min. */
 
-export type BookingChannel = "messenger" | "instagram" | "other";
+import type { ShopColorKey } from "@/lib/shop-colors";
+import type { BookingChannelV4 } from "@/modules/bookings/lib/validation";
+
+export type BookingChannel = BookingChannelV4;
 export type BookingCaptureSource = "form" | "calendar_click" | "calendar_import" | "calendar_edit";
 export type BookingOrigin = "operate" | "calendar_import" | "calendar_edit";
 export type BookingStatus = "confirmed" | "cancelled";
 
 /** Booking row as returned by the API (times as ISO instants). */
-export interface Booking {  id: string;
+export interface Booking {
+  id: string;
+  /** Stable human reference, e.g. CM-241224-K3F9. */
+  reference: string | null;
   location_id: string;
   customer_id: string | null;
   guest_name: string;
@@ -28,12 +33,7 @@ export interface Booking {  id: string;
   version: number;
 }
 
-export const BOOKING_CHANNELS: BookingChannel[] = ["messenger", "instagram", "other"];
-export const CHANNEL_LABELS: Record<BookingChannel, string> = {
-  messenger: "Messenger",
-  instagram: "Instagram",
-  other: "Autre",
-};
+export const BOOKING_CHANNELS: BookingChannel[] = ["messenger", "instagram", "email", "phone", "other"];
 
 /** Shop reference handed to the client by the server page. */
 export interface BookingShop {
@@ -43,4 +43,9 @@ export interface BookingShop {
   code: string | null;
   /** Preset pigment key from src/lib/shop-colors.ts, or null (= canonical default). */
   color: ShopColorKey | null;
+}
+
+export interface BookingSettings {
+  location_id: string;
+  capacity_warning: number | null;
 }
