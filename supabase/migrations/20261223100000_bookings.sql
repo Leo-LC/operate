@@ -7,8 +7,9 @@
 --   bookings   one row = one party. Times are stored as absolute instants
 --              (`starts_at TIMESTAMPTZ` + `duration_minutes`); Bangkok is
 --              UTC+7 with no DST so wall-clock display is lossless via
---              `src/lib/dates.ts`. Generated columns expose the Bangkok
---              calendar day and the computed end instant for cheap queries.
+--              `src/lib/dates.ts`. `booking_date` / `ends_at` are derived
+--              by the API (not generated columns — `AT TIME ZONE` is not
+--              immutable in Postgres) and kept indexed for cheap queries.
 --
 -- Integration metadata (Calendar event ids, email outbox state) is added by
 -- later migrations when bidirectional sync and transactional email land.
@@ -80,10 +81,11 @@ CREATE TABLE IF NOT EXISTS bookings (
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- Optimistic concurrency: mutations send the version they read.
   version          INTEGER     NOT NULL DEFAULT 1,
-  -- Derived: Bangkok calendar day of the booking (cheap per-day queries).
-  booking_date     DATE        GENERATED ALWAYS AS ((starts_at AT TIME ZONE 'Asia/Bangkok')::date) STORED,
-  -- Derived: computed end instant from the editable duration.
-  ends_at          TIMESTAMPTZ GENERATED ALWAYS AS (starts_at + make_interval(mins => duration_minutes)) STORED
+  -- Derived by the API (not generated: AT TIME ZONE is not immutable in
+  -- Postgres, so generated columns would fail). Bangkok calendar day.
+  booking_date     DATE        NOT NULL,
+  -- Derived by the API: starts_at + duration_minutes.
+  ends_at          TIMESTAMPTZ NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS bookings_org_location_date_idx

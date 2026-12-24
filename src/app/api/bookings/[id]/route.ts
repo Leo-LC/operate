@@ -9,6 +9,14 @@ import { bangkokInstant, isPlausibleEmail, timeToMinutes } from "@/modules/booki
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Derived columns written by the API (booking_date = Bangkok day, ends_at = start + duration). */
+function deriveColumns(date: string, startMin: number, durationMinutes: number) {
+  return {
+    booking_date: date,
+    ends_at: bangkokInstant(date, startMin + durationMinutes),
+  };
+}
+
 /** Current-row shape for the read-back (untyped Supabase client → cast). */
 interface CurrentBookingRow {
   id: string;
@@ -96,26 +104,17 @@ export async function PATCH(
   const errors: string[] = [];
   const newLocationId = body.location_id ?? (current.location_id as string);
 
-  let startsAt: string | null = null;
-  if (body.date !== undefined || body.start_time !== undefined) {
-    // Rescheduling: both date and time are re-derived from the submitted pair.
-    // When only one is submitted, the other comes from the stored instant
-    // (Bangkok wall clock).
-    const date = body.date ?? undefined;
-    const time = body.start_time ?? undefined;
-    if (date !== undefined && !DAY_RE.test(date)) errors.push("date must be YYYY-MM-DD");
-    const minutes = time !== undefined ? timeToMinutes(time) : null;
-    if (time !== undefined && minutes === null) errors.push("start_time must be HH:MM");
-    if (!errors.length && (!date || minutes === null)) {
-      // One-sided change: reconstruct the missing half from the stored instant.
-      const shifted = new Date(new Date(current.starts_at as string).getTime() + 7 * 3600_000);
-      const storedDate = shifted.toISOString().slice(0, 10);
-      const storedMinutes = shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
-      startsAt = bangkokInstant(date ?? storedDate, minutes ?? storedMinutes);
-    } else if (!errors.length) {
-      startsAt = bangkokInstant(date!, minutes!);
-    }
-  }
+  // Effective Bangkok wall clock: submitted pair wins, missing halves come
+  // from the stored instant. Duration changes alone must refresh ends_at,
+  // so the derived columns are recomputed on every update.
+  const shifted = new Date(new Date(current.starts_at as string).getTime() + 7 * 3600_000);
+  const storedDate = shifted.toISOString().slice(0, 10);
+  const storedMinutes = shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+  const effDate = body.date ?? storedDate;
+  const effStartMin = body.start_time !== undefined ? timeToMinutes(body.start_time) : storedMinutes;
+  if (body.date !== undefined && !DAY_RE.test(effDate)) errors.push("date must be YYYY-MM-DD");
+  if (body.start_time !== undefined && effStartMin === null) errors.push("start_time must be HH:MM");
+  const startsAt = bangkokInstant(effDate, effStartMin ?? storedMinutes);
 
   const duration = body.duration_minutes ?? (current.duration_minutes as number);
   if (!Number.isInteger(duration) || duration <= 0 || duration > 600) {
@@ -177,8 +176,9 @@ export async function PATCH(
     notes: body.notes === undefined ? (current.notes as string | null) : body.notes?.trim() || null,
     updated_at: new Date().toISOString(),
     version: (current.version as number) + 1,
+    starts_at: startsAt,
+    ...deriveColumns(effDate, effStartMin ?? storedMinutes, duration),
   };
-  if (startsAt) updates.starts_at = startsAt;
   if (customerId !== undefined) updates.customer_id = customerId;
   if (status === "cancelled" && current.status !== "cancelled") updates.cancelled_at = new Date().toISOString();
   if (status === "confirmed" && current.status === "cancelled") updates.cancelled_at = null;
@@ -202,7 +202,7 @@ export async function PATCH(
     entityId: id,
     payload: {
       before: { location_id: current.location_id, starts_at: current.starts_at, status: current.status, version: current.version },
-      after: { location_id: newLocationId, starts_at: startsAt ?? current.starts_at, status, version: updates.version },
+      after: { location_id: newLocationId, starts_at: startsAt, status, version: updates.version },
     },
   }).catch(() => {});
 

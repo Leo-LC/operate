@@ -10,6 +10,14 @@ import { bangkokInstant, isPlausibleEmail, timeToMinutes } from "@/modules/booki
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_NORM_MAX = 320;
 
+/** Derived columns written by the API (booking_date = Bangkok day, ends_at = start + duration). */
+function deriveColumns(date: string, startMin: number, durationMinutes: number) {
+  return {
+    booking_date: date,
+    ends_at: bangkokInstant(date, startMin + durationMinutes),
+  };
+}
+
 /**
  * Bookings API.
  * GET  ?from=YYYY-MM-DD&to=YYYY-MM-DD[&location_id=&status=&q=] → { bookings }
@@ -214,6 +222,7 @@ export async function POST(request: Request) {
       status: "confirmed",
       notes: body.notes?.trim() || null,
       created_by: actorId,
+      ...deriveColumns(body.date, startMin!, duration),
     })
     .select(
       "id, location_id, customer_id, guest_name, guest_email, party_size, starts_at, ends_at, " +
