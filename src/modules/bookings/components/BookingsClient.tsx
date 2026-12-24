@@ -1,15 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PlusIcon, SearchIcon, TableIcon } from "lucide-react";
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { PillButton } from "@/components/ui/pill-button";
-import { ControlledTabs } from "@/components/ui/module-tabs";
-import type { ControlledTab } from "@/components/ui/module-tabs";
 import { shopColorStyle } from "@/lib/shop-colors";
-import { BookingCalendar, type CalendarHandle, type CalendarMode } from "@/modules/bookings/components/BookingCalendar";
-import { DatePopover } from "@/modules/bookings/components/DatePopover";
+import {
+  BookingCalendar,
+  fmtDay,
+  fmtDayLong,
+  fmtMonth,
+  periodFor,
+  weekStart,
+  type CalendarMode,
+} from "@/modules/bookings/components/BookingCalendar";
 import { BookingDrawer } from "@/modules/bookings/components/BookingDrawer";
 import { BookingDetailDrawer } from "@/modules/bookings/components/BookingDetailDrawer";
 import { GroupDrawer, RescheduleDialog } from "@/modules/bookings/components/BookingDialogs";
@@ -17,11 +20,11 @@ import { BookingsList } from "@/modules/bookings/components/BookingsList";
 import { BookingsOverview } from "@/modules/bookings/components/BookingsOverview";
 import { BookingsSettings } from "@/modules/bookings/components/BookingsSettings";
 import { instantToBangkok, minutesToTime } from "@/modules/bookings/lib/time";
-import { type CapacitySource } from "@/modules/bookings/lib/capacity";
+import type { CapacitySource } from "@/modules/bookings/lib/capacity";
 import type { Booking, BookingSettings, BookingShop } from "@/modules/bookings/types";
 import type { ShopOption } from "@/components/ui/filters/types";
 
-type TabValue = "calendar" | "list" | "overview" | "settings";
+type TabValue = "calendar" | "list" | "attention" | "overview" | "settings";
 
 interface Props {
   locations: BookingShop[];
@@ -31,45 +34,57 @@ interface Props {
 
 const LAST_VIEW_KEY = "bookings:last-view";
 
+/** Display order from the approved prototype. */
+const RAIL_ORDER = ["ekkamai", "silom", "pattaya", "chiang-mai", "laguna", "karon", "samui", "phangan"];
+
+const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+function shiftDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function BookingsClient({ locations, initialDate, canManage }: Props) {
+  const orderedLocations = useMemoShops(locations);
   const [tab, setTab] = useState<TabValue>("calendar");
-  const [shopId, setShopId] = useState(locations[0].id);
+  const [shopId, setShopId] = useState(orderedLocations[0].id);
   const [mode, setMode] = useState<CalendarMode>("week");
   const [date, setDate] = useState(initialDate);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [settings, setSettings] = useState<BookingSettings[]>([]);
   const [loading, setLoading] = useState(true);
-  const [fetchWindow, setFetchWindow] = useState<{ from: string; to: string }>({ from: initialDate, to: initialDate });
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerMonth, setPickerMonth] = useState(initialDate);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Booking[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const calendarRef = useRef<CalendarHandle>(null);
+  const restoredRef = useRef(false);
 
-  // Restore the last used shop/mode/date after mount (never during render —
-  // reading localStorage server-side caused a hydration mismatch).
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(LAST_VIEW_KEY);
-      if (!raw) return;
-      const v = JSON.parse(raw) as { shopId?: string; mode?: CalendarMode; date?: string };
-      if (v.shopId && locations.some((l) => l.id === v.shopId)) setShopId(v.shopId);
-      if (v.mode && ["day", "week", "month"].includes(v.mode)) setMode(v.mode);
-      if (v.date && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) setDate(v.date);
-    } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Drawers / dialogs
   const [drawer, setDrawer] = useState<{
     kind: "create" | "edit" | "detail" | "group" | "reschedule";
     open: boolean;
     booking: Booking | null;
     prefill: { locationId: string; date: string; minutes: number } | null;
     group: { date: string; bookings: Booking[] } | null;
-    reschedule: { from: { date: string; minutes: number }; to: { date: string; minutes: number }; revert: (() => void) | null } | null;
+    reschedule: { from: { date: string; minutes: number }; to: { date: string; minutes: number } } | null;
   }>({ kind: "create", open: false, booking: null, prefill: null, group: null, reschedule: null });
+
+  // Restore the last used shop/mode/date after mount (never during render —
+  // reading localStorage server-side caused a hydration mismatch).
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    try {
+      const raw = localStorage.getItem(LAST_VIEW_KEY);
+      if (!raw) return;
+      const v = JSON.parse(raw) as { shopId?: string; mode?: CalendarMode; date?: string };
+      if (v.shopId && orderedLocations.some((l) => l.id === v.shopId)) setShopId(v.shopId);
+      if (v.mode && ["day", "week", "month"].includes(v.mode)) setMode(v.mode);
+      if (v.date && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) setDate(v.date);
+    } catch {}
+  }, [orderedLocations]);
 
   useEffect(() => {
     try {
@@ -77,32 +92,25 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
     } catch {}
   }, [shopId, mode, date]);
 
-  // Keep the FullCalendar view in sync with the Day/Week/Month switch.
-  useEffect(() => {
-    const view = mode === "day" ? "timeGridDay" : mode === "week" ? "timeGridWeek" : "dayGridMonth";
-    calendarRef.current?.changeView(view);
-    calendarRef.current?.gotoDate(date);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-
-  const shop = locations.find((l) => l.id === shopId) ?? locations[0];
-  const shopOptions: ShopOption[] = locations.map((l) => ({ id: l.id, name: l.name, color: l.color }));
+  const shop = orderedLocations.find((l) => l.id === shopId) ?? orderedLocations[0];
+  const shopOptions: ShopOption[] = orderedLocations.map((l) => ({ id: l.id, name: l.name, color: l.color }));
   const capacityLimit = settings.find((s) => s.location_id === shopId)?.capacity_warning ?? null;
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ from: fetchWindow.from, to: fetchWindow.to, location_id: shopId });
+      const window = periodFor(mode, date);
+      const params = new URLSearchParams({ from: window.from, to: window.to, location_id: shopId });
       const res = await fetch(`/api/bookings?${params}`);
       const json = (await res.json().catch(() => ({}))) as { bookings?: Booking[]; error?: string };
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       setBookings(json.bookings ?? []);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Chargement impossible");
+      toast.error(err instanceof Error ? err.message : "Could not load bookings");
     } finally {
       setLoading(false);
     }
-  }, [fetchWindow.from, fetchWindow.to, shopId]);
+  }, [mode, date, shopId]);
 
   useEffect(() => {
     if (tab !== "calendar") return;
@@ -110,7 +118,7 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
   }, [load, tab]);
 
   useEffect(() => {
-    if (tab === "calendar") return;
+    if (tab !== "calendar") return;
     void (async () => {
       try {
         const res = await fetch("/api/bookings/settings");
@@ -127,26 +135,10 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
         .filter((b) => instantToBangkok(b.starts_at).date === forDate)
         .map((b) => {
           const s = instantToBangkok(b.starts_at);
-          return {
-            startMin: s.minutes,
-            endMin: s.minutes + b.duration_minutes,
-            partySize: b.party_size,
-            status: b.status,
-          };
+          return { startMin: s.minutes, endMin: s.minutes + b.duration_minutes, partySize: b.party_size, status: b.status };
         }),
     [bookings],
   );
-
-  /** FullCalendar reports the visible period; shift ±1 day / week / month. */
-  function shift(direction: 1 | -1) {
-    const d = new Date(`${date}T00:00:00Z`);
-    if (mode === "day") d.setUTCDate(d.getUTCDate() + direction);
-    else if (mode === "week") d.setUTCDate(d.getUTCDate() + 7 * direction);
-    else d.setUTCMonth(d.getUTCMonth() + direction, 1);
-    const next = d.toISOString().slice(0, 10);
-    setDate(next);
-    calendarRef.current?.gotoDate(next);
-  }
 
   async function runSearch() {
     const q = searchQuery.trim();
@@ -156,9 +148,7 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
     }
     setSearching(true);
     try {
-      const from = shiftDays(initialDate, -30);
-      const to = shiftDays(initialDate, 90);
-      const params = new URLSearchParams({ from, to, q });
+      const params = new URLSearchParams({ from: shiftDays(initialDate, -30), to: shiftDays(initialDate, 90), q });
       const res = await fetch(`/api/bookings?${params}`);
       const json = (await res.json().catch(() => ({}))) as { bookings?: Booking[] };
       setSearchResults(res.ok ? json.bookings ?? [] : []);
@@ -173,217 +163,180 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
     const day = instantToBangkok(b.starts_at).date;
     setShopId(b.location_id);
     setDate(day);
+    setMode("day");
     setTab("calendar");
     setSearchOpen(false);
     setSearchResults(null);
     setSearchQuery("");
-    calendarRef.current?.gotoDate(day);
-    setTimeout(() => setDrawer({ kind: "detail", open: true, booking: b, prefill: null, group: null, reschedule: null }), 300);
+    setTimeout(() => setDrawer({ kind: "detail", open: true, booking: b, prefill: null, group: null, reschedule: null }), 250);
   }
 
-  const tabs: ControlledTab[] = canManage
+  function openCreate(minutes = 540) {
+    setDrawer({ kind: "create", open: true, booking: null, prefill: { locationId: shopId, date, minutes }, group: null, reschedule: null });
+  }
+
+  const rangeLabel = mode === "day" ? fmtDayLong(date) : mode === "week" ? `${fmtDay(weekStart(date))} – ${fmtDay(shiftDays(weekStart(date), 6))}` : fmtMonth(date);
+
+  const tabs: { value: TabValue; label: string; badge?: number }[] = canManage
     ? [
-        { value: "calendar", label: "Calendar", icon: CalendarRangeIcon },
-        { value: "list", label: "List", icon: ListIcon },
-        { value: "overview", label: "Overview", icon: TableIcon },
+        { value: "calendar", label: "Calendar" },
+        { value: "list", label: "Bookings list" },
+        { value: "attention", label: "Needs attention" },
+        { value: "overview", label: "Overview" },
         { value: "settings", label: "Settings" },
       ]
     : [];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 0, minHeight: 0 }}>
-      {canManage && <ControlledTabs tabs={tabs} value={tab} onChange={(v) => setTab(v as TabValue)} ariaLabel="Bookings sections" />}
+    <div>
+      {/* Management tabs */}
+      {canManage && (
+        <div className="bk-tabs" role="tablist" aria-label="Bookings sections">
+          {tabs.map((t) => (
+            <button
+              key={t.value}
+              role="tab"
+              aria-selected={tab === t.value}
+              className="bk-tab"
+              onClick={() => setTab(t.value)}
+            >
+              {t.label}
+              {t.value === "attention" && false && <span className="bk-count">0</span>}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* ── Row 1: shop rail (shops first) ─────────────────────────────────── */}
       {tab === "calendar" && (
         <>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              padding: "10px 0",
-              borderBottom: "1px solid var(--line)",
-            }}
-          >
-            {locations.map((l) => {
-              const active = l.id === shopId;
-              return (
-                <PillButton
-                  key={l.id}
-                  active={active}
-                  className="shop-pill gap-1.5"
-                  style={shopColorStyle(l.color) ?? undefined}
-                  onClick={() => setShopId(l.id)}
-                >
-                  <span className="shop-dot" aria-hidden="true" />
-                  {l.name}
-                </PillButton>
-              );
-            })}
+          {/* Shop rail — shops first */}
+          <div className="bk-shoprail" role="tablist" aria-label="Shop">
+            {orderedLocations.map((l) => (
+              <button key={l.id} data-chosen={l.id === shopId} onClick={() => setShopId(l.id)} style={shopColorStyle(l.color) ?? undefined}>
+                <span className="bk-dot" aria-hidden="true" />
+                {l.name}
+              </button>
+            ))}
           </div>
 
-          {/* ── Row 2: date range · Day/Week/Month · search · New booking ──── */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 0" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Button variant="ghost" size="icon-sm" aria-label="Période précédente" onClick={() => shift(-1)}>
-                <ChevronLeftIcon />
-              </Button>
-              <div style={{ position: "relative" }}>
-                <PillButton active={pickerOpen} onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen}>
-                  <CalendarRangeIcon size={13} aria-hidden="true" />
-                  {mode === "week" ? `Semaine du ${shortDate(weekStart(date))}` : mode === "day" ? shortDate(date) : shortMonth(date)}
-                </PillButton>
-                {pickerOpen && (
-                  <DatePopover
-                  anchor={date}
-                  onPick={(d) => {
-                    setDate(d);
-                    calendarRef.current?.gotoDate(d);
-                    setPickerOpen(false);
-                  }}
-                  onClose={() => setPickerOpen(false)}
-                />
-                )}
-              </div>
-              <Button variant="ghost" size="icon-sm" aria-label="Période suivante" onClick={() => shift(1)}>
-                <ChevronRightIcon />
-              </Button>
-            </div>
-
-            <div style={{ display: "flex", gap: 2 }}>
-              {(["day", "week", "month"] as CalendarMode[]).map((m) => (
-                <PillButton key={m} active={mode === m} onClick={() => setMode(m)}>
-                  {m === "day" ? "Jour" : m === "week" ? "Semaine" : "Mois"}
-                </PillButton>
-              ))}
-            </div>
-
-            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 }}>
+          {/* Toolbar: date cluster left, mode + search + create right */}
+          <div className="bk-toolbar">
+            <div className="bk-cluster">
+              <button className="bk-arrow-btn" aria-label="Previous period" onClick={() => setDate(shift(date, mode, -1))}>
+                <ChevronLeftIcon size={14} />
+              </button>
               <div style={{ position: "relative" }}>
                 <button
-                  type="button"
-                  aria-label="Rechercher un invité"
-                  onClick={() => setSearchOpen((o) => !o)}
-                  style={{
-                    width: 30,
-                    height: 30,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: "var(--r-sm)",
-                    border: "none",
-                    background: "transparent",
-                    color: "var(--fg-3)",
-                    cursor: "pointer",
+                  className="bk-range-button"
+                  aria-haspopup="dialog"
+                  aria-expanded={pickerOpen}
+                  onClick={() => {
+                    setPickerMonth(date);
+                    setPickerOpen((o) => !o);
                   }}
                 >
+                  <CalendarIcon size={14} aria-hidden="true" />
+                  <strong>{rangeLabel}</strong>
+                  <span className="bk-caret" aria-hidden="true">▾</span>
+                </button>
+                {pickerOpen && (
+                  <DateMenu
+                    month={pickerMonth}
+                    selected={date}
+                    mode={mode}
+                    onMonth={(d) => setPickerMonth(d)}
+                    onPick={(d) => {
+                      setDate(d);
+                      setPickerOpen(false);
+                    }}
+                    onToday={() => {
+                      setDate(initialDate);
+                      setPickerOpen(false);
+                    }}
+                    onClose={() => setPickerOpen(false)}
+                  />
+                )}
+              </div>
+              <button className="bk-arrow-btn" aria-label="Next period" onClick={() => setDate(shift(date, mode, 1))}>
+                <ChevronRightIcon size={14} />
+              </button>
+            </div>
+
+            <div className="bk-cluster" style={{ gap: 8, flexWrap: "nowrap" }}>
+              <div className="bk-seg" role="group" aria-label="View">
+                {(["day", "week", "month"] as CalendarMode[]).map((m) => (
+                  <button key={m} data-selected={mode === m} onClick={() => setMode(m)}>
+                    {m === "day" ? "Day" : m === "week" ? "Week" : "Month"}
+                  </button>
+                ))}
+              </div>
+
+              <div className={`bk-search${searchOpen ? "" : ""}`} data-expanded={searchOpen}>
+                <button className="bk-search-icon" aria-label="Search guest" onClick={() => setSearchOpen((o) => !o)}>
                   <SearchIcon size={15} />
                 </button>
-                {searchOpen && (
-                  <div style={{ position: "absolute", right: 0, top: 34, zIndex: 60, width: 320 }}>
-                    <div
-                      style={{
-                        borderRadius: "var(--r-md)",
-                        border: "1px solid var(--line)",
-                        background: "var(--surface)",
-                        boxShadow: "var(--shadow-2)",
-                        padding: 10,
-                      }}
-                    >
-                      <input
-                        autoFocus
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void runSearch();
-                          if (e.key === "Escape") {
-                            setSearchOpen(false);
-                            setSearchResults(null);
-                          }
-                        }}
-                        placeholder="Nom de l’invité…"
-                        style={{
-                          width: "100%",
-                          height: 32,
-                          padding: "0 10px",
-                          borderRadius: "var(--r-sm)",
-                          border: "1px solid var(--line)",
-                          background: "var(--bg-2)",
-                          color: "var(--fg)",
-                          fontSize: 13,
-                          outline: "none",
-                        }}
-                      />
-                      <div style={{ marginTop: 8, maxHeight: 260, overflowY: "auto" }}>
-                        {searching && <div style={{ fontSize: 12, color: "var(--fg-4)", padding: "4px 2px" }}>Recherche…</div>}
-                        {searchResults?.length === 0 && !searching && (
-                          <div style={{ fontSize: 12, color: "var(--fg-4)", padding: "4px 2px" }}>Aucun résultat.</div>
-                        )}
-                        {searchResults?.map((b) => {
-                          const s = instantToBangkok(b.starts_at);
-                          const loc = locations.find((l) => l.id === b.location_id);
-                          return (
-                            <button
-                              key={b.id}
-                              type="button"
-                              onClick={() => navigateToBooking(b)}
-                              style={{
-                                display: "flex",
-                                gap: 8,
-                                width: "100%",
-                                textAlign: "left",
-                                padding: "6px 4px",
-                                borderRadius: "var(--r-sm)",
-                                border: "none",
-                                background: "transparent",
-                                color: "var(--fg-2)",
-                                fontSize: 12,
-                                cursor: "pointer",
-                              }}
-                            >
-                              <span className="shop-dot" style={shopColorStyle(loc?.color ?? null) ?? undefined} aria-hidden="true" />
-                              <span style={{ fontWeight: 500, color: "var(--fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                {b.guest_name}
-                              </span>
-                              <span style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
-                                {loc?.name} · {shortDate(s.date)} {minutesToTime(s.minutes)}
-                              </span>
-                            </button>
-                          );
-                        })}
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void runSearch();
+                    if (e.key === "Escape") {
+                      setSearchOpen(false);
+                      setSearchResults(null);
+                    }
+                  }}
+                  placeholder="Search guest"
+                  aria-label="Search guest"
+                />
+                {searchResults !== null && searchOpen && (
+                  <div className="bk-search-results" role="listbox">
+                    {searching && <div className="bk-search-result">Searching…</div>}
+                    {!searching && searchResults.length === 0 && (
+                      <div className="bk-search-result">
+                        <span className="name">No matches</span>
                       </div>
-                    </div>
+                    )}
+                    {searchResults.map((b) => {
+                      const s = instantToBangkok(b.starts_at);
+                      const loc = orderedLocations.find((l) => l.id === b.location_id);
+                      return (
+                        <button key={b.id} className="bk-search-result" onClick={() => navigateToBooking(b)}>
+                          <span className="name">
+                            <span className="bk-dot" style={shopColorStyle(loc?.color ?? null) ?? undefined} aria-hidden="true" />
+                            {b.guest_name}
+                          </span>
+                          <span className="sub">
+                            {loc?.name} · {fmtDay(s.date)} {minutesToTime(s.minutes)}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
-              <Button size="sm" onClick={() => setDrawer({ kind: "create", open: true, booking: null, prefill: { locationId: shopId, date, minutes: 540 }, group: null, reschedule: null })}>
-                <PlusIcon /> New booking
-              </Button>
+
+              <button className="bk-btn primary" onClick={() => openCreate()}>
+                <PlusIcon size={14} /> New booking
+              </button>
             </div>
           </div>
 
-          {/* ── Calendar ─────────────────────────────────────────────────────── */}
           <BookingCalendar
-            ref={calendarRef}
             mode={mode}
             anchor={date}
             bookings={bookings}
             shopColor={shop.color}
             capacityLimit={capacityLimit}
-            onPeriodChange={(from, to) => setFetchWindow({ from, to })}
+            onNavigate={(d, m) => {
+              setDate(d);
+              setMode(m);
+            }}
             onSlotClick={(d, minutes) =>
               setDrawer({ kind: "create", open: true, booking: null, prefill: { locationId: shopId, date: d, minutes }, group: null, reschedule: null })
             }
             onBookingClick={(b) => setDrawer({ kind: "detail", open: true, booking: b, prefill: null, group: null, reschedule: null })}
             onGroupClick={(g) => setDrawer({ kind: "group", open: true, booking: null, prefill: null, group: g, reschedule: null })}
-            onMonthDayClick={(d) => {
-              setDate(d);
-              setMode("day");
-              calendarRef.current?.changeView("timeGridDay");
-              calendarRef.current?.gotoDate(d);
-            }}
-            onEventDrop={(booking, newDate, newMinutes, revert) =>
+            onEventDrop={(booking, newDate, newMinutes) =>
               setDrawer({
                 kind: "reschedule",
                 open: true,
@@ -391,47 +344,40 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
                 prefill: null,
                 group: null,
                 reschedule: {
-                  from: {
-                    date: instantToBangkok(booking.starts_at).date,
-                    minutes: instantToBangkok(booking.starts_at).minutes,
-                  },
+                  from: { date: instantToBangkok(booking.starts_at).date, minutes: instantToBangkok(booking.starts_at).minutes },
                   to: { date: newDate, minutes: newMinutes },
-                  revert,
                 },
               })
             }
           />
-          {loading && bookings.length === 0 && (
-            <p style={{ fontSize: 12, color: "var(--fg-4)", padding: 8 }}>Chargement…</p>
-          )}
+          {loading && bookings.length === 0 && <p style={{ fontSize: 12, color: "var(--fg-4)", padding: 8 }}>Loading…</p>}
         </>
       )}
 
       {tab === "list" && (
         <BookingsList
-          locations={locations}
+          locations={orderedLocations}
           initialDate={date}
           onOpenBooking={(b) => setDrawer({ kind: "detail", open: true, booking: b, prefill: null, group: null, reschedule: null })}
         />
       )}
 
-      {tab === "overview" && (
-        <BookingsOverview
-          locations={locations}
-          initialDate={date}
-          onDrill={() => setTab("list")}
-        />
+      {tab === "attention" && (
+        <div className="bk-panel">
+          <div className="bk-empty">
+            <h2>Nothing needs attention</h2>
+            <p style={{ fontSize: 12.5 }}>
+              Calendar sync, email delivery and review items will appear here once integrations are connected.
+            </p>
+          </div>
+        </div>
       )}
 
-      {tab === "settings" && (
-        <BookingsSettings
-          locations={locations}
-          settings={settings}
-          onSaved={(s) => setSettings(s)}
-        />
-      )}
+      {tab === "overview" && <BookingsOverview locations={orderedLocations} initialDate={date} onDrill={() => setTab("list")} />}
 
-      {/* ── Drawers & dialogs ───────────────────────────────────────────────── */}
+      {tab === "settings" && <BookingsSettings locations={orderedLocations} settings={settings} onSaved={setSettings} />}
+
+      {/* ── Drawers & dialogs ─────────────────────────────────────────────── */}
       <BookingDrawer
         open={drawer.open && (drawer.kind === "create" || drawer.kind === "edit")}
         mode={drawer.kind === "edit" ? "edit" : "create"}
@@ -453,7 +399,7 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
       <BookingDetailDrawer
         open={drawer.open && drawer.kind === "detail"}
         booking={drawer.booking}
-        shop={drawer.booking ? locations.find((l) => l.id === drawer.booking!.location_id) : undefined}
+        shop={drawer.booking ? orderedLocations.find((l) => l.id === drawer.booking!.location_id) : undefined}
         onClose={() => setDrawer((d) => ({ ...d, open: false }))}
         onEdit={(b) => setDrawer({ kind: "edit", open: true, booking: b, prefill: null, group: null, reschedule: null })}
         onSaved={load}
@@ -465,11 +411,18 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
         bookings={drawer.group?.bookings ?? []}
         shopName={shop.name}
         shopColor={shop.color}
+        capacityLimit={capacityLimit}
         onClose={() => setDrawer((d) => ({ ...d, open: false }))}
         onOpenBooking={(b) => setDrawer({ kind: "detail", open: true, booking: b, prefill: null, group: null, reschedule: null })}
         onNewBooking={(minutes) =>
           setDrawer({ kind: "create", open: true, booking: null, prefill: { locationId: shopId, date: drawer.group?.date ?? date, minutes }, group: null, reschedule: null })
         }
+        onOpenDay={(d) => {
+          setDate(d);
+          setMode("day");
+          setTab("calendar");
+          setDrawer((prev) => ({ ...prev, open: false }));
+        }}
       />
 
       <RescheduleDialog
@@ -478,10 +431,7 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
         from={drawer.reschedule?.from ?? null}
         to={drawer.reschedule?.to ?? null}
         shopName={shop.name}
-        onClose={() => {
-          drawer.reschedule?.revert?.();
-          setDrawer((d) => ({ ...d, open: false }));
-        }}
+        onClose={() => setDrawer((d) => ({ ...d, open: false }))}
         onConfirm={async () => {
           const r = drawer.reschedule;
           const b = drawer.booking;
@@ -494,35 +444,116 @@ export function BookingsClient({ locations, initialDate, canManage }: Props) {
             });
             const json = (await res.json().catch(() => ({}))) as { error?: string };
             if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
-            toast.success("Déplacement enregistré");
+            toast.success("Schedule updated");
             setDrawer((d) => ({ ...d, open: false }));
             void load();
           } catch (err) {
-            r.revert?.();
-            toast.error(err instanceof Error ? err.message : "Échec du déplacement");
+            toast.error(err instanceof Error ? err.message : "Could not move the booking");
             setDrawer((d) => ({ ...d, open: false }));
           }
         }}
       />
     </div>
   );
+
+  function shift(d: string, m: CalendarMode, dir: 1 | -1): string {
+    if (m === "day") return shiftDays(d, dir);
+    if (m === "week") return shiftDays(d, 7 * dir);
+    const first = `${d.slice(0, 7)}-01`;
+    const next = new Date(first);
+    next.setUTCMonth(next.getUTCMonth() + dir);
+    return next.toISOString().slice(0, 7) + "-01";
+  }
 }
 
-function shortDate(d: string): string {
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+/** Sort shops into the approved prototype order (unknown shops last). */
+function useMemoShops(locations: BookingShop[]): BookingShop[] {
+  const rank = (code: string | null) => {
+    const i = code ? RAIL_ORDER.indexOf(code) : -1;
+    return i === -1 ? RAIL_ORDER.length : i;
+  };
+  return [...locations].sort((a, b) => rank(a.code) - rank(b.code) || a.name.localeCompare(b.name));
 }
-function shortMonth(d: string): string {
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
-}
-export function weekStart(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  const day = d.getUTCDay(); // 0 = Sunday
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setUTCDate(d.getUTCDate() + diff);
-  return d.toISOString().slice(0, 10);
-}
-function shiftDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+
+/** Direct month picker (one click from the range button, V4). */
+function DateMenu({
+  month,
+  selected,
+  mode,
+  onMonth,
+  onPick,
+  onToday,
+  onClose,
+}: {
+  month: string;
+  selected: string;
+  mode: CalendarMode;
+  onMonth: (d: string) => void;
+  onPick: (d: string) => void;
+  onToday: () => void;
+  onClose: () => void;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function onDown(e: MouseEvent) {
+      if (!wrapRef.current?.parentElement?.contains(e.target as Node)) onClose();
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const first = `${month.slice(0, 7)}-01`;
+  const firstDow = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const gridStart = shiftDays(first, -firstDow);
+  const cells = Array.from({ length: 42 }, (_, i) => shiftDays(gridStart, i));
+  const title = new Date(`${first}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+  return (
+    <div className="bk-date-menu" role="dialog" aria-label="Pick a date" ref={wrapRef}>
+      <div className="bk-picker-head">
+        <button aria-label="Previous month" onClick={() => onMonth(shiftDays(first, -1))}>
+          <ChevronLeftIcon size={13} />
+        </button>
+        <strong>{title}</strong>
+        <button aria-label="Next month" onClick={() => onMonth(shiftDays(first, 31))}>
+          <ChevronRightIcon size={13} />
+        </button>
+      </div>
+      <div className="bk-picker-grid">
+        {WEEKDAYS.map((w) => (
+          <span key={w} className="bk-picker-weekday">
+            {w}
+          </span>
+        ))}
+        {cells.map((d) => (
+          <button
+            key={d}
+            className="bk-picker-day"
+            data-outside={d.slice(0, 7) === month.slice(0, 7) ? undefined : "true"}
+            data-selected={d === selected}
+            data-today={d === today}
+            onClick={() => onPick(d)}
+          >
+            {Number(d.slice(8, 10))}
+          </button>
+        ))}
+      </div>
+      <div className="bk-picker-foot">
+        <button className="bk-btn ghost" style={{ minHeight: 26, fontSize: 11.5 }} onClick={onToday}>
+          Today
+        </button>
+        <span style={{ fontSize: 10.5, color: "var(--fg-4)", alignSelf: "center" }}>
+          {mode === "week" ? "Picks the week" : mode === "month" ? "Picks the month" : "Picks the day"}
+        </span>
+      </div>
+    </div>
+  );
 }

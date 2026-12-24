@@ -4,7 +4,6 @@ import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { hasModuleAccess, isOperationalAdmin } from "@/core/permissions/guards";
 import { getUserPermissionsFromSession, getAllowedLocationIds } from "@/core/permissions/server";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
-import { shopCodeFromSlug } from "@/lib/shops";
 import { writeAuditLog } from "@/modules/admin/lib/audit";
 import { bangkokInstant, timeToMinutes } from "@/modules/bookings/lib/time";
 import { validateNativeBooking, NATIVE_DURATION_MIN } from "@/modules/bookings/lib/validation";
@@ -59,7 +58,8 @@ export async function GET(request: Request) {
     .from("bookings")
     .select(
       "id, reference, location_id, customer_id, guest_name, guest_email, party_size, starts_at, ends_at, " +
-        "duration_minutes, channel, capture_source, origin, status, cancelled_at, notes, created_at, version",
+        "duration_minutes, channel, capture_source, origin, status, cancelled_at, notes, created_at, version, " +
+        "customers(email, customer_consents(status, channel))",
     )
     .eq("organization_id", DEFAULT_ORG_ID)
     .gte("starts_at", fromIso)
@@ -114,6 +114,7 @@ interface BookingRow {
   notes: string | null;
   created_at: string;
   version: number;
+  customers?: { email?: string | null; customer_consents?: { status: string; channel: string }[] } | null;
 }
 
 export async function POST(request: Request) {
@@ -220,14 +221,8 @@ export async function POST(request: Request) {
     }
   }
 
-  // Stable human reference, unique per table.
-  const { data: locRow } = await supabase
-    .from("locations")
-    .select("slug")
-    .eq("id", body.location_id)
-    .single();
-  const shopCode = locRow ? shopCodeFromSlug((locRow as unknown as { slug: string }).slug ?? "") : null;
-  const reference = await generateBookingReference(supabase, shopCode, body.date);
+  // Stable human reference, unique per table (prototype format BK-####).
+  const reference = await generateBookingReference(supabase);
 
   const { data: booking, error: insErr } = await supabase
     .from("bookings")

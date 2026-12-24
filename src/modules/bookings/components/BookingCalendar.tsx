@@ -1,283 +1,409 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
-import FullCalendar from "@fullcalendar/react";
-import timeGridPlugin from "@fullcalendar/timegrid";
-import dayGridPlugin from "@fullcalendar/daygrid";
-import interactionPlugin from "@fullcalendar/interaction";
-import type { EventClickArg, EventDropArg } from "@fullcalendar/core";
+import { useMemo, useRef, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { instantToBangkok, minutesToTime } from "@/modules/bookings/lib/time";
-import { connectedGroups, type BookingLike } from "@/modules/bookings/lib/groups";
+import { assignLanes, connectedGroups } from "@/modules/bookings/lib/groups";
 import type { Booking } from "@/modules/bookings/types";
-import { shopColorStyle, type ShopColorKey } from "@/lib/shop-colors";
+import type { ShopColorKey } from "@/lib/shop-colors";
 
-/** Fixed window (V4): 09:00–21:00 Bangkok, end-exclusive, 24 equal half-hours. */
-export const DAY_START_MIN = 9 * 60;
-export const DAY_END_MIN = 21 * 60;
+/** Fixed window (V4): 09:00–21:00 Bangkok, end-exclusive, 72px per hour. */
+export const CAL_START = 540;
+export const CAL_END = 1260;
+export const PX_PER_MIN = 1.2;
 
 export type CalendarMode = "day" | "week" | "month";
 
-/** Minimal imperative handle over the FullCalendar instance. */
-export interface CalendarHandle {
-  gotoDate(date: string): void;
-  changeView(view: string): void;
-}
-
-interface GroupProps {
-  bookings: Booking[];
-  countLabel: string;
-  peakLabel: string;
-}
-
 interface Props {
   mode: CalendarMode;
+  /** Anchor date (YYYY-MM-DD) — the day itself, the week's Monday, or the month. */
   anchor: string;
   bookings: Booking[];
   shopColor: ShopColorKey | null;
-  /** Configured indicative peak limit (null = unknown) for month cells. */
+  /** Configured indicative peak limit (null = unknown), for month cells. */
   capacityLimit: number | null;
-  onPeriodChange: (start: string, end: string) => void;
+  onNavigate: (date: string, mode: CalendarMode) => void;
   onSlotClick: (date: string, minutes: number) => void;
   onBookingClick: (booking: Booking) => void;
   onGroupClick: (group: { date: string; bookings: Booking[] }) => void;
-  onMonthDayClick: (date: string) => void;
-  onEventDrop: (booking: Booking, newDate: string, newMinutes: number, revert: () => void) => void;
+  onEventDrop: (booking: Booking, newDate: string, newMinutes: number) => void;
 }
 
-interface CalendarEvent {
-  id: string;
-  start: string;
-  end: string;
-  extendedProps: { booking?: Booking; group?: GroupProps };
+const DAY_MS = 86400000;
+
+function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
-function iso(date: string, minutes: number): string {
-  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const mm = String(minutes % 60).padStart(2, "0");
-  return `${date}T${hh}:${mm}:00+07:00`;
+function daysBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  const d = new Date(`${from}T00:00:00Z`);
+  while (d.toISOString().slice(0, 10) <= to) {
+    out.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
 }
 
-function bangkokDateOf(d: Date): string {
-  return new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+export function weekStart(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
+  return addDays(date, -dow);
+}
+
+const fmtDay = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+export const fmtDayLong = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+export const fmtMonth = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+export { fmtDay };
+
+function bangkokToday(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+/** Visible fetch window for a mode/anchor (parent derives it, no callback). */
+export function periodFor(mode: CalendarMode, anchor: string): { from: string; to: string } {
+  if (mode === "day") return { from: anchor, to: anchor };
+  if (mode === "month") {
+    const first = `${anchor.slice(0, 7)}-01`;
+    const last = new Date(new Date(`${first}T00:00:00Z`).setUTCMonth(new Date(first).getUTCMonth() + 1) - DAY_MS)
+      .toISOString()
+      .slice(0, 10);
+    return { from: first, to: last };
+  }
+  const monday = weekStart(anchor);
+  return { from: monday, to: addDays(monday, 6) };
+}
+
+function shiftPeriod(anchor: string, mode: CalendarMode, dir: 1 | -1): string {
+  if (mode === "day") return addDays(anchor, dir);
+  if (mode === "week") return addDays(anchor, 7 * dir);
+  const d = new Date(`${anchor.slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + dir);
+  return d.toISOString().slice(0, 10);
+}
+
+function toSource(b: Booking) {
+  const s = instantToBangkok(b.starts_at);
+  return { id: b.id, startMin: s.minutes, endMin: s.minutes + b.duration_minutes, partySize: b.party_size, status: b.status };
 }
 
 /**
- * FullCalendar wrapper, one shop at a time (V4). Native bookings are fixed
- * 30-minute events; connected groups of 3+ confirmed bookings compact into a
- * single block that opens the group drawer (B20). Overlaps are normal.
+ * The booking calendar, transcribed from the Operate prototype: a CSS grid
+ * with a sticky time axis, per-day lanes (72px/hour), absolutely positioned
+ * 30-minute cards, hover preview with proposed time, now line and compact
+ * group blocks (3+ connected confirmed bookings).
  */
-export const BookingCalendar = forwardRef<CalendarHandle, Props>(function BookingCalendar(
-  {
-    mode,
-    anchor,
-    bookings,
-    shopColor,
-    capacityLimit,
-    onPeriodChange,
-    onSlotClick,
-    onBookingClick,
-    onGroupClick,
-    onMonthDayClick,
-    onEventDrop,
-  },
-  ref,
-) {
-  const calendarRef = useRef<FullCalendar>(null);
-  useImperativeHandle(ref, () => ({
-    gotoDate(date: string) {
-      calendarRef.current?.getApi().gotoDate(date);
-    },
-    changeView(view: string) {
-      calendarRef.current?.getApi().changeView(view);
-    },
-  }));
-  const events = useMemo<CalendarEvent[]>(() => {
-    if (mode === "month") return []; // month cells show counts, not cards
-    const byDay = new Map<string, Booking[]>();
-    const byId = new Map<string, Booking>();
-    for (const b of bookings) {
-      byId.set(b.id, b);
-      const day = instantToBangkok(b.starts_at).date;
-      const list = byDay.get(day) ?? [];
-      list.push(b);
-      byDay.set(day, list);
-    }
-    const out: CalendarEvent[] = [];
-    for (const [day, dayBookings] of Array.from(byDay.entries())) {
-      const daySources = dayBookings.map(
-        (b): BookingLike => {
-          const s = instantToBangkok(b.starts_at);
-          return {
-            id: b.id,
-            startMin: s.minutes,
-            endMin: s.minutes + b.duration_minutes,
-            partySize: b.party_size,
-            status: b.status,
-          };
-        },
-      );
-      const compactIds = new Set<string>();
-      for (const g of connectedGroups(daySources)) {
-        if (g.confirmedCount < 3) continue;
-        out.push({
-          id: `group:${day}:${g.startMin}`,
-          start: iso(day, g.startMin),
-          end: iso(day, g.endMin),
-          extendedProps: {
-            group: {
-              bookings: g.bookings.map((b) => byId.get(b.id)!).filter(Boolean),
-              countLabel: `${g.confirmedCount} bookings`,
-              peakLabel: `${g.peakGuests} inv. simult.`,
-            },
-          },
-        });
-        for (const b of g.bookings) compactIds.add(b.id);
-      }
-      for (const b of dayBookings) {
-        if (compactIds.has(b.id) && b.status === "confirmed") continue;
-        const start = instantToBangkok(b.starts_at);
-        out.push({
-          id: b.id,
-          start: iso(day, start.minutes),
-          end: iso(day, start.minutes + b.duration_minutes),
-          extendedProps: { booking: b },
-        });
-      }
-    }
-    return out;
-  }, [mode, bookings]);
+export function BookingCalendar({
+  mode,
+  anchor,
+  bookings,
+  shopColor,
+  capacityLimit,
+  onNavigate,
+  onSlotClick,
+  onBookingClick,
+  onGroupClick,
+  onEventDrop,
+}: Props) {
+  const today = bangkokToday();
+  const dragRef = useRef<Booking | null>(null);
+  const [hover, setHover] = useState<{ lane: string; top: number; minutes: number } | null>(null);
 
+  const columns = useMemo(() => {
+    const period = periodFor(mode, anchor);
+    return daysBetween(period.from, period.to);
+  }, [mode, anchor]);
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, Booking[]>();
+    for (const b of bookings) {
+      const day = instantToBangkok(b.starts_at).date;
+      const list = map.get(day) ?? [];
+      list.push(b);
+      map.set(day, list);
+    }
+    return map;
+  }, [bookings]);
+
+  const nowMin = useMemo(() => {
+    if (mode === "month") return null;
+    const period = periodFor(mode, anchor);
+    if (today < period.from || today > period.to) return null;
+    const n = new Date(Date.now() + 7 * 3600_000);
+    return n.getUTCHours() * 60 + n.getUTCMinutes();
+  }, [mode, anchor, today]);
+
+  function minuteFromY(y: number): number {
+    const raw = CAL_START + y / PX_PER_MIN;
+    const snapped = Math.round(raw / 15) * 15;
+    return Math.min(Math.max(snapped, CAL_START), 1230); // latest start 20:30
+  }
+
+  /* ── Month view ─────────────────────────────────────────────────────── */
+  if (mode === "month") {
+    const first = `${anchor.slice(0, 7)}-01`;
+    const firstDow = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const gridStart = addDays(first, -firstDow);
+    const lastDay = new Date(new Date(`${first}T00:00:00Z`).setUTCMonth(new Date(first).getUTCMonth() + 1) - DAY_MS)
+      .toISOString()
+      .slice(0, 10);
+    const trailing = (7 - (daysBetween(gridStart, lastDay).length % 7)) % 7;
+    const cells = daysBetween(gridStart, addDays(lastDay, trailing));
+    const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    return (
+      <div className="bk-schedule-panel">
+        <div className="bk-calwrap">
+          <div className="bk-month-grid">
+            {weekdays.map((w, i) => (
+              <div key={w} className="bk-month-head" style={{ position: "relative" }}>
+                {i === 0 && (
+                  <button
+                    className="bk-period-arrow"
+                    style={{ left: 6 }}
+                    aria-label="Previous month"
+                    onClick={() => onNavigate(shiftPeriod(anchor, "month", -1), "month")}
+                  >
+                    <ChevronLeftIcon size={13} />
+                  </button>
+                )}
+                <span style={{ marginLeft: i === 0 ? 24 : 0 }}>{w}</span>
+                {i === 6 && (
+                  <button
+                    className="bk-period-arrow"
+                    style={{ right: 6 }}
+                    aria-label="Next month"
+                    onClick={() => onNavigate(shiftPeriod(anchor, "month", 1), "month")}
+                  >
+                    <ChevronRightIcon size={13} />
+                  </button>
+                )}
+              </div>
+            ))}
+            {cells.map((d) => {
+              const dayBookings = (byDay.get(d) ?? []).filter((b) => b.status === "confirmed");
+              const guests = dayBookings.reduce((s, b) => s + b.party_size, 0);
+              const sources = dayBookings.map(toSource);
+              const peak = connectedGroups(sources).reduce((max, g) => Math.max(max, g.peakGuests), 0);
+              return (
+                <button
+                  key={d}
+                  className="bk-month-cell"
+                  data-today={d === today}
+                  data-selected={d === anchor}
+                  data-out={d.slice(0, 7) === anchor.slice(0, 7) ? undefined : "true"}
+                  onClick={() => onNavigate(d, "day")}
+                >
+                  <strong>{Number(d.slice(8, 10))}</strong>
+                  {dayBookings.length > 0 ? (
+                    <>
+                      <span className="bk-month-none">
+                        {dayBookings.length} bk · {guests} guests
+                      </span>
+                      <span className="bk-month-none" data-warning={capacityLimit !== null && peak > capacityLimit} style={capacityLimit !== null && peak > capacityLimit ? { color: "var(--warn)" } : undefined}>
+                        peak {peak}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="bk-month-none">No bookings</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Day / Week grid ────────────────────────────────────────────────── */
   return (
-    <div className="bk-calendar" style={{ flex: 1, minWidth: 0 }}>
-      <FullCalendar
-        ref={calendarRef}
-        plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
-        initialView={mode === "day" ? "timeGridDay" : mode === "week" ? "timeGridWeek" : "dayGridMonth"}
-        initialDate={anchor}
-        headerToolbar={false}
-        footerToolbar={false}
-        firstDay={1}
-        timeZone="Asia/Bangkok"
-        height="auto"
-        expandRows
-        slotMinTime="09:00:00"
-        slotMaxTime="21:00:00"
-        slotDuration="00:30:00"
-        slotLabelInterval="00:30:00"
-        slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false, meridiem: false }}
-        snapDuration="00:15:00"
-        allDaySlot={false}
-        slotEventOverlap={false}
-        editable
-        eventResizableFromStart={false}
-        eventDurationEditable={false}
-        events={events}
-        dateClick={(info) => {
-          if (mode === "month") onMonthDayClick(bangkokDateOf(info.date));
-          else {
-            const minutes = info.date.getHours() * 60 + info.date.getMinutes();
-            // FullCalendar runs with timeZone=Asia/Bangkok: the clicked Date is
-            // already local Bangkok wall time in its UTC fields when
-            // timeZone is set. Read it defensively both ways.
-            const minutesUtc = info.date.getUTCHours() * 60 + info.date.getUTCMinutes();
-            const snapped = Math.round((minutesUtc % 60) / 15) * 15;
-            const clean = Math.floor(minutesUtc / 60) * 60 + snapped;
-            onSlotClick(bangkokDateOf(info.date), clampMinutes(minutes === minutesUtc ? clean : minutes));
-          }
-        }}
-        eventClick={(info: EventClickArg) => {
-          const props = info.event.extendedProps as { booking?: Booking; group?: GroupProps };
-          if (props.booking) onBookingClick(props.booking);
-          else if (props.group) {
-            const day = instantToBangkok(props.group.bookings[0].starts_at).date;
-            onGroupClick({ date: day, bookings: props.group.bookings });
-          }
-        }}
-        eventDrop={(info: EventDropArg) => {
-          const booking = (info.event.extendedProps as { booking?: Booking }).booking;
-          if (!booking) {
-            info.revert();
-            return;
-          }
-          const start = info.event.start!;
-          const date = bangkokDateOf(start);
-          const minutes = start.getUTCHours() * 60 + start.getUTCMinutes();
-          onEventDrop(booking, date, minutes, info.revert);
-        }}
-        datesSet={(arg) => {
-          const start = bangkokDateOf(arg.start);
-          const end = bangkokDateOf(new Date(arg.end.getTime() - 86400000));
-          onPeriodChange(start, end);
-        }}
-        dayCellContent={mode === "month" ? (arg) => monthCellContent(arg.date, bookings, capacityLimit) : undefined}
-        eventContent={(arg) => {
-          const props = arg.event.extendedProps as { booking?: Booking; group?: GroupProps };
-          if (props.booking) {
-            const b = props.booking;
-            const start = instantToBangkok(b.starts_at);
+    <div className="bk-schedule-panel">
+      <div className="bk-calwrap">
+        <div
+          className={`bk-calendar-grid${mode === "day" ? " single-day" : ""}`}
+          style={{ ["--bk-cols" as string]: mode === "day" ? 1 : 7 }}
+        >
+          {/* Axis head with previous arrow (grid-edge navigation) */}
+          <div className="bk-calhead axis-head">
+            <button
+              className="bk-period-arrow"
+              style={{ position: "static", width: 24, height: 24 }}
+              aria-label="Previous period"
+              onClick={() => onNavigate(shiftPeriod(anchor, mode, -1), mode)}
+            >
+              <ChevronLeftIcon size={13} />
+            </button>
+          </div>
+
+          {/* Day headers with counts; next arrow in the last corner */}
+          {columns.map((d, i) => {
+            const list = (byDay.get(d) ?? []).filter((b) => b.status === "confirmed");
+            const guests = list.reduce((s, b) => s + b.party_size, 0);
             return (
-              <div
-                className="bk-event"
-                data-cancelled={b.status === "cancelled"}
-                style={shopColorStyle(shopColor) ?? undefined}
-              >
-                <div className="bk-event-time">
-                  {minutesToTime(start.minutes)} · {b.party_size} p.
-                </div>
-                <div className="bk-event-name">{b.guest_name}</div>
+              <div key={d} className="bk-calhead" data-today={d === today} style={i === columns.length - 1 ? { position: "relative" } : undefined}>
+                <button className="bk-date-link" onClick={() => mode === "week" && onNavigate(d, "day")}>
+                  {fmtDay(d)}
+                </button>
+                <span className="bk-sub">
+                  {list.length} bk · {guests} guests
+                </span>
+                {i === columns.length - 1 && (
+                  <button
+                    className="bk-period-arrow"
+                    style={{ position: "absolute", right: 6, top: 11 }}
+                    aria-label="Next period"
+                    onClick={() => onNavigate(shiftPeriod(anchor, mode, 1), mode)}
+                  >
+                    <ChevronRightIcon size={13} />
+                  </button>
+                )}
               </div>
             );
-          }
-          const group = props.group!;
-          return (
-            <div className="bk-event bk-event-group" style={shopColorStyle(shopColor) ?? undefined}>
-              <div className="bk-event-time">{group.countLabel}</div>
-              <div className="bk-event-name">{group.peakLabel}</div>
-            </div>
-          );
-        }}
-      />
-      {/* Terminal 21:00 label — slotMaxTime is exclusive in FullCalendar. */}
-      {mode !== "month" && (
-        <div className="bk-terminal-label">
-          <div className="bk-terminal-spacer" />
-          <div className="bk-terminal-text">21:00</div>
+          })}
+
+          {/* Time axis — 25 boundary labels from 09:00 to 21:00 */}
+          <div className="bk-timeaxis">
+            {Array.from({ length: 25 }, (_, i) => {
+              const m = CAL_START + i * 30;
+              return (
+                <span key={m} className="bk-timelabel" style={{ top: (m - CAL_START) * PX_PER_MIN }}>
+                  {minutesToTime(m)}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* Lanes */}
+          {columns.map((d) => {
+            const dayBookings = byDay.get(d) ?? [];
+            const groups = connectedGroups(dayBookings.map(toSource));
+            const compact = new Set<string>();
+            for (const g of groups) {
+              if (g.confirmedCount >= 3) for (const b of g.bookings) compact.add(b.id);
+            }
+            const lanes = assignLanes(dayBookings.map(toSource));
+            const nowHere = nowMin !== null && d === today && nowMin >= CAL_START && nowMin <= CAL_END;
+            return (
+              <div
+                key={d}
+                className="bk-lane"
+                onMouseMove={(e) => {
+                  if (dragRef.current) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const m = minuteFromY(e.clientY - rect.top);
+                  setHover({ lane: d, top: (m - CAL_START) * PX_PER_MIN, minutes: m });
+                }}
+                onMouseLeave={() => setHover(null)}
+                onClick={(e) => {
+                  if (dragRef.current) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  onSlotClick(d, minuteFromY(e.clientY - rect.top));
+                }}
+                onDragOver={(e) => {
+                  if (!dragRef.current) return;
+                  e.preventDefault();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const m = minuteFromY(e.clientY - rect.top);
+                  setHover({ lane: d, top: (m - CAL_START) * PX_PER_MIN, minutes: m });
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const b = dragRef.current;
+                  dragRef.current = null;
+                  setHover(null);
+                  if (!b) return;
+                  onEventDrop(b, d, minuteFromY(e.clientY - rect.top));
+                }}
+              >
+                {hover?.lane === d && (
+                  <div className="bk-hover-slot" style={{ display: "flex", top: hover.top, height: 30 * PX_PER_MIN }}>
+                    + New booking · {minutesToTime(hover.minutes)}
+                  </div>
+                )}
+                {nowHere && <div className="bk-nowline" style={{ top: (nowMin! - CAL_START) * PX_PER_MIN }} />}
+
+                {/* Compact group blocks (3+ connected confirmed bookings) */}
+                {groups.map((g) =>
+                  g.confirmedCount < 3 ? null : (
+                    <button
+                      key={`g:${d}:${g.startMin}`}
+                      className="bk-event bk-group-event"
+                      style={{
+                        top: (g.startMin - CAL_START) * PX_PER_MIN,
+                        height: (g.endMin - g.startMin) * PX_PER_MIN,
+                        left: 2,
+                        right: 2,
+                        ["--shop-color" as string]: shopColor ? `var(--shop-c-${shopColor})` : undefined,
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onGroupClick({ date: d, bookings: g.bookings.map((s) => bookings.find((b) => b.id === s.id)!).filter(Boolean) });
+                      }}
+                    >
+                      <span className="bk-event-name">{g.confirmedCount} bookings ›</span>
+                      <span className="bk-group-peak" data-warning={capacityLimit !== null && g.peakGuests > capacityLimit}>
+                        Peak {g.peakGuests} guests
+                      </span>
+                    </button>
+                  ),
+                )}
+
+                {/* Individual cards */}
+                {dayBookings.map((b) => {
+                  if (b.status === "confirmed" && compact.has(b.id)) return null;
+                  const lane = lanes.get(b.id);
+                  if (!lane) return null;
+                  const start = instantToBangkok(b.starts_at);
+                  const width = 100 / lane.laneTotal;
+                  return (
+                    <button
+                      key={b.id}
+                      className="bk-event"
+                      draggable
+                      data-cancelled={b.status === "cancelled"}
+                      onDragStart={() => {
+                        dragRef.current = b;
+                      }}
+                      onDragEnd={() => {
+                        dragRef.current = null;
+                        setHover(null);
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onBookingClick(b);
+                      }}
+                      style={{
+                        top: (start.minutes - CAL_START) * PX_PER_MIN,
+                        height: Math.max(b.duration_minutes * PX_PER_MIN, 18),
+                        left: `calc(2px + ${lane.lane * width}%)`,
+                        width: `calc(${width}% - 6px)`,
+                        ["--shop-color" as string]: shopColor ? `var(--shop-c-${shopColor})` : undefined,
+                      }}
+                      title={`${b.guest_name} · ${minutesToTime(start.minutes)} · ${b.party_size} guests`}
+                    >
+                      <span className="bk-event-name">{b.guest_name}</span>
+                      <span className="bk-event-meta">
+                        {minutesToTime(start.minutes)} · {b.party_size} guests
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
-      )}
-    </div>
-  );
-});
-
-function clampMinutes(m: number): number {
-  return Math.min(Math.max(m, DAY_START_MIN), DAY_END_MIN - 30);
-}
-
-function monthCellContent(date: Date, bookings: Booking[], limit: number | null) {
-  const day = bangkokDateOf(date);
-  const confirmed = bookings.filter(
-    (b) => instantToBangkok(b.starts_at).date === day && b.status === "confirmed",
-  );
-  const sources = confirmed.map(
-    (b): BookingLike => {
-      const s = instantToBangkok(b.starts_at);
-      return {
-        id: b.id,
-        startMin: s.minutes,
-        endMin: s.minutes + b.duration_minutes,
-        partySize: b.party_size,
-        status: b.status,
-      };
-    },
-  );
-  const groups = connectedGroups(sources);
-  const peak = groups.reduce((max, g) => Math.max(max, g.peakGuests), 0);
-  const guests = confirmed.reduce((s, b) => s + b.party_size, 0);
-  return (
-    <div className="bk-month-cell" data-above={limit !== null && peak > limit}>
-      <div>
-        <span className="bk-month-count">{confirmed.length} résa</span> · {guests} inv.
       </div>
-      <div className="bk-month-peak">pic {peak}</div>
     </div>
   );
 }

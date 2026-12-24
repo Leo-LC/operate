@@ -1,44 +1,44 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { toast } from "sonner";
-import { DateInput } from "@/components/ui/date-input";
-import { PillButton } from "@/components/ui/pill-button";
 import { shopColorStyle } from "@/lib/shop-colors";
 import { instantToBangkok } from "@/modules/bookings/lib/time";
-import { connectedGroups, type BookingLike } from "@/modules/bookings/lib/groups";
+import { connectedGroups } from "@/modules/bookings/lib/groups";
+import type { BookingLike } from "@/modules/bookings/lib/groups";
+import { fmtDay, fmtDayLong, weekStart } from "@/modules/bookings/components/BookingCalendar";
 import type { Booking, BookingShop } from "@/modules/bookings/types";
 
 interface Props {
   locations: BookingShop[];
   initialDate: string;
-  onDrill: (shopId: string, from: string, to: string) => void;
+  onDrill: () => void;
 }
 
 /**
- * Management overview (V4 B14): four compact KPIs, guests-by-shop chart with
- * exact totals, no speculative revenue. Booked-guest counts count confirmed
- * visits by Bangkok visit date; walk-ins are never included.
+ * Management overview (V4 B14): four KPIs over a 7-day visit period, booked
+ * guests by shop (exact totals, shop-colored bars), Needs attention summary
+ * and customer capture. Confirmed only; walk-ins never included; no revenue
+ * or attendance estimates.
  */
 export function BookingsOverview({ locations, initialDate, onDrill }: Props) {
-  const [from, setFrom] = useState(`${initialDate.slice(0, 7)}-01`);
-  const [to, setTo] = useState(shiftDays(`${initialDate.slice(0, 7)}-01`, 60));
+  const [anchor, setAnchor] = useState(initialDate);
   const [shopId, setShopId] = useState("");
-  const [rows, setRows] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<Booking[] | null>(null);
+
+  const from = weekStart(anchor);
+  const to = shiftDays(from, 6);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const params = new URLSearchParams({ from, to });
-      const res = await fetch(`/api/bookings?${params}`);
+      const res = await fetch(`/api/bookings?from=${from}&to=${to}`);
       const json = (await res.json().catch(() => ({}))) as { bookings?: Booking[]; error?: string };
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       setRows(json.bookings ?? []);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Chargement impossible");
-    } finally {
-      setLoading(false);
+      toast.error(err instanceof Error ? err.message : "Could not load the overview");
+      setRows([]);
     }
   }, [from, to]);
 
@@ -46,143 +46,163 @@ export function BookingsOverview({ locations, initialDate, onDrill }: Props) {
     void load();
   }, [load]);
 
-  const filtered = useMemo(
-    () => rows.filter((b) => (shopId ? b.location_id === shopId : true)),
-    [rows, shopId],
-  );
-
   const stats = useMemo(() => {
-    const confirmed = filtered.filter((b) => b.status === "confirmed");
+    const confirmed = (rows ?? []).filter((b) => b.status === "confirmed" && (!shopId || b.location_id === shopId));
     const guests = confirmed.reduce((s, b) => s + b.party_size, 0);
     const withEmail = confirmed.filter((b) => b.guest_email).length;
-    // Peak simultaneous guests per shop, over the whole period (per day).
-    const perDayPeak = new Map<string, number>();
-    for (const shop of locations) {
-      const shopRows = confirmed.filter((b) => b.location_id === shop.id);
-      const byDay = new Map<string, typeof shopRows>();
+    const optedIn = confirmed.filter((b) => b.customers?.customer_consents?.[0]?.status === "granted").length;
+    const byShop = locations.map((l) => {
+      const shopRows = confirmed.filter((b) => b.location_id === l.id);
+      const byDay = new Map<string, BookingLike[]>();
       for (const b of shopRows) {
-        const d = instantToBangkok(b.starts_at).date;
-        const list = byDay.get(d) ?? [];
-        list.push(b);
-        byDay.set(d, list);
+        const s = instantToBangkok(b.starts_at);
+        const src: BookingLike = { id: b.id, startMin: s.minutes, endMin: s.minutes + b.duration_minutes, partySize: b.party_size, status: b.status };
+        const key = s.date;
+        const list = byDay.get(key) ?? [];
+        list.push(src);
+        byDay.set(key, list);
       }
       let peak = 0;
       for (const [, dayRows] of Array.from(byDay.entries())) {
-        const sources = dayRows.map(
-          (b): BookingLike => {
-            const s = instantToBangkok(b.starts_at);
-            return { id: b.id, startMin: s.minutes, endMin: s.minutes + b.duration_minutes, partySize: b.party_size, status: b.status };
-          },
-        );
-        for (const g of connectedGroups(sources)) peak = Math.max(peak, g.peakGuests);
+        for (const g of connectedGroups(dayRows)) peak = Math.max(peak, g.peakGuests);
       }
-      perDayPeak.set(shop.id, peak);
-    }
+      return {
+        shop: l,
+        bookings: shopRows.length,
+        guests: shopRows.reduce((s, b) => s + b.party_size, 0),
+        peak,
+      };
+    });
     return {
       bookings: confirmed.length,
       guests,
-      emailCoverage: confirmed.length > 0 ? Math.round((withEmail / confirmed.length) * 100) : 0,
-      cancelled: filtered.filter((b) => b.status === "cancelled").length,
-      byShop: locations
-        .map((l) => ({
-          shop: l,
-          bookings: confirmed.filter((b) => b.location_id === l.id).length,
-          guests: confirmed.filter((b) => b.location_id === l.id).reduce((s, b) => s + b.party_size, 0),
-          peak: perDayPeak.get(l.id) ?? 0,
-        }))
-        .sort((a, b) => b.guests - a.guests),
-      maxGuests: Math.max(1, ...locations.map((l) => confirmed.filter((b) => b.location_id === l.id).reduce((s, b) => s + b.party_size, 0))),
+      email: `${withEmail}/${confirmed.length}`,
+      byShop: [...byShop].sort((a, b) => b.guests - a.guests),
+      maxGuests: Math.max(1, ...byShop.map((s) => s.guests)),
+      optedIn,
     };
-  }, [filtered, locations]);
+  }, [rows, shopId, locations]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        <DateInput value={from} onChange={(e: { target: { value: string } }) => setFrom(e.target.value)} />
-        <span style={{ color: "var(--fg-4)" }}>→</span>
-        <DateInput value={to} onChange={(e: { target: { value: string } }) => setTo(e.target.value)} />
-        <PillButton active={shopId === ""} onClick={() => setShopId("")}>
-          All shops
-        </PillButton>
-        {locations.map((l) => (
-          <PillButton
-            key={l.id}
-            active={shopId === l.id}
-            className="shop-pill gap-1.5"
-            style={shopColorStyle(l.color) ?? undefined}
-            onClick={() => setShopId(l.id)}
-          >
-            <span className="shop-dot" aria-hidden="true" />
-            {l.name}
-          </PillButton>
-        ))}
+    <div>
+      <div className="bk-toolbar">
+        <div className="bk-cluster">
+          <button className="bk-arrow-btn" aria-label="Previous week" onClick={() => setAnchor(shiftDays(anchor, -7))}>
+            <ChevronLeftIcon />
+          </button>
+          <button className="bk-range-button" onClick={() => setAnchor(initialDate)} title="Back to today">
+            <strong>{fmtDayLong(anchor)}</strong>
+          </button>
+          <button className="bk-arrow-btn" aria-label="Next week" onClick={() => setAnchor(shiftDays(anchor, 7))}>
+            <ChevronRightIcon />
+          </button>
+        </div>
+        <div className="bk-cluster">
+          <select className="bk-select" style={{ width: 140 }} value={shopId} onChange={(e) => setShopId(e.target.value)} aria-label="Shop">
+            <option value="">All shops</option>
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <span style={{ fontSize: 11.5, color: "var(--fg-3)" }}>7-day visit period · {fmtDay(from)} – {fmtDay(to)}</span>
+        </div>
       </div>
 
-      {loading ? (
-        <p style={{ fontSize: 12, color: "var(--fg-4)" }}>Chargement…</p>
+      {rows === null ? (
+        <div className="bk-panel">
+          <div className="bk-empty">
+            <p style={{ margin: 0 }}>Loading…</p>
+          </div>
+        </div>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
-            <Kpi label="Réservations confirmées" value={String(stats.bookings)} />
-            <Kpi label="Invités réservés" value={String(stats.guests)} sub="walk-ins exclus" />
-            <Kpi label="Couverture email" value={`${stats.emailCoverage}%`} sub="résas confirmées avec email" />
-            <Kpi label="Annulées" value={String(stats.cancelled)} sub="sur la période" />
+          <div className="bk-kpis">
+            <div className="bk-kpi">
+              <div className="label">Confirmed bookings</div>
+              <div className="value">{stats.bookings}</div>
+              <div className="meta">Selected dates &amp; shops</div>
+            </div>
+            <div className="bk-kpi">
+              <div className="label">Booked guests</div>
+              <div className="value">{stats.guests}</div>
+              <div className="meta">Walk-ins excluded</div>
+            </div>
+            <div className="bk-kpi">
+              <div className="label">Email provided</div>
+              <div className="value">{stats.email}</div>
+              <div className="meta">Confirmed bookings</div>
+            </div>
+            <div className="bk-kpi">
+              <div className="label">Needs attention</div>
+              <div className="value">0</div>
+              <div className="meta">Sync, email &amp; review start with integrations</div>
+            </div>
           </div>
 
-          <div style={{ border: "1px solid var(--line)", borderRadius: "var(--r-lg)", background: "var(--surface)", padding: 14 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 500, color: "var(--fg-2)", marginBottom: 10 }}>
-              Invités réservés par shop — clique pour ouvrir la liste filtrée
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {stats.byShop.map(({ shop, bookings: count, guests: g, peak }) => (
+          <div className="bk-split">
+            <div className="bk-panel">
+              <div className="bk-panel-title">
+                <h2>Booked guests by shop</h2>
+                <span className="bk-muted">Guests · bookings</span>
+              </div>
+              {stats.byShop.map(({ shop, bookings: count, guests: g }) => (
                 <button
                   key={shop.id}
-                  type="button"
-                  onClick={() => onDrill(shop.id, from, to)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    background: "transparent",
-                    border: "none",
-                    padding: 0,
-                    cursor: "pointer",
-                    textAlign: "left",
-                  }}
+                  className="bk-barrow"
+                  style={{ background: "transparent", border: "0", cursor: "pointer", width: "100%", textAlign: "left", borderBottom: "1px solid var(--line)" }}
+                  onClick={onDrill}
+                  title="Open the filtered list"
                 >
-                  <span style={{ fontSize: 11.5, color: "var(--fg-3)", width: 88, flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <span className="shop-dot" style={shopColorStyle(shop.color) ?? undefined} aria-hidden="true" />
+                  <span className="bk-shopname">
+                    <span className="bk-dot" style={shopColorStyle(shop.color) ?? undefined} aria-hidden="true" />
                     {shop.name}
                   </span>
-                  <span
-                    style={{
-                      height: 14,
-                      borderRadius: "var(--r-sm)",
-                      background: "color-mix(in srgb, var(--shop-color) 45%, var(--surface))",
-                      width: `${Math.round((g / stats.maxGuests) * 100)}%`,
-                      minWidth: g > 0 ? 4 : 0,
-                      ...shopColorStyle(shop.color),
-                    }}
-                  />
-                  <span style={{ fontSize: 11.5, color: "var(--fg-2)", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
-                    {g} inv. · {count} résa · pic {peak}
+                  <span className="bk-bartrack">
+                    <span className="bk-barfill" style={{ width: `${Math.round((g / stats.maxGuests) * 100)}%`, ...shopColorStyle(shop.color) }} />
                   </span>
+                  <span className="bk-num">{g}</span>
+                  <span className="bk-num">{count}</span>
                 </button>
               ))}
+              <div className="bk-panel-foot">
+                <span>Confirmed reservations only · no attendance or revenue estimate</span>
+              </div>
+            </div>
+
+            <div className="bk-stack">
+              <div className="bk-panel">
+                <div className="bk-panel-title">
+                  <h2>Needs attention</h2>
+                </div>
+                <div className="bk-empty" style={{ padding: "26px 18px" }}>
+                  <p style={{ margin: 0, fontSize: 12 }}>
+                    Nothing needs attention. Sync, email and review incidents appear here once integrations are connected.
+                  </p>
+                </div>
+              </div>
+              <div className="bk-panel">
+                <div className="bk-panel-title">
+                  <h2>Customer capture</h2>
+                  <span className="bk-muted">Confirmed bookings</span>
+                </div>
+                <div className="bk-barrow" style={{ gridTemplateColumns: "1fr auto" }}>
+                  <span className="bk-shopname">Email provided</span>
+                  <span className="bk-num">{stats.email}</span>
+                </div>
+                <div className="bk-barrow" style={{ gridTemplateColumns: "1fr auto", borderBottom: 0 }}>
+                  <span className="bk-shopname">Opted in to news &amp; offers</span>
+                  <span className="bk-num">{stats.optedIn}</span>
+                </div>
+                <div className="bk-panel-foot">
+                  <span>Booking-level counts · consent recorded only when the guest explicitly agreed</span>
+                </div>
+              </div>
             </div>
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div style={{ border: "1px solid var(--line)", borderRadius: "var(--r-lg)", background: "var(--surface)", padding: "10px 12px" }}>
-      <div style={{ fontSize: 11, color: "var(--fg-4)" }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 600, color: "var(--fg)", fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div style={{ fontSize: 10.5, color: "var(--fg-4)" }}>{sub}</div>}
     </div>
   );
 }

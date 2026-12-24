@@ -21,12 +21,10 @@ DO $$
 DECLARE
   b RECORD;
 BEGIN
-  FOR b IN SELECT id, starts_at, location_id FROM bookings WHERE reference IS NULL LOOP
+  FOR b IN SELECT id FROM bookings WHERE reference IS NULL LOOP
     UPDATE bookings
-      SET reference = upper(substr(replace(coalesce(
-        (SELECT slug FROM locations l WHERE l.id = b.location_id), 'bk'), '-', ''), 1, 3))
-        || '-' || to_char((starts_at AT TIME ZONE 'Asia/Bangkok'), 'YYMMDD')
-        || '-' || upper(substr(md5(b.id::text), 1, 4))
+      SET reference = 'BK-' || substr(abs(hashtext(b.id::text))::text, 1, 2)
+        || lpad((floor(random() * 90) + 10)::text, 2, '0')
       WHERE id = b.id;
   END LOOP;
 END $$;

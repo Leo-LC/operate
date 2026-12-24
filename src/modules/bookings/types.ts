@@ -11,7 +11,7 @@ export type BookingStatus = "confirmed" | "cancelled";
 /** Booking row as returned by the API (times as ISO instants). */
 export interface Booking {
   id: string;
-  /** Stable human reference, e.g. CM-241224-K3F9. */
+  /** Stable human reference, e.g. BK-1033. */
   reference: string | null;
   location_id: string;
   customer_id: string | null;
@@ -31,6 +31,8 @@ export interface Booking {
   notes: string | null;
   created_at: string;
   version: number;
+  /** Embedded shared-customer reference (email + live consent), when linked. */
+  customers?: { email?: string | null; customer_consents?: { status: string; channel: string }[] } | null;
 }
 
 export const BOOKING_CHANNELS: BookingChannel[] = ["messenger", "instagram", "email", "phone", "other"];
