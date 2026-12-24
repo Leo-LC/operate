@@ -15,6 +15,26 @@ if (!secret || secret.length < 1) {
   );
 }
 
+const PREVIEW_AUTH_PASSWORD = process.env.PREVIEW_AUTH_PASSWORD;
+
+/**
+ * A "preview surface" is an unguessable, non-production deployment: Vercel
+ * preview URLs (VERCEL_ENV === "preview") and the local dev server. There the
+ * preview login is passwordless — the URL itself is the secret. Production
+ * keeps the explicit password (and no provider at all when it is unset).
+ */
+export function isPreviewSurface(): boolean {
+  if (process.env.VERCEL_ENV === "preview") return true;
+  return process.env.NODE_ENV === "development" && process.env.VERCEL_ENV !== "production";
+}
+
+export function getPreviewAuthConfig(): { enabled: boolean; passwordless: boolean } {
+  const enabled = Boolean(PREVIEW_AUTH_PASSWORD) || isPreviewSurface();
+  // On a preview surface the URL itself is the secret — no password needed,
+  // even when PREVIEW_AUTH_PASSWORD is configured (it only guards production).
+  return { enabled, passwordless: enabled && isPreviewSurface() };
+}
+
 const ALLOWED_EMAILS = (process.env.ALLOWED_GOOGLE_EMAILS ?? "")
   .split(",")
   .map((e) => e.trim().toLowerCase())
@@ -153,14 +173,18 @@ export const authOptions: NextAuthOptions = {
         }
       },
     }),
-    ...(process.env.PREVIEW_AUTH_PASSWORD
+    ...(getPreviewAuthConfig().enabled
       ? [
           CredentialsProvider({
             id: "preview",
             name: "Preview",
             credentials: { password: { label: "Password", type: "password" } },
             async authorize(credentials) {
-              if (credentials?.password === process.env.PREVIEW_AUTH_PASSWORD) {
+              // Preview surfaces (Vercel preview / local dev) are passwordless.
+              if (isPreviewSurface()) {
+                return { id: "preview-owner", name: "Léo Lecée", email: "preview@operate.local", image: null };
+              }
+              if (PREVIEW_AUTH_PASSWORD && credentials?.password === PREVIEW_AUTH_PASSWORD) {
                 return { id: "preview-owner", name: "Léo Lecée", email: "preview@operate.local", image: null };
               }
               return null;
