@@ -375,7 +375,7 @@
 .bk-calhead {
   height: 48px;
   border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-strong);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -383,7 +383,7 @@
   padding: 6px 10px;
   position: sticky;
   top: 0;
-  background: var(--surface);
+  background: var(--surface-2);
   z-index: 3;
 }
 .bk-calhead.axis-head {
