@@ -111,7 +111,8 @@ export async function GET(request: Request) {
           const total = r.type === "REFUND" ? -(r.total ?? 0) : (r.total ?? 0);
           const entry = byHour.get(hour)!;
           entry.revenue += total;
-          entry.count += 1;
+          // "Clients" : un reçu REFUND n'est pas un passage en boutique.
+          if (r.type !== "REFUND") entry.count += 1;
         }
 
         return storeIds.map((id) => ({

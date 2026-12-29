@@ -219,7 +219,7 @@ function HourlyBarChart({ data, avgMode = false, nowHour }: { data: { hour: numb
                     {fmtTHB(p.revenue)}{avgMode ? " / day" : ""}
                   </div>
                   <div className="text-[11px] text-(--fg-4)">
-                    {avgMode ? `${p.count.toFixed(1)} tickets / day` : `${p.count} receipts`}
+                    {avgMode ? `${p.count.toFixed(1)} clients / day` : `${p.count} clients`}
                   </div>
                 </div>
               );
@@ -1248,16 +1248,18 @@ export function LoyverseDashboard({
                       </Pill>
                     </span>
                   )}
+                  {/* Revenue directement sur la ligne du nom : le chiffre clé
+                      se lit sans scanner la carte. */}
+                  <span className="font-mono text-[13px] font-semibold tabular-nums text-(--fg)">
+                    {fmtTHB(store.revenue_total)}
+                  </span>
                 </div>
 
                 <CardContent className="space-y-3 px-4 pb-4 pt-3">
-                  {/* Mini KPI — the same shape as the global KPI cards above:
-                      Revenue headline, and its context (customers + avg
-                      ticket) as the small faded note under the value. */}
+                  {/* Contexte du revenue (clients + panier moyen) en note
+                      discrète — la valeur est déjà sur la ligne du nom. */}
                   <div className="border-b border-(--line) pb-2.5">
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-(--fg-4)">Revenue</p>
-                    <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-(--fg)">{fmtTHB(store.revenue_total)}</p>
-                    <p className="mt-0.5 text-[10px] text-(--fg-4)">
+                    <p className="text-[10px] text-(--fg-4)">
                       {fmtInt(store.ticket_count)} customers · avg {fmtTHB(store.avg_ticket)}
                     </p>
                   </div>

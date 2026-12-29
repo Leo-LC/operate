@@ -4,8 +4,49 @@ import { withServerCache } from "@/lib/server-cache";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import { bangkokToday } from "@/lib/dates";
 
-/** Cache TTL: the snapshots only change on sync (invalidated in /api/loyverse/sync). */
-const DASHBOARD_CACHE_TTL_MS = 60_000;
+/** Cache TTL: the snapshots only change on sync (invalidated in /api/loyverse/sync),
+ *  so a long TTL is safe — most loads hit the in-process cache and skip the
+ *  query entirely. */
+const DASHBOARD_CACHE_TTL_MS = 5 * 60_000;
+
+/** Only the columns consumed server-side (aggregation) and client-side
+ *  (snapshots are shipped as-is). The old `select *` pulled every numeric +
+ *  metadata column of the table for up to 1500 rows on every cold load. */
+const SNAPSHOT_COLUMNS = [
+  "date", "store_id", "account_key", "location_id",
+  "revenue_total", "vat_7",
+  "tickets_sold", "sale_count", "refund_count", "receipt_count",
+  "snacks_sold", "drinks_sold",
+  "sales_drinks_net", "sales_ticket_net", "sales_snack_net", "sales_goodies_net", "sales_card_surcharge",
+  "payment_cash", "payment_scan", "payment_credit_card",
+  "unmapped_line_items", "unmapped_payments",
+].join(", ");
+
+/** Shape of the narrowed snapshot rows (see SNAPSHOT_COLUMNS). */
+interface SnapshotRow {
+  date: string;
+  store_id: string;
+  account_key: string;
+  location_id: string | null;
+  revenue_total?: number;
+  vat_7?: number;
+  tickets_sold?: number;
+  sale_count?: number;
+  refund_count?: number;
+  receipt_count?: number;
+  snacks_sold?: number;
+  drinks_sold?: number;
+  sales_drinks_net?: number;
+  sales_ticket_net?: number;
+  sales_snack_net?: number;
+  sales_goodies_net?: number;
+  sales_card_surcharge?: number;
+  payment_cash?: number;
+  payment_scan?: number;
+  payment_credit_card?: number;
+  unmapped_line_items?: number;
+  unmapped_payments?: number;
+}
 
 export async function GET(request: Request) {
   const guard = await requireLoyverseAccess();
@@ -58,7 +99,7 @@ export async function GET(request: Request) {
         // Fetch current period + previous period for delta (single query)
         let query = supabase
           .from("loyverse_daily_snapshots")
-          .select("*")
+          .select(SNAPSHOT_COLUMNS)
           .gte("date", prevStartStr)
           .lte("date", effectiveEnd)
           .order("date", { ascending: false })
@@ -73,18 +114,18 @@ export async function GET(request: Request) {
 
         if (error) throw error;
 
-        const rows = snapshots ?? [];
+        const rows = (snapshots ?? []) as unknown as SnapshotRow[];
 
     // Separate current period vs previous period
     const currentRows = rows.filter((r) => r.date >= startStr && r.date <= effectiveEnd);
     const prevRows = rows.filter((r) => r.date >= prevStartStr && r.date <= prevEndStr);
 
-    const ticketsSoldForRow = (r: Record<string, unknown>): number => {
-      const ts = Number((r as { tickets_sold?: number }).tickets_sold ?? 0);
+    const ticketsSoldForRow = (r: SnapshotRow): number => {
+      const ts = Number(r.tickets_sold ?? 0);
       // Fallback for rows before migration: use sale_count - refund_count
       if (ts > 0) return ts;
-      const sc = Number((r as { sale_count?: number }).sale_count ?? 0);
-      const rc = Number((r as { refund_count?: number }).refund_count ?? 0);
+      const sc = Number(r.sale_count ?? 0);
+      const rc = Number(r.refund_count ?? 0);
       return Math.max(0, sc - rc);
     };
 
@@ -92,7 +133,7 @@ export async function GET(request: Request) {
     const kpis = {
       revenue_total: currentRows.reduce((s, r) => s + Number(r.revenue_total ?? 0), 0),
       vat_7: currentRows.reduce((s, r) => s + Number(r.vat_7 ?? 0), 0),
-      ticket_count: currentRows.reduce((s, r) => s + ticketsSoldForRow(r as Record<string, unknown>), 0),
+      ticket_count: currentRows.reduce((s, r) => s + ticketsSoldForRow(r), 0),
       receipt_count: currentRows.reduce((s, r) => s + Number(r.receipt_count ?? 0), 0),
       snacks_sold: currentRows.reduce((s, r) => s + Number(r.snacks_sold ?? 0), 0),
       drinks_sold: currentRows.reduce((s, r) => s + Number(r.drinks_sold ?? 0), 0),
@@ -121,7 +162,7 @@ export async function GET(request: Request) {
       const key = r.store_id as string;
       const existing = agg.get(key);
       const rev = Number(r.revenue_total ?? 0);
-      const tc = ticketsSoldForRow(r as Record<string, unknown>);
+      const tc = ticketsSoldForRow(r);
       const rc = Number(r.receipt_count ?? 0);
       const ss = Number(r.snacks_sold ?? 0);
       const ds = Number(r.drinks_sold ?? 0);

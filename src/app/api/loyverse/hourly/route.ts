@@ -93,7 +93,8 @@ export async function GET(request: Request) {
           const entry = byHour.get(hour);
           if (!entry) continue;
           entry.revenue += total;
-          entry.count += 1;
+          // "Clients" : un reçu REFUND n'est pas un passage en boutique.
+          if (r.type !== "REFUND") entry.count += 1;
         }
 
         return Array.from(byHour.entries()).map(([hour, v]) => ({ hour, revenue: v.revenue, count: v.count }));
