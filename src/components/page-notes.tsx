@@ -8,6 +8,7 @@ import {
   TriangleAlertIcon,
   StickyNoteIcon,
   CheckIcon,
+  PencilIcon,
   RotateCcwIcon,
   Trash2Icon,
   type LucideIcon,
@@ -46,6 +47,10 @@ export function PageNotes() {
   const [newBody, setNewBody] = useState("");
   const [saving, setSaving] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editKind, setEditKind] = useState<NoteKind>("suggestion");
+  const [editBody, setEditBody] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
 
   const loadPageNotes = useCallback(async (path: string) => {
     try {
@@ -150,9 +155,57 @@ export function PageNotes() {
     }
   }
 
+  function startEdit(note: PageNote) {
+    setEditingId(note.id);
+    setEditKind(note.kind);
+    setEditBody(note.body);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditBody("");
+  }
+
+  async function handleEditSave(note: PageNote) {
+    const text = editBody.trim();
+    if (!text) return;
+    setEditSaving(true);
+    try {
+      const res = await fetch(`/api/notes/${note.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: text, kind: editKind }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(j.error || "Error");
+      const updatedAt = new Date().toISOString();
+      const patch = (n: PageNote): PageNote =>
+        n.id === note.id ? { ...n, body: text, kind: editKind, updated_at: updatedAt } : n;
+      setPageNotes((prev) => prev.map(patch));
+      setAllNotes((prev) => prev.map(patch));
+      cancelEdit();
+      toast.success("Note updated");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not update the note");
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  /* Action buttons live inside a <Link> on the "all" tab: swallow the event so
+     acting on a note doesn't also navigate to its page. */
+  function noteAction(fn: () => void) {
+    return (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      fn();
+    };
+  }
+
   function renderNote(note: PageNote, clickable: boolean) {
     const meta = KIND_META[note.kind];
     const Icon = meta.icon;
+    const editing = editingId === note.id;
     const content = (
       <div
         style={{
@@ -185,7 +238,7 @@ export function PageNotes() {
           </span>
           <span style={{ flex: 1 }} />
           <button
-            onClick={() => void handleToggleResolved(note)}
+            onClick={noteAction(() => void handleToggleResolved(note))}
             title={note.resolved ? "Reopen" : "Mark as done"}
             style={{
               width: 24,
@@ -204,7 +257,26 @@ export function PageNotes() {
             {note.resolved ? <RotateCcwIcon size={13} /> : <CheckIcon size={13} />}
           </button>
           <button
-            onClick={() => void handleDelete(note)}
+            onClick={noteAction(editing ? cancelEdit : () => startEdit(note))}
+            title={editing ? "Cancel edit" : "Edit"}
+            style={{
+              width: 24,
+              height: 24,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: "var(--r-sm)",
+              border: "none",
+              background: "transparent",
+              color: editing ? "var(--accent)" : "var(--fg-mute)",
+              cursor: "pointer",
+            }}
+            className="hover:bg-(--row-hover)!"
+          >
+            <PencilIcon size={13} />
+          </button>
+          <button
+            onClick={noteAction(() => void handleDelete(note))}
             title="Delete"
             style={{
               width: 24,
@@ -223,18 +295,88 @@ export function PageNotes() {
             <Trash2Icon size={13} />
           </button>
         </div>
-        <p
-          style={{
-            fontSize: 12.5,
-            lineHeight: 1.5,
-            color: "var(--fg)",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-            margin: 0,
-          }}
-        >
-          {note.body}
-        </p>
+        {editing ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", gap: 4 }}>
+              {KIND_ORDER.map((kind) => {
+                const kMeta = KIND_META[kind];
+                const KIcon = kMeta.icon;
+                const selected = editKind === kind;
+                return (
+                  <button
+                    key={kind}
+                    onClick={noteAction(() => setEditKind(kind))}
+                    title={NOTE_KIND_LABELS[kind]}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      height: 24,
+                      padding: "0 8px",
+                      borderRadius: "var(--r-pill)",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      border: `1px solid ${selected ? kMeta.color : "var(--line)"}`,
+                      background: selected ? kMeta.bg : "transparent",
+                      color: selected ? kMeta.color : "var(--fg-mute)",
+                    }}
+                  >
+                    <KIcon size={12} strokeWidth={2} />
+                    {NOTE_KIND_LABELS[kind]}
+                  </button>
+                );
+              })}
+            </div>
+            <textarea
+              value={editBody}
+              onChange={(e) => setEditBody(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void handleEditSave(note);
+              }}
+              rows={3}
+              autoFocus
+              style={{
+                resize: "none",
+                border: "1px solid var(--line)",
+                borderRadius: "var(--r-sm)",
+                background: "var(--bg)",
+                color: "var(--fg)",
+                fontSize: 12.5,
+                lineHeight: 1.5,
+                padding: "8px 10px",
+                outline: "none",
+                fontFamily: "var(--font-sans)",
+              }}
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 10, color: "var(--fg-mute)" }}>⌘↵</span>
+              <Button size="sm" variant="secondary" onClick={noteAction(cancelEdit)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={noteAction(() => void handleEditSave(note))}
+                disabled={editSaving || !editBody.trim()}
+              >
+                {editSaving ? "…" : "Save"}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p
+            style={{
+              fontSize: 12.5,
+              lineHeight: 1.5,
+              color: "var(--fg)",
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              margin: 0,
+            }}
+          >
+            {note.body}
+          </p>
+        )}
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
           <span
             style={{
