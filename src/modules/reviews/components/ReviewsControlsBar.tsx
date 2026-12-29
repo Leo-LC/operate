@@ -120,26 +120,18 @@ export function ReviewsControlsBar({
 
       {allRatingsMode && (
         <>
-          {fiveInDisplay.length > 0 && fiveAllowBulk && (
-            <Button
-              onClick={() => onBulkConfirm(fiveInDisplay, "5★")}
-              disabled={bulkSending}
-              size="sm"
-              style={{ background: "var(--good-soft)", color: "var(--good)", borderColor: "var(--good)" }}
-            >
-              Send all {fiveInDisplay.length} (5★)
-            </Button>
-          )}
-          {fourInDisplay.length > 0 && fourAllowBulk && (
-            <Button
-              onClick={() => onBulkConfirm(fourInDisplay, "4★")}
-              disabled={bulkSending}
-              size="sm"
-              style={{ background: "var(--warn-soft)", color: "var(--warn)", borderColor: "var(--warn)" }}
-            >
-              Send all {fourInDisplay.length} (4★)
-            </Button>
-          )}
+          {(fiveInDisplay.length > 0 || fourInDisplay.length > 0) &&
+            fiveAllowBulk &&
+            fourAllowBulk && (
+              <Button
+                onClick={() => onBulkConfirm([...fiveInDisplay, ...fourInDisplay], "5★+4★")}
+                disabled={bulkSending}
+                size="sm"
+                style={{ background: "var(--good-soft)", color: "var(--good)", borderColor: "var(--good)" }}
+              >
+                Send all {fiveInDisplay.length + fourInDisplay.length} (5★+4★)
+              </Button>
+            )}
           <Button
             onClick={() => onBulkConfirm(attentionWithRepliesInDisplay, "1–3★")}
             disabled={bulkSending || attentionWithRepliesInDisplay.length === 0}

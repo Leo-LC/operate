@@ -74,7 +74,6 @@ export async function archiveUnrepliedReviews(reviews: ReviewWithLocation[]): Pr
     .filter(Boolean);
 
   if (rows.length === 0) return 0;
-
   const { error } = await supabase
     .from("reviews_cache")
     .upsert(rows, { onConflict: "id" });
@@ -83,4 +82,37 @@ export async function archiveUnrepliedReviews(reviews: ReviewWithLocation[]): Pr
     return 0;
   }
   return rows.length;
+}
+
+/**
+ * Flip `has_reply` on the archived row after a successful reply, so the
+ * inbox's server-side fallback (GET /api/reviews/cached) doesn't resurrect
+ * the review on the next visit. Used by both the session reply route and the
+ * auto-reply cron (which used to leave the flag false until the next daily
+ * sync — the "96 already-replied reviews" bug).
+ *
+ * Best-effort: exact match on Google's resource name first, then a
+ * like-fallback that covers rows archived under a different account path.
+ */
+export async function markRepliedInCache(
+  accountId: string | null,
+  locationName: string,
+  reviewId: string
+): Promise<void> {
+  try {
+    const supabase = getSupabaseServerClient();
+    if (accountId) {
+      const { count } = await supabase
+        .from("reviews_cache")
+        .update({ has_reply: true }, { count: "exact" })
+        .eq("id", `accounts/${accountId}/${locationName}/reviews/${reviewId}`);
+      if ((count ?? 0) > 0) return;
+    }
+    await supabase
+      .from("reviews_cache")
+      .update({ has_reply: true }, { count: "exact" })
+      .like("id", `%/${reviewId}`);
+  } catch {
+    // cache update is cosmetic — never fail the reply
+  }
 }

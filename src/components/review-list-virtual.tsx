@@ -60,6 +60,11 @@ export function ReviewListVirtual({
     scrollMargin,
     measureElement: (node) => (node as HTMLElement).getBoundingClientRect().height,
   });
+  /* NOTE: do NOT call virtualizer.measure() on card expand/collapse. It wipes
+     the measured-size cache, every row falls back to the 280px estimate, and
+     the ResizeObserver never re-fires without an actual resize — rows overlap
+     for good ("read more" pushes some items down, others stay, one ends up
+     on top of the answer). The observer alone handles the height change. */
 
   const virtualItems = virtualizer.getVirtualItems();
   const totalSize = virtualizer.getTotalSize();
@@ -110,14 +115,6 @@ export function ReviewListVirtual({
                   variant={getVariant ? getVariant(r) : variant}
                   position={virtualRow.index + 1}
                    total={reviews.length}
-                  onExpandChange={() => {
-                    // The expanded card changes height: force the virtualizer
-                    // to re-measure after paint so following rows are pushed
-                    // down instead of being overlapped.
-                    requestAnimationFrame(() => {
-                      virtualizer.measure();
-                    });
-                  }}
                   categoryId={getCategory?.(r.reviewId)}
                   onCategoryChange={
                     onCategoryChange

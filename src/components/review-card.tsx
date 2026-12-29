@@ -81,8 +81,6 @@ interface ReviewCardProps {
   position?: number;
   /** Total number of items in the list (optional, for "3 / 24" display). */
   total?: number;
-  /** Called when expand/collapse changes (for virtual list height measurement). */
-  onExpandChange?: (expanded: boolean) => void;
   /** Optional template category identifier (for 4★ / 5★ auto-replies). */
   categoryId?: ReplyCategoryId;
   /** Optional handler when user selects a different template category. */
@@ -101,7 +99,6 @@ export function ReviewCard({
   variant,
   position,
   total,
-  onExpandChange,
   categoryId,
   onCategoryChange,
   onShuffleTemplate,
@@ -113,11 +110,7 @@ export function ReviewCard({
   const isLong = text.length > TRUNCATE_LEN;
 
   const toggleExpanded = () => {
-    setExpanded((prev) => {
-      const next = !prev;
-      onExpandChange?.(next);
-      return next;
-    });
+    setExpanded((prev) => !prev);
   };
 
   const handleSend = async () => {

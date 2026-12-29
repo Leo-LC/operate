@@ -13,7 +13,7 @@ import type { Review } from "@/types/review";
 import type { ReviewWithLocation } from "@/types/review";
 import { getOrganizationAccessToken } from "@/lib/google-token";
 import { readAutoSendEnabled, readStoredReplyConfig } from "@/modules/reviews/lib/server-config";
-import { archiveUnrepliedReviews } from "@/modules/reviews/lib/archive";
+import { archiveUnrepliedReviews, markRepliedInCache } from "@/modules/reviews/lib/archive";
 
 /**
  * Shared review-fetch + reply logic for:
@@ -200,6 +200,10 @@ export async function postReply(
     const err = await res.text();
     throw new Error(`Reply failed for ${reviewId} with status ${res.status}: ${err}`);
   }
+
+  // Mirror the session reply route: flip the cached row so the inbox's
+  // server-side fallback stops resurrecting auto-replied reviews.
+  await markRepliedInCache(accountId, locationName, reviewId);
 }
 
 export function starOf(r: ReviewWithLocation): number {

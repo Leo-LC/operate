@@ -52,6 +52,10 @@ export function readSavedLocationIds(storageKey: string): string[] | null {
   return null;
 }
 
+/** Hard cap mirrored from GET /api/reviews/cached — a response at or above it
+ *  can't distinguish "replied" from "beyond the cap", so we don't reconcile. */
+const SERVER_CACHE_CAP = 500;
+
 interface UseReviewsParams {
   email: string | null | undefined;
   ratingRules: Record<Rating, RatingRule>;
@@ -230,6 +234,26 @@ export function useReviews({
     handleSyncedRef.current = handleSynced;
   }, [handleSynced]);
 
+  /** The 30-min localStorage snapshot can contain reviews replied elsewhere
+   *  (mobile Google app, auto-reply cron, another device): cross-check it
+   *  against the server's unreplied archive and drop the stale ones. Runs in
+   *  the background right after the snapshot restores — never blocks or
+   *  clears the whole list if the check fails. */
+  const reconcileWithServerCache = useCallback(async () => {
+    try {
+      const res = await fetch("/api/reviews/cached", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as { reviews?: ReviewWithLocation[] };
+      const cached = json.reviews;
+      if (!Array.isArray(cached)) return;
+      if (cached.length === 0 || cached.length >= SERVER_CACHE_CAP) return;
+      const unreplied = new Set(cached.map((r) => r.reviewId));
+      setReviews((prev) => prev.filter((r) => unreplied.has(r.reviewId)));
+    } catch {
+      // best-effort — the snapshot stays if the check fails
+    }
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (reviews.length > 0) return;
@@ -261,7 +285,10 @@ export function useReviews({
       }
     };
 
-    if (tryLocal()) return;
+    if (tryLocal()) {
+      void reconcileWithServerCache();
+      return;
+    }
 
     let cancelled = false;
     void (async () => {
