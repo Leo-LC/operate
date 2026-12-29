@@ -515,6 +515,7 @@ export function LoyverseDashboard({
   const [loading, setLoading] = React.useState(true);
   const [syncing, setSyncing] = React.useState(false);
   const [syncProgress, setSyncProgress] = React.useState<string | null>(null);
+  const [syncSummary, setSyncSummary] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [syncError, setSyncError] = React.useState<string | null>(null);
   const [hourlyData, setHourlyData] = React.useState<{ hour: number; revenue: number; count: number }[] | null>(null);
@@ -655,6 +656,7 @@ export function LoyverseDashboard({
     setSyncing(true);
     setSyncError(null);
     setSyncProgress(null);
+    setSyncSummary(null);
     try {
       const body: Record<string, unknown> = {};
       if (rangeDays > 1) body.days = rangeDays;
@@ -666,6 +668,11 @@ export function LoyverseDashboard({
         onProgress: (p) => setSyncProgress(p.total_tasks > 0 ? `${p.done_tasks}/${p.total_tasks}` : null),
       });
       if (!result.ok) throw new Error(result.error ?? "Sync failed");
+      // État des lieux du pull : combien de données la sync a écrites.
+      const parts: string[] = [];
+      if (result.totalSnapshots != null) parts.push(`${result.totalSnapshots} jour(s) × boutique mis à jour`);
+      if (result.errors) parts.push(`${result.errors} erreur(s)`);
+      setSyncSummary(parts.length > 0 ? `✓ ${parts.join(" · ")}` : "✓ Synchronisation terminée");
       if (result.status === "interrupted") {
         setSyncError("Synchronisation partiellement terminée — relancer pour reprendre.");
       }
@@ -924,6 +931,11 @@ export function LoyverseDashboard({
        {hiddenSnapCount > 0 && (
         <p className="text-xs text-(--warn)">
           {hiddenSnapCount} Loyverse row(s) without an attached shop in this period — hidden here. Attach them in Admin › Locations (Loyverse: account key + store ID).
+        </p>
+      )}
+      {syncSummary && !syncing && (
+        <p className="text-xs text-(--fg-3)" role="status">
+          {syncSummary}
         </p>
       )}
 

@@ -22,6 +22,10 @@ export type RunLoyverseSyncResult = {
   status: string;
   error: string | null;
   progress: SyncProgress | null;
+  /** Data written by the run (état des lieux du pull), null when unknown. */
+  totalSnapshots: number | null;
+  /** Tasks that errored across passes, null when unknown. */
+  errors: number | null;
 };
 
 type Opts = {
@@ -52,6 +56,8 @@ export async function runLoyverseSync(
         status: "error",
         error: "Synchronisation trop longue — réessayer pour reprendre là où elle s'est arrêtée",
         progress: lastProgress,
+        totalSnapshots: null,
+        errors: null,
       };
     }
 
@@ -62,7 +68,7 @@ export async function runLoyverseSync(
     }).catch(() => null);
 
     if (!res) {
-      return { ok: false, status: "error", error: "Réseau indisponible", progress: lastProgress };
+      return { ok: false, status: "error", error: "Réseau indisponible", progress: lastProgress, totalSnapshots: null, errors: null };
     }
 
     const json = (await res.json().catch(() => ({}))) as {
@@ -70,6 +76,8 @@ export async function runLoyverseSync(
       run_id?: string;
       status?: string;
       progress?: SyncProgress;
+      total_snapshots?: number;
+      error_tasks?: number;
     };
 
     if (json.progress) {
@@ -86,6 +94,8 @@ export async function runLoyverseSync(
           status: "error",
           error: "Une synchronisation est déjà en cours (autre onglet ?) — réessayer dans un instant",
           progress: lastProgress,
+          totalSnapshots: null,
+          errors: null,
         };
       }
       continue; // fresh POST: our sync re-plans and skips whatever is done
@@ -98,7 +108,7 @@ export async function runLoyverseSync(
     }
 
     if (!res.ok) {
-      return { ok: false, status: "error", error: json.error ?? `Sync failed (HTTP ${res.status})`, progress: lastProgress };
+      return { ok: false, status: "error", error: json.error ?? `Sync failed (HTTP ${res.status})`, progress: lastProgress, totalSnapshots: null, errors: null };
     }
 
     return {
@@ -106,10 +116,12 @@ export async function runLoyverseSync(
       status: json.status ?? "completed",
       error: json.error ?? null,
       progress: lastProgress,
+      totalSnapshots: typeof json.total_snapshots === "number" ? json.total_snapshots : null,
+      errors: typeof json.error_tasks === "number" ? json.error_tasks : (lastProgress?.error_tasks ?? null),
     };
   }
 
-  return { ok: false, status: "error", error: "Synchronisation incomplète — réessayer", progress: lastProgress };
+  return { ok: false, status: "error", error: "Synchronisation incomplète — réessayer", progress: lastProgress, totalSnapshots: null, errors: null };
 }
 
 async function waitForNoActiveRun(pollMs: number, deadlineMs: number): Promise<boolean> {
