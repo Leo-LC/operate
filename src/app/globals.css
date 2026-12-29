@@ -1678,3 +1678,43 @@
     background: var(--line-strong);
     background-clip: content-box;
   }
+
+  /* ── Sidebar nav icons: one micro-motion per module ─────────────────────
+     Each icon answers hover with its own small gesture (2–4px / ≤18°), the
+     way physical objects respond to touch — no two alike, nothing bouncy.
+     Data attribute on the SVG (see dashboard-shell). Disabled for users who
+     prefer reduced motion. */
+  .app-sidebar-nav a svg[data-nav] {
+    transition: transform 280ms var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+  .app-sidebar-nav a:hover svg[data-nav="direction"]       { transform: translateY(-1px) rotate(-8deg); }
+  .app-sidebar-nav a:hover svg[data-nav="loyverse"]        { transform: scale(1.12); }
+  .app-sidebar-nav a:hover svg[data-nav="loyverse-preview"]{ transform: rotate(20deg); }
+  .app-sidebar-nav a:hover svg[data-nav="reports"]         { transform: translateY(-2px); }
+  .app-sidebar-nav a:hover svg[data-nav="challenges"]      { transform: translateY(-2px) scale(1.05); }
+  .app-sidebar-nav a:hover svg[data-nav="reviews"]         { transform: rotate(18deg) scale(1.08); }
+  .app-sidebar-nav a:hover svg[data-nav="customer-insights"] { transform: scaleX(1.1); }
+  .app-sidebar-nav a:hover svg[data-nav="projects"]        { transform: translateY(-1px) rotate(4deg); }
+  .app-sidebar-nav a:hover svg[data-nav="employees"]       { transform: scale(1.08); }
+  .app-sidebar-nav a:hover svg[data-nav="attendance"]      { transform: rotate(-15deg); }
+  .app-sidebar-nav a:hover svg[data-nav="scheduling"]      { transform: translateY(-1px); }
+  .app-sidebar-nav a:hover svg[data-nav="bookings"]        { transform: translateY(-1px) scale(1.08); }
+  .app-sidebar-nav a:hover svg[data-nav="payments"]        { transform: translateY(-1px) rotate(3deg); }
+  .app-sidebar-nav a:hover svg[data-nav="recurring-costs"] { transform: rotate(-4deg); }
+  .app-sidebar-nav a:hover svg[data-nav="shop-settings"]   { transform: rotate(12deg); }
+  .app-sidebar-nav a:hover svg[data-nav="accounting"]      { transform: translateY(-1px) rotate(-5deg); }
+  .app-sidebar-nav a:hover svg[data-nav="loyverse-export"] { transform: translateX(2px); }
+  .app-sidebar-nav a:hover svg[data-nav="documents"]       { transform: translateY(-1px) rotate(3deg); }
+  .app-sidebar-nav a:hover svg[data-nav="animals"]         { transform: translateY(-1px) scale(1.12); }
+  .app-sidebar-nav a:hover svg[data-nav="directory"]       { transform: scale(1.06); }
+  .app-sidebar-nav a:hover svg[data-nav="wiki"]            { transform: rotate(-8deg); }
+  .app-sidebar-nav a:hover svg[data-nav="brand"]           { transform: rotate(14deg); }
+  .app-sidebar-nav a:hover svg[data-nav="admin"]           { transform: translateY(-1px); }
+  @media (prefers-reduced-motion: reduce) {
+    .app-sidebar-nav a svg[data-nav] {
+      transition: none;
+    }
+    .app-sidebar-nav a:hover svg[data-nav] {
+      transform: none;
+    }
+  }

@@ -9,7 +9,7 @@ import {
   StarIcon, CalendarDaysIcon, CalendarCheckIcon, ClockIcon, BanknoteIcon,
   PawPrintIcon, FileTextIcon, CalculatorIcon, TrendingUpIcon,
   UsersIcon, BookOpenIcon, PaletteIcon, ShieldIcon, SearchIcon, ReceiptTextIcon, SlidersHorizontalIcon, CopyIcon,
-  SunIcon, MoonIcon, LogOutIcon, TrophyIcon, VaultIcon, MenuIcon, XIcon, PlugIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, CrownIcon, StoreIcon,
+  SunIcon, MoonIcon, LogOutIcon, TrophyIcon, MenuIcon, XIcon, PlugIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, CrownIcon, StoreIcon,
   SquareKanbanIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -498,6 +498,7 @@ export function DashboardShell({ email, permissions, initialVisibility, children
                       >
                         <Icon
                           size={15}
+                          data-nav={item.id}
                           style={{
                             color: active ? "currentColor" : group.hue,
                             flexShrink: 0,
