@@ -238,7 +238,52 @@ export function ActivityClient({
     [details],
   );
 
+  /** Historique jour par jour (bouton « Dérouler l'historique ») :
+   *  user → jour → libellé (page si connue, sinon module) → visites.
+   *  Un module a un détail de page ce jour-là ? Le rollup module est écarté
+   *  pour ne pas compter la visite deux fois. */
+  const historyByUser = useMemo(() => {
+    const pageDayKeys = new Set<string>();
+    const map = new Map<string, Map<string, Map<string, number>>>();
+    const userKey = (email: string | null, userId: string | null) => email ?? userId ?? "?";
+
+    const bump = (uk: string, day: string, label: string, count: number) => {
+      let byDay = map.get(uk);
+      if (!byDay) {
+        byDay = new Map();
+        map.set(uk, byDay);
+      }
+      let labels = byDay.get(day);
+      if (!labels) {
+        labels = new Map();
+        byDay.set(day, labels);
+      }
+      labels.set(label, (labels.get(label) ?? 0) + count);
+    };
+
+    for (const r of pageRows) {
+      const uk = userKey(r.user_email, r.user_id);
+      pageDayKeys.add(`${uk}|${r.module_key}|${r.visited_on}`);
+      bump(uk, r.visited_on, pageLabel(r.module_key, r.page_key), r.visit_count ?? 1);
+    }
+    for (const r of rows) {
+      const uk = userKey(r.user_email, r.user_id);
+      if (pageDayKeys.has(`${uk}|${r.module_key}|${r.visited_on}`)) continue;
+      bump(uk, r.visited_on, humanize(r.module_key), r.visit_count ?? 1);
+    }
+    return map;
+  }, [rows, pageRows]);
+
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+
+  const toggleHistory = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const toggleUser = (key: string) =>
     setHidden((prev) => {
@@ -475,6 +520,9 @@ export function ActivityClient({
               >
                 {visible.map((d, idx) => {
                   const visits = flattenVisits(d.modules);
+                  const history = historyByUser.get(d.key) ?? new Map<string, Map<string, number>>();
+                  const historyDays = Array.from(history.entries()).sort((a, b) => (a[0] < b[0] ? 1 : -1));
+                  const isExpanded = expanded.has(d.key);
                   return (
                     <div
                       key={d.key}
@@ -592,6 +640,87 @@ export function ActivityClient({
                             ))}
                           </tbody>
                         </table>
+                      )}
+
+                      {/* Historique déroulé : jour par jour, chaque page
+                          visitée avec son compteur (au-delà du groupage). */}
+                      {historyDays.length > 0 && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => toggleHistory(d.key)}
+                            style={{
+                              fontSize: 11,
+                              color: "var(--fg-3)",
+                              background: "none",
+                              border: "none",
+                              cursor: "pointer",
+                              padding: 0,
+                            }}
+                            className="hover:text-(--fg)!"
+                          >
+                            {isExpanded ? "▾" : "▸"} Dérouler l&apos;historique ({historyDays.length}{" "}
+                            jour{historyDays.length > 1 ? "s" : ""})
+                          </button>
+                          {isExpanded && (
+                            <ul
+                              style={{
+                                margin: "8px 0 0",
+                                padding: 0,
+                                listStyle: "none",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 6,
+                                maxHeight: 320,
+                                overflowY: "auto",
+                              }}
+                            >
+                              {historyDays.map(([day, labels]) => (
+                                <li
+                                  key={day}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "baseline",
+                                    gap: 8,
+                                    fontSize: 12,
+                                    color: "var(--fg-3)",
+                                  }}
+                                >
+                                  <span
+                                    className="mono"
+                                    style={{ flexShrink: 0, color: "var(--fg-4)", fontSize: 11 }}
+                                  >
+                                    {day.slice(8)}/{day.slice(5, 7)}
+                                  </span>
+                                  <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                    {Array.from(labels.entries())
+                                      .sort((a, b) => b[1] - a[1])
+                                      .map(([label, count]) => (
+                                        <span
+                                          key={label}
+                                          style={{
+                                            background: "var(--bg-2)",
+                                            border: "1px solid var(--line)",
+                                            borderRadius: "var(--r-sm)",
+                                            padding: "0 6px",
+                                            fontSize: 11,
+                                          }}
+                                        >
+                                          {label}
+                                          <span
+                                            className="mono"
+                                            style={{ marginLeft: 4, color: "var(--fg-4)", fontSize: 10 }}
+                                          >
+                                            ×{count}
+                                          </span>
+                                        </span>
+                                      ))}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                       )}
                     </div>
                   );
