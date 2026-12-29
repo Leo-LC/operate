@@ -38,8 +38,6 @@ function moduleForPath(pathname: string): string | null {
       return "payments";
     case "accounting":
       return "accounting";
-    case "treasury":
-      return "treasury";
     case "documents":
       return "documents";
     case "animals":

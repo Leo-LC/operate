@@ -15,7 +15,6 @@ export type ModuleKey =
   | "loyverse"
   | "loyverse_preview"
   | "direction"
-  | "treasury"
   | "loyverse-sandbox"
   | "customer-insights"
   | "projects"

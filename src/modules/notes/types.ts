@@ -51,7 +51,6 @@ const MODULE_ROUTE_LABELS: [prefix: string, label: string][] = [
   ["/employees", "Employees"],
   ["/accounting", "Accounting"],
   ["/reports", "Reports"],
-  ["/treasury", "Treasury"],
   ["/documents", "Documents"],
   ["/animals", "Animals"],
   ["/directory", "Directory"],

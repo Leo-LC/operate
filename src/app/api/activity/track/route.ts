@@ -19,7 +19,6 @@ const KNOWN_MODULES = new Set([
   "loyverse",
   "loyverse_preview",
   "direction",
-  "treasury",
   "loyverse-sandbox",
   "customer-insights",
   "projects",

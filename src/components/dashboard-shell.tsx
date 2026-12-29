@@ -92,7 +92,6 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "shop-settings", label: "Shop settings", href: "/finance/shop-settings", icon: SlidersHorizontalIcon, module: "reports" },
       { id: "accounting", label: "Accounting", href: "/accounting", icon: CalculatorIcon, module: "accounting" },
       { id: "loyverse-export", label: "Loyverse Export", href: "/loyverse-export", icon: CopyIcon, module: "accounting" },
-      { id: "treasury", label: "Treasury", href: "/treasury", icon: VaultIcon, module: "treasury" },
     ],
   },
   {
