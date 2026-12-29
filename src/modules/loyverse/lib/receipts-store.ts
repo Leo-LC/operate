@@ -165,7 +165,7 @@ interface StoredHeaderRow {
   cancelled_at: string | null;
 }
 
-interface StoredLineRow {
+export interface StoredLineRow {
   account_key: string;
   store_id: string;
   date: string;
@@ -262,13 +262,112 @@ const CHUNK_SIZE = 150;
 
 type SupabaseClient = ReturnType<typeof getSupabaseServerClient>;
 
+/** Clé unique d'une ligne stockée (contrainte DB: account,store,date,receipt,line_index). */
+export function storedLineKey(
+  l: Pick<StoredLineRow, "account_key" | "store_id" | "date" | "receipt_number" | "line_index">,
+): string {
+  return `${l.account_key}|${l.store_id}|${l.date}|${l.receipt_number}|${l.line_index}`;
+}
+
+export interface LineDiff {
+  /** Lignes à écrire (nouvelles ou modifiées). */
+  toUpsert: Record<string, unknown>[];
+  /** Par ticket: index de lignes qui n'existent plus côté POS → à supprimer. */
+  staleIndexes: Map<string, number[]>;
+}
+
+/**
+ * Diff des lignes de tickets entre ce qui est stocké et ce que le fetch Loyverse
+ * renvoie — n'écrit que ce qui a changé (Disk IO: la sync repasse plusieurs fois
+ * par jour sur les mêmes jours; purger+réinsérer chaque ticket réécrivait
+ * ~10k lignes/jour pour zéro changement).
+ *
+ * `fetched_at`/`updated_at` ne sont plus bumpés sur les lignes inchangées —
+ * l'UI n'affiche que le fetched_at de l'en-tête (TicketDetailModal), qui reste
+ * réécrit à chaque sync.
+ */
+export function diffReceiptLines(
+  existing: StoredLineRow[],
+  incoming: StoredReceiptRow[],
+  now: string,
+): LineDiff {
+  const existingByKey = new Map(existing.map((l) => [storedLineKey(l), l]));
+  const toUpsert: Record<string, unknown>[] = [];
+  const incomingKeys = new Set<string>();
+
+  for (const r of incoming) {
+    r.line_items.forEach((l, lineIndex) => {
+      const key = storedLineKey({ account_key: r.account_key, store_id: r.store_id, date: r.date, receipt_number: r.receipt_number, line_index: lineIndex });
+      incomingKeys.add(key);
+      const prev = existingByKey.get(key);
+      const same =
+        prev !== undefined &&
+        prev.item_id === l.item_id &&
+        prev.item_name === l.item_name &&
+        prev.variant_name === l.variant_name &&
+        prev.quantity === l.quantity &&
+        prev.unit_price === l.unit_price &&
+        prev.total_money === l.total_money;
+      if (same) return;
+      toUpsert.push({
+        account_key: r.account_key,
+        store_id: r.store_id,
+        date: r.date,
+        receipt_number: r.receipt_number,
+        line_index: lineIndex,
+        item_id: l.item_id,
+        item_name: l.item_name,
+        variant_name: l.variant_name,
+        quantity: l.quantity,
+        unit_price: l.unit_price,
+        total_money: l.total_money,
+        fetched_at: now,
+        updated_at: now,
+      });
+    });
+  }
+
+  // Lignes stockées qui ne sont plus dans le lot entrant (POS a édité le
+  // ticket) — regroupées par ticket pour une suppression par requête.
+  const staleIndexes = new Map<string, number[]>();
+  for (const l of existing) {
+    if (incomingKeys.has(storedLineKey(l))) continue;
+    const receiptKey = `${l.account_key}|${l.store_id}|${l.date}|${l.receipt_number}`;
+    const idxs = staleIndexes.get(receiptKey);
+    if (idxs) idxs.push(l.line_index);
+    else staleIndexes.set(receiptKey, [l.line_index]);
+  }
+
+  return { toUpsert, staleIndexes };
+}
+
+function keysOrClause(keys: { account_key: string; store_id: string; date: string; receipt_number: string }[]): string {
+  return keys
+    .map((k) => `and(account_key.eq.${k.account_key},store_id.eq.${k.store_id},date.eq.${k.date},receipt_number.eq.${k.receipt_number})`)
+    .join(",");
+}
+
+async function selectExistingLines(
+  supabase: SupabaseClient,
+  keys: { account_key: string; store_id: string; date: string; receipt_number: string }[],
+): Promise<StoredLineRow[]> {
+  if (keys.length === 0) return [];
+  const { data, error } = await supabase
+    .from("loyverse_receipt_items")
+    .select("account_key, store_id, date, receipt_number, line_index, item_id, item_name, variant_name, quantity, unit_price, total_money")
+    .or(keysOrClause(keys));
+  if (error) throw new Error(`loyverse_receipt_items read: ${error.message}`);
+  return (data ?? []) as unknown as StoredLineRow[];
+}
+
 /**
  * Upsert des en-têtes + des lignes de tickets, par tranche de reçus.
  *
  * Les en-têtes suivent la contrainte existante (account_key, store_id, date,
  * receipt_number) — un re-sync met à jour cancelled_at/type/total sans dupliquer.
- * Les lignes d'un ticket sont purgées puis réinsérées (ligne N = position dans
- * le reçu) : si le POS édite un ticket, l'ancien détail ne survit pas.
+ * Les lignes sont DIFFÉRENTIELLES : on ne réécrit que les lignes nouvelles ou
+ * modifiées, et on supprime celles que le POS a retirées (l'ancien purge+insert
+ * réécrivait toutes les lignes de chaque ticket à chaque re-sync du jour).
  */
 export async function upsertReceiptRows(
   supabase: SupabaseClient,
@@ -307,36 +406,29 @@ export async function upsertReceiptRows(
       date: r.date,
       receipt_number: r.receipt_number,
     }));
-    const { error: purgeErr } = await supabase
-      .from("loyverse_receipt_items")
-      .delete()
-      .or(keys.map((k) => `and(account_key.eq.${k.account_key},store_id.eq.${k.store_id},date.eq.${k.date},receipt_number.eq.${k.receipt_number})`).join(","));
-    if (purgeErr) throw new Error(`loyverse_receipt_items purge: ${purgeErr.message}`);
 
-    const lineRows: Record<string, unknown>[] = [];
-    for (const r of chunk) {
-      r.line_items.forEach((l, lineIndex) => {
-        lineRows.push({
-          account_key: r.account_key,
-          store_id: r.store_id,
-          date: r.date,
-          receipt_number: r.receipt_number,
-          line_index: lineIndex,
-          item_id: l.item_id,
-          item_name: l.item_name,
-          variant_name: l.variant_name,
-          quantity: l.quantity,
-          unit_price: l.unit_price,
-          total_money: l.total_money,
-          fetched_at: now,
-          updated_at: now,
-        });
-      });
+    const existingLines = await selectExistingLines(supabase, keys);
+    const { toUpsert, staleIndexes } = diffReceiptLines(existingLines, chunk, now);
+
+    for (const [receiptKey, idxs] of staleIndexes) {
+      const [account_key, store_id, date, receipt_number] = receiptKey.split("|");
+      const { error: delErr } = await supabase
+        .from("loyverse_receipt_items")
+        .delete()
+        .eq("account_key", account_key)
+        .eq("store_id", store_id)
+        .eq("date", date)
+        .eq("receipt_number", receipt_number)
+        .in("line_index", idxs);
+      if (delErr) throw new Error(`loyverse_receipt_items stale delete: ${delErr.message}`);
     }
-    if (lineRows.length > 0) {
-      const { error: lineErr } = await supabase.from("loyverse_receipt_items").upsert(lineRows as never, {
-        onConflict: "account_key,store_id,date,receipt_number,line_index",
-      });
+
+    for (let j = 0; j < toUpsert.length; j += CHUNK_SIZE) {
+      const { error: lineErr } = await supabase
+        .from("loyverse_receipt_items")
+        .upsert(toUpsert.slice(j, j + CHUNK_SIZE) as never, {
+          onConflict: "account_key,store_id,date,receipt_number,line_index",
+        });
       if (lineErr) throw new Error(`loyverse_receipt_items upsert: ${lineErr.message}`);
     }
   }

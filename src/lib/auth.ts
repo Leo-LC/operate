@@ -63,6 +63,15 @@ function getRoleForEmail(email: string | null | undefined): SessionRole {
 }
 
 /**
+ * In-process TTL cache for getDbRoleForEmail — the NextAuth `jwt` callback runs
+ * on EVERY session access (each API route, each server page) and re-queried
+ * `users` each time. Role changes still apply within a minute instead of
+ * instantly; a DB outage inside the TTL window serves the last known role.
+ */
+const dbRoleCache = new Map<string, { value: { role: GlobalRole; userId: string } | null; expiresAt: number }>();
+const DB_ROLE_TTL_MS = 60_000;
+
+/**
  * Looks up a user in the platform DB by email and returns their session role.
  * Returns null if the user is not in the DB yet — caller falls back to env-var role.
  * Fails silently so a DB outage never blocks sign-in.
@@ -70,18 +79,25 @@ function getRoleForEmail(email: string | null | undefined): SessionRole {
 async function getDbRoleForEmail(
   email: string,
 ): Promise<{ role: GlobalRole; userId: string } | null> {
+  const lower = email.toLowerCase();
+  const cached = dbRoleCache.get(lower);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
   try {
     const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
       .from("users")
       .select("id, global_role")
-      .eq("email", email.toLowerCase())
+      .eq("email", lower)
       .single();
-    if (error || !data) return null;
-    const validRoles: GlobalRole[] = ["owner", "admin", "member", "reviewer", "direction"];
-    if (!validRoles.includes(data.global_role as GlobalRole)) return null;
-    const role = data.global_role as GlobalRole;
-    return { role, userId: data.id as string };
+    let value: { role: GlobalRole; userId: string } | null = null;
+    if (!error && data) {
+      const validRoles: GlobalRole[] = ["owner", "admin", "member", "reviewer", "direction"];
+      if (validRoles.includes(data.global_role as GlobalRole)) {
+        value = { role: data.global_role as GlobalRole, userId: data.id as string };
+      }
+    }
+    dbRoleCache.set(lower, { value, expiresAt: Date.now() + DB_ROLE_TTL_MS });
+    return value;
   } catch {
     return null;
   }

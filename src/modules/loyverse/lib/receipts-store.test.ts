@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { groupStoredReceipts, type StoredReceiptRow } from "./receipts-store";
+import { diffReceiptLines, groupStoredReceipts, storedLineKey, type StoredLineRow, type StoredReceiptRow } from "./receipts-store";
 
 function header(over: Partial<Parameters<typeof groupStoredReceipts>[0][number]> = {}) {
   return {
@@ -81,5 +81,112 @@ describe("groupStoredReceipts", () => {
     expect(rows[0].total).toBe(300);
     expect(rows[0].employee_id).toBe("e1");
     expect(rows[0].location_id).toBe("loc1");
+  });
+});
+
+// ── diffReceiptLines (écriture différentielle des lignes de tickets) ────────
+
+const NOW = "2026-12-29T00:00:00.000Z";
+
+function diffReceipt(over: Partial<StoredReceiptRow> & { receipt_number: string }): StoredReceiptRow {
+  return {
+    account_key: "a1",
+    store_id: "s1",
+    location_id: "loc-1",
+    date: "2026-12-28",
+    time: "12:00",
+    type: "SALE",
+    total: 100,
+    payments: [],
+    employee_id: null,
+    receipt_date: null,
+    cancelled_at: null,
+    line_items: [],
+    ...over,
+  };
+}
+
+function storedLine(over: Partial<StoredLineRow> & { receipt_number: string; line_index: number }): StoredLineRow {
+  return {
+    account_key: "a1",
+    store_id: "s1",
+    date: "2026-12-28",
+    item_id: "item-1",
+    item_name: "Espresso",
+    variant_name: null,
+    quantity: 1,
+    unit_price: 50,
+    total_money: 50,
+    ...over,
+  };
+}
+
+describe("storedLineKey", () => {
+  it("uniquely identifies a line", () => {
+    const k = storedLineKey({ account_key: "a", store_id: "s", date: "d", receipt_number: "r", line_index: 2 });
+    expect(k).toBe("a|s|d|r|2");
+  });
+});
+
+describe("diffReceiptLines", () => {
+  it("writes nothing when everything is unchanged", () => {
+    const incoming = [diffReceipt({ receipt_number: "R1", line_items: [{ item_id: "item-1", item_name: "Espresso", variant_name: null, quantity: 1, unit_price: 50, total_money: 50 }] })];
+    const existing = [storedLine({ receipt_number: "R1", line_index: 0 })];
+    const diff = diffReceiptLines(existing, incoming, NOW);
+    expect(diff.toUpsert).toEqual([]);
+    expect(diff.staleIndexes.size).toBe(0);
+  });
+
+  it("writes only the changed line", () => {
+    const incoming = [
+      diffReceipt({
+        receipt_number: "R1",
+        line_items: [
+          { item_id: "item-1", item_name: "Espresso", variant_name: null, quantity: 1, unit_price: 50, total_money: 50 },
+          { item_id: "item-2", item_name: "Latte", variant_name: null, quantity: 2, unit_price: 60, total_money: 120 },
+        ],
+      }),
+    ];
+    const existing = [
+      storedLine({ receipt_number: "R1", line_index: 0 }),
+      storedLine({ receipt_number: "R1", line_index: 1, item_id: "item-2", item_name: "Latte", quantity: 1, unit_price: 60, total_money: 60 }),
+    ];
+    const diff = diffReceiptLines(existing, incoming, NOW);
+    expect(diff.toUpsert).toHaveLength(1);
+    expect(diff.toUpsert[0]).toMatchObject({ line_index: 1, quantity: 2, total_money: 120, fetched_at: NOW });
+    expect(diff.staleIndexes.size).toBe(0);
+  });
+
+  it("flags stale line indexes when the POS removed a line", () => {
+    const incoming = [diffReceipt({ receipt_number: "R1", line_items: [{ item_id: "item-1", item_name: "Espresso", variant_name: null, quantity: 1, unit_price: 50, total_money: 50 }] })];
+    const existing = [
+      storedLine({ receipt_number: "R1", line_index: 0 }),
+      storedLine({ receipt_number: "R1", line_index: 1, item_id: "item-3" }),
+      storedLine({ receipt_number: "R1", line_index: 2, item_id: "item-4" }),
+    ];
+    const diff = diffReceiptLines(existing, incoming, NOW);
+    expect(diff.toUpsert).toEqual([]);
+    const stale = diff.staleIndexes.get("a1|s1|2026-12-28|R1");
+    expect(stale).toEqual([1, 2]);
+  });
+
+  it("inserts new receipts' lines and deletes all lines of emptied tickets", () => {
+    const incoming = [
+      diffReceipt({ receipt_number: "R2", line_items: [{ item_id: "item-9", item_name: "Cappuccino", variant_name: "FULL PRICE(no drink)", quantity: 3, unit_price: 70, total_money: 210 }] }),
+      diffReceipt({ receipt_number: "R3" }),
+    ];
+    const existing = [storedLine({ receipt_number: "R3", line_index: 0, item_id: "item-old" })];
+    const diff = diffReceiptLines(existing, incoming, NOW);
+    expect(diff.toUpsert).toHaveLength(1);
+    expect(diff.toUpsert[0]).toMatchObject({ receipt_number: "R2", line_index: 0, quantity: 3 });
+    expect(diff.staleIndexes.get("a1|s1|2026-12-28|R3")).toEqual([0]);
+    expect(diff.staleIndexes.has("a1|s1|2026-12-28|R2")).toBe(false);
+  });
+
+  it("treats a quantity change from 0 to 0.5 as a change (float equality is exact)", () => {
+    const incoming = [diffReceipt({ receipt_number: "R1", line_items: [{ item_id: "item-1", item_name: "Espresso", variant_name: null, quantity: 0.5, unit_price: 50, total_money: 25 }] })];
+    const existing = [storedLine({ receipt_number: "R1", line_index: 0, quantity: 0, total_money: 0 })];
+    const diff = diffReceiptLines(existing, incoming, NOW);
+    expect(diff.toUpsert).toHaveLength(1);
   });
 });

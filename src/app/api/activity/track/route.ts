@@ -68,6 +68,17 @@ export async function POST(request: Request) {
   }
   if (!userId) return Response.json({ ok: true, tracked: false });
 
+  // One round trip: bump module_visits (and page_visits when a sub-page is
+  // given) atomically. The old read-modify-write cost up to 4 queries per
+  // client-side navigation (Disk IO). The legacy path stays as a fallback for
+  // databases not yet migrated to `bump_visit` (20261229000000).
+  const { error: rpcError } = await supabase.rpc("bump_visit", {
+    p_user_id: userId,
+    p_module_key: moduleKey,
+    p_page_key: pageKey,
+  });
+  if (!rpcError) return Response.json({ ok: true, tracked: true });
+
   const visitedOn = bangkokDate();
 
   // One row per (user, module, day): insert, otherwise bump last_seen_at + counter.

@@ -7,7 +7,7 @@ import { salesNetTotal, expTotal, hrTotal, DAILY_ENTRY_SUMMARY_COLUMNS } from "@
 import type { DailyEntry } from "@/modules/accounting/types";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
 import { bangkokOffsetDate, bangkokYesterday } from "@/lib/dates";
-import { lastRealEntryByShop } from "@/modules/direction/lib/freshness";
+import { REAL_ENTRY_FIELDS, lastRealEntryByShop } from "@/modules/direction/lib/freshness";
 
 function agg(entries: DailyEntry[]) {
   const revenue = entries.reduce((s, e) => s + salesNetTotal(e), 0);
@@ -168,15 +168,16 @@ export async function GET(request: Request) {
       .select("slug, label")
       .eq("organization_id", DEFAULT_ORG_ID)
       .order("label"),
-    // Fenêtre de 90 jours ≤ veille, colonnes comptables seulement : sert à la fois
-    // à la fraîcheur par boutique (dernière vraie saisie) et au dernier coffre connu.
-    // Filtrée sur les boutiques sélectionnées côté serveur (selectedIds connu plus bas).
+    // Fenêtre de 90 jours ≤ veille : sert à la fois à la fraîcheur par boutique
+    // (dernière vraie saisie) et au dernier coffre connu. Colonnes réduites aux
+    // seuls champs consommés par lastRealEntryByShop (Disk IO — cette fenêtre
+    // couvre toutes les boutiques et tirait ~40 colonnes à chaque ouverture du
+    // rapport). Filtrée sur les boutiques sélectionnées côté serveur.
     supabase
       .from("daily_entries")
       .select([
-        ...DAILY_ENTRY_SUMMARY_COLUMNS,
-        "location_id", "entry_date",
-        "cash_to_boss", "cash_safe", "updated_at",
+        "location_id", "entry_date", "updated_at",
+        ...REAL_ENTRY_FIELDS,
       ].join(", "))
       .eq("organization_id", DEFAULT_ORG_ID)
       .gte("entry_date", bangkokOffsetDate(-90))

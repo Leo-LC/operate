@@ -50,9 +50,12 @@ export async function GET(request: Request) {
 
     const [shiftsRes, salesRes, snapRes] = await Promise.all([
       applyScope(
+        // Colonnes réduites aux champs consommés plus bas (Disk IO — ces
+        // fenêtres peuvent couvrir un mois ou plus ; select("*") tirait toutes
+        // les colonnes techniques pour rien).
         supabase
           .from("loyverse_shifts_raw")
-          .select("*")
+          .select("id, account_key, store_id, location_id, date, shifts, shift_count, fetched_at, updated_at")
           .gte("date", from)
           .lte("date", to)
           .order("date", { ascending: true })
@@ -61,7 +64,7 @@ export async function GET(request: Request) {
       applyScope(
         supabase
           .from("loyverse_daily_sales")
-          .select("*")
+          .select("id, account_key, store_id, location_id, date, sales_by_category, sales_by_item, receipt_count, fetched_at, updated_at")
           .gte("date", from)
           .lte("date", to)
           .order("date", { ascending: true })
