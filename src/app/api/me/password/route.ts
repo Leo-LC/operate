@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
   const supabase = getSupabaseServerClient();
   const password_hash = await bcrypt.hash(password, 10);
-  let updates: Record<string, unknown> = {
+  const updates: Record<string, unknown> = {
     password_hash,
     updated_at: new Date().toISOString(),
   };

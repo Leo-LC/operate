@@ -6,7 +6,6 @@ import { getUserPermissionsFromSession } from "@/core/permissions/server";
 import {
   salesNetTotal,
   expCashTotal,
-  expBankTotal,
   expTotal,
   hrTotal,
   paymentDelta,
