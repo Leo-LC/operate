@@ -88,9 +88,30 @@ export async function writeBackForDate(
     return result;
   }
 
+  // Multiple stores can share one location (each POS swap keeps the old
+  // store's snapshots — retired ~Nov 2026, e.g. Samui c5fdd307… → 32aa8ff3…).
+  // Upserting every snapshot with onConflict location_id,entry_date meant the
+  // LAST row iterated won: the dormant zero-store could wipe the real sales
+  // (Samui/Phangan 2026-11-16 zeros). One snapshot per location: the one with
+  // the day's revenue (ties → first); an all-zero day still writes zeros.
+  const rowsByLocation = new Map<string, (typeof rows[number])[]>();
+  for (const r of rows) {
+    const locId = r.location_id as string;
+    const list = rowsByLocation.get(locId) ?? [];
+    list.push(r);
+    rowsByLocation.set(locId, list);
+  }
+  const picked: typeof rows = [];
+  for (const list of rowsByLocation.values()) {
+    const winner = list
+      .map((r, i) => ({ r, i, revenue: Number(r.revenue_total ?? 0) }))
+      .sort((a, b) => b.revenue - a.revenue || a.i - b.i)[0].r;
+    picked.push(winner);
+  }
+
   const upserts: Array<Record<string, unknown>> = [];
 
-  for (const snap of rows) {
+  for (const snap of picked) {
     const location_id = snap.location_id as string;
     const existingRow = existingByLocation.get(location_id);
 
