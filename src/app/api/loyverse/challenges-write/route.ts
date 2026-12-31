@@ -1,4 +1,5 @@
 import { requireLoyverseOwner } from "@/modules/loyverse/lib/guard";
+import { errorMessage } from "@/lib/utils";
 import { syncChallengesFromLoyverse } from "@/modules/challenges/lib/sync-from-loyverse";
 import { bangkokMonth } from "@/lib/dates";
 
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
     const result = await syncChallengesFromLoyverse(month, { dryRun, force });
     return Response.json(result);
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errorMessage(e);
     return Response.json({ error: msg }, { status: 500 });
   }
 }
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     const result = await syncChallengesFromLoyverse(month, { dryRun: true });
     return Response.json({ ...result, hint: "POST { month, dryRun:false, force:false } pour écrire (force=true écrase l'existant)" });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errorMessage(e);
     return Response.json({ error: msg }, { status: 500 });
   }
 }

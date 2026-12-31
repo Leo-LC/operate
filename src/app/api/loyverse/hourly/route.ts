@@ -1,4 +1,5 @@
 import { isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
+import { errorMessage } from "@/lib/utils";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { withServerCache } from "@/lib/server-cache";
@@ -102,7 +103,7 @@ export async function GET(request: Request) {
     );
     return Response.json({ date: dates.length === 1 ? dates[0] : undefined, from: dates[0], to: dates[dates.length - 1], days: dates.length, store_id: storeId, hourly });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errorMessage(e);
     return Response.json({ error: msg }, { status: 500 });
   }
 }

@@ -13,6 +13,7 @@ import { normalizeName, type PriceBucket, type VariantBucket } from "./item-anal
 import type { LoyverseReceipt, LoyverseStore } from "@/modules/loyverse-sandbox/types";
 import { LOYVERSE_SYNC_CONCURRENCY } from "../config";
 import type { SyncAllResult, SyncPerAccountResult, SyncPerStoreResult, SyncProgress } from "../types";
+import { errorMessage } from "@/lib/utils";
 
 export type { SyncTaskKey };
 
@@ -185,7 +186,7 @@ async function syncShiftsForStoreDate(
     return { stored: true, shift_count: shifts.length };
   } catch (err) {
     const body = err instanceof LoyverseApiError ? (err.body ? ` ${JSON.stringify(err.body).slice(0, 300)}` : "") : "";
-    const message = err instanceof LoyverseApiError ? `${err.message}${body} (${err.status})` : err instanceof Error ? err.message : String(err);
+    const message = err instanceof LoyverseApiError ? `${err.message}${body} (${err.status})` : errorMessage(err);
     return { stored: false, shift_count: 0, error: message };
   }
 }
@@ -459,7 +460,7 @@ async function syncStoreDate(
     };
   } catch (err) {
     const body = err instanceof LoyverseApiError ? (err.body ? ` ${JSON.stringify(err.body).slice(0, 500)}` : "") : "";
-    const message = err instanceof LoyverseApiError ? `${err.message}${body} (${err.status})` : err instanceof Error ? err.message : String(err);
+    const message = err instanceof LoyverseApiError ? `${err.message}${body} (${err.status})` : errorMessage(err);
     return { store_id: storeId, location_id, date, snapshot: null, error: message };
   }
 }
@@ -640,7 +641,7 @@ async function planAccount(
     try {
       catalog = await fetchCatalogWithCache(account);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorMessage(err);
       return { account, storeIds: stores.map((s) => s.id), catalog: null, tasks: [], error: `Catalog fetch failed: ${msg}` };
     }
 
@@ -740,7 +741,7 @@ async function planAccount(
 
     return { account, storeIds: stores.map((s) => s.id), catalog, tasks };
   } catch (err) {
-    const message = err instanceof LoyverseApiError ? `${err.message} (${err.status})` : err instanceof Error ? err.message : String(err);
+    const message = err instanceof LoyverseApiError ? `${err.message} (${err.status})` : errorMessage(err);
     return { account, storeIds: [], catalog: null, tasks: [], error: message };
   }
 }

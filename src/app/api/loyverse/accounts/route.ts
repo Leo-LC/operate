@@ -1,4 +1,5 @@
 import { getAccounts as getEnvAccounts } from "@/lib/loyverse/accounts";
+import { errorMessage } from "@/lib/utils";
 import {
   clearAccountsCache,
   getAccountsAsync,
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
       { limit: 50 },
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return Response.json({ error: `Token rejected by Loyverse API: ${message}` }, { status: 502 });
   }
 

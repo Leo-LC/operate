@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import { bangkokToday } from "@/lib/dates";
+import { errorMessage } from "@/lib/utils";
 
 // Tickets (en-têtes + paiements) d'une journée, lus depuis loyverse_receipts
 // (rempli par loyverse-sync). Sert au rapprochement tickets vs paiements du shift.
@@ -43,12 +44,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ date, receipts: data ?? [] });
   } catch (err) {
     // Supabase errors are plain objects ({ message, code, … }), not Error.
-    const message =
-      err instanceof Error
-        ? err.message
-        : typeof err === "object" && err && "message" in err
-          ? String((err as { message: unknown }).message)
-          : String(err);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

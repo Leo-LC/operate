@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorMessage } from "@/lib/utils";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
@@ -36,7 +37,7 @@ export async function GET() {
       groups: rows.map((r) => ({ id: r.id, name: r.name, item_names: r.item_names ?? [], created_by: r.created_by, created_at: r.created_at })),
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ group: data });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -110,7 +111,7 @@ export async function DELETE(request: Request) {
     if (error) throw error;
     return NextResponse.json({ deleted: id });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

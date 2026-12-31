@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorMessage } from "@/lib/utils";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import {
@@ -133,7 +134,7 @@ export async function GET(request: Request) {
     const csv = ["Date,Shop,Product,Category,Quantity,Revenue (THB)", ...lines].join("\n");
     return csvResponse(csv, from, to);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

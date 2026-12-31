@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorMessage } from "@/lib/utils";
 import { getAccountsAsync } from "@/lib/loyverse/accounts-server";
 import { fetchCatalogWithCache } from "@/lib/loyverse/catalog-cache";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
@@ -159,7 +160,7 @@ export async function GET(request: Request) {
     setCachedPriceAudit(date, payload);
     return NextResponse.json(payload);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

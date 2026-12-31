@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorMessage } from "@/lib/utils";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
@@ -114,7 +115,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ month, preview, unmapped: unmappedPreview });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorMessage(err);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

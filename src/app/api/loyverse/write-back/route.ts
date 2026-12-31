@@ -1,4 +1,5 @@
 import { requireLoyverseOwner } from "@/modules/loyverse/lib/guard";
+import { errorMessage } from "@/lib/utils";
 import { isWriteBackEnabled, writeBackForDate } from "@/modules/loyverse/lib/write-back";
 import { bangkokToday } from "@/lib/dates";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     const result = await writeBackForDate(date, { dryRun, force: true });
     return Response.json({ ...result, date, dryRun, forced: force });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errorMessage(e);
     return Response.json({ error: msg }, { status: 500 });
   }
 }

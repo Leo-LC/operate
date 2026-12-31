@@ -31,3 +31,19 @@ const twMerge = extendTailwindMerge({
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+/**
+ * Human-readable message from any thrown value. Errors that are not `Error`
+ * instances (e.g. Supabase PostgrestError: a plain { message, code, details }
+ * object) used to fall through to String(err) → "[object Object]", which hid
+ * the real cause from the UI. The message property is the first-class signal.
+ */
+export function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "object" && err !== null) {
+    const obj = err as Record<string, unknown>;
+    if (typeof obj.message === "string" && obj.message.trim() !== "") return obj.message;
+  }
+  if (typeof err === "string" && err.trim() !== "") return err;
+  return String(err);
+}

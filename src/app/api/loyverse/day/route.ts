@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorMessage } from "@/lib/utils";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { requireLoyverseAccess } from "@/modules/loyverse/lib/guard";
 import { bangkokToday } from "@/lib/dates";
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ date, shifts, sales, snapshots });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

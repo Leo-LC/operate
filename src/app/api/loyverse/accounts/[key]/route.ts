@@ -1,4 +1,5 @@
 import { clearAccountsCache } from "@/lib/loyverse/accounts-server";
+import { errorMessage } from "@/lib/utils";
 import { loyverseFetch } from "@/lib/loyverse/client";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { requireLoyverseOwner } from "@/modules/loyverse/lib/guard";
@@ -28,7 +29,7 @@ export async function PATCH(request: Request, { params }: { params: { key: strin
     try {
       await loyverseFetch<{ stores: unknown }>({ key, label: key, token: patch.token }, "/stores", { limit: 1 });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       return Response.json({ error: `Token rejected by Loyverse API: ${message}` }, { status: 502 });
     }
   }

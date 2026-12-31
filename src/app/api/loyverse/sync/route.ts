@@ -1,4 +1,5 @@
 import { getAccountsAsync, isLoyverseConfiguredAsync } from "@/lib/loyverse/accounts-server";
+import { errorMessage } from "@/lib/utils";
 import { LoyverseApiError } from "@/lib/loyverse/client";
 import { invalidateServerCache } from "@/lib/server-cache";
 import { requireLoyverseSync } from "@/modules/loyverse/lib/guard";
@@ -54,7 +55,7 @@ async function runSync(request: Request, bodyOverride?: Record<string, unknown>)
     }
     return Response.json(result);
   } catch (err) {
-    const message = err instanceof LoyverseApiError ? err.message : err instanceof Error ? err.message : String(err);
+    const message = err instanceof LoyverseApiError ? err.message : errorMessage(err);
     const status = err instanceof LoyverseApiError ? err.status : 500;
     return Response.json({ error: message }, { status: status >= 500 ? 500 : status });
   }
@@ -92,7 +93,7 @@ export async function GET(request: Request) {
     if (result.status === "interrupted") return Response.json(result, { status: 202 });
     return Response.json(result);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return Response.json({ error: message }, { status: 500 });
   }
 }
