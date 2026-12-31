@@ -5,22 +5,8 @@ import { writeAuditLog } from "@/modules/admin/lib/audit";
 import { hasModuleAccess } from "@/core/permissions/guards";
 import { getUserPermissionsFromSession } from "@/core/permissions/server";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
-import { IMPORT_COLUMNS, REQUIRED_IMPORT_HEADERS } from "./columns";
-
-// Handles both dot (1234.56) and comma (1234,56 or 1.234,56) decimal separators,
-// strips currency symbols, and treats blank/missing as 0.
-function parseNumeric(raw: string): number {
-  const s = raw.trim().replace(/[^\d.,-]/g, "");
-  if (!s || s === "-") return 0;
-  const lastComma = s.lastIndexOf(",");
-  const lastDot   = s.lastIndexOf(".");
-  if (lastComma > lastDot) {
-    // European format: "1.234,56" or "1234,56"
-    return parseFloat(s.replace(/\./g, "").replace(",", ".")) || 0;
-  }
-  // Standard format: "1,234.56" or "1234.56"
-  return parseFloat(s.replace(/,/g, "")) || 0;
-}
+import { parseDailyEntriesTab } from "@/app/api/accounting/import-sheets/lib";
+import { AUTO_FILLABLE_FIELDS, isWriteBackEnabled } from "@/modules/loyverse/lib/write-back";
 
 function parseCsvLine(line: string): string[] {
   const cells: string[] = [];
@@ -84,52 +70,34 @@ export async function POST(request: Request) {
   if (rawLines.length < 2)
     return Response.json({ error: "CSV must have a header row and at least one data row" }, { status: 400 });
 
-  const headers = parseCsvLine(rawLines[0]).map((h) => h.trim().toLowerCase());
+  // Same parser as the Sheets import: layout detection (2027 master / 2026
+  // legacy), multi-format dates, numeric coercion, empty-row skip.
+  const tab = parseDailyEntriesTab(rawLines.map(parseCsvLine));
+  if ("error" in tab)
+    return Response.json({ error: tab.error }, { status: 400 });
 
-  const missing = REQUIRED_IMPORT_HEADERS.filter((h) => !headers.includes(h));
-  if (missing.length > 0)
-    return Response.json({ error: `Missing required columns: ${missing.join(", ")}` }, { status: 400 });
+  // Loyverse owns the sales/payment/vat columns when write-back is on —
+  // same contract as the Sheets import.
+  const importColumns = isWriteBackEnabled()
+    ? tab.layout.columns.filter((c) => !AUTO_FILLABLE_FIELDS.includes(c.db as never))
+    : tab.layout.columns;
 
-  // Build index: csv column name → position in row
-  const idx = (name: string) => headers.indexOf(name);
-
-  const errors: string[] = [];
-  const toUpsert: object[] = [];
-
-  for (let i = 1; i < rawLines.length; i++) {
-    const rowNum = i + 1;
-    const cells  = parseCsvLine(rawLines[i]);
-    const get    = (name: string) => (cells[idx(name)] ?? "").trim();
-
-    const dateVal = get("date");
-
-    // Skip the template hint row (header-format placeholder)
-    if (dateVal === "YYYY-MM-DD") continue;
-
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
-      errors.push(`Row ${rowNum}: invalid date "${dateVal}" — expected YYYY-MM-DD (e.g. 2026-01-15)`);
-      continue;
-    }
-
+  const errors = tab.errors;
+  const toUpsert: object[] = tab.rows.map(({ entryDate, values, notes }) => {
     const row: Record<string, unknown> = {
       organization_id: DEFAULT_ORG_ID,
       location_id:     locationId,
-      entry_date:      dateVal,
+      entry_date:      entryDate,
       updated_by:      session.user.userId ?? null,
       created_by:      session.user.userId ?? null,
       updated_at:      new Date().toISOString(),
+      notes,
     };
-
-    for (const col of IMPORT_COLUMNS) {
-      if (col.db === "date") continue;
-      row[col.db] = parseNumeric(get(col.csv));
+    for (const col of importColumns) {
+      row[col.db] = values[col.db];
     }
-    // notes is optional — include if column present
-    const notesIdx = headers.indexOf("notes");
-    row["notes"] = notesIdx >= 0 ? (cells[notesIdx] ?? "").trim() || null : null;
-
-    toUpsert.push(row);
-  }
+    return row;
+  });
 
   if (errors.length > 0 && toUpsert.length === 0)
     return Response.json({ error: "All rows failed validation", errors }, { status: 422 });

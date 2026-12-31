@@ -112,7 +112,7 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
     supabase
       .from("daily_entries")
       .select(
-        "location_id, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, sales_card_surcharge, exp_drinks_cash, exp_animals_cash, exp_makro_bank"
+        "location_id, sales_drinks_ttc, sales_ticket_ttc, sales_snack_ttc, sales_merchandise_ttc, sales_card_surcharge, exp_fnb_cash, exp_animal_care_cash, exp_bank_expenses"
       )
       .eq("organization_id", DEFAULT_ORG_ID)
       .gte("entry_date", rangeStartDate)
@@ -174,16 +174,16 @@ export async function getChallengesOverview(month: string): Promise<LocationOver
       internalName: gbpToInternalName.get(canonicalId) ?? null,
     };
     const rowSalesNet =
-      (row.sales_drinks_net ?? 0) +
-      (row.sales_ticket_net ?? 0) +
-      (row.sales_snack_net ?? 0) +
-      (row.sales_goodies_net ?? 0) +
+      (row.sales_drinks_ttc ?? 0) +
+      (row.sales_ticket_ttc ?? 0) +
+      (row.sales_snack_ttc ?? 0) +
+      (row.sales_merchandise_ttc ?? 0) +
       (row.sales_card_surcharge ?? 0);
     existing.salesNetIncVat += rowSalesNet;
-    existing.salesGoodiesNet += row.sales_goodies_net ?? 0;
-    existing.salesTicketNet += row.sales_ticket_net ?? 0;
+    existing.salesGoodiesNet += row.sales_merchandise_ttc ?? 0;
+    existing.salesTicketNet += row.sales_ticket_ttc ?? 0;
     existing.opexSum +=
-      (row.exp_drinks_cash ?? 0) + (row.exp_animals_cash ?? 0) + (row.exp_makro_bank ?? 0);
+      (row.exp_fnb_cash ?? 0) + (row.exp_animal_care_cash ?? 0) + (row.exp_bank_expenses ?? 0);
     accByLoc.set(canonicalId, existing);
   }
 

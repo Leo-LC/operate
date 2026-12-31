@@ -52,7 +52,7 @@ function buildSmartRow(year: number, month: number, day: number, entry: DailyEnt
   const dayLabel = weekdayShort(year, month, day);
   if (!entry) return { day, date, dayLabel, sales: 0, payments: 0, expenses: 0, hr: 0, net: 0, hasEntry: false };
   const sales = salesNetTotal(entry);
-  const payments = entry.payment_cash + entry.payment_scan + entry.payment_credit_card;
+  const payments = entry.payment_cash + entry.payment_qr + entry.payment_credit_card;
   const expenses = expTotal(entry);
   const hr = hrTotal(entry);
   const net = sales - expenses - hr;
@@ -213,7 +213,7 @@ export function DailyEntriesTable({
         const cashEnd = cashEndDayCalc(entry);
         const safe = entry.cash_safe_is_override
           ? entry.cash_safe
-          : cashSafeCalc(cashEnd, prevSafe, entry.cash_to_boss, hrCashPaid(entry));
+          : cashSafeCalc(cashEnd, prevSafe, entry.cash_deposits, hrCashPaid(entry));
         map.set(date, { cashEndDay: cashEnd, cashSafe: safe });
         prevSafe = safe;
       } else {
@@ -263,7 +263,7 @@ export function DailyEntriesTable({
       const cashEnd = cashEndDayCalc(fakeEntry);
       const prevDateKey = openDay > 1 ? isoDate(year, month, openDay - 1) : null;
       const prevSafe = prevDateKey ? (computedValues.get(prevDateKey)?.cashSafe ?? 0) : (prevMonthCashSafe ?? 0);
-      const safeCash = cashSafeCalc(cashEnd, prevSafe, fakeEntry.cash_to_boss, hrCashPaid(fakeEntry));
+      const safeCash = cashSafeCalc(cashEnd, prevSafe, fakeEntry.cash_deposits, hrCashPaid(fakeEntry));
 
       const res = await fetch("/api/accounting/entries", {
         method: "POST",

@@ -61,7 +61,7 @@ function SectionHeading({
 
 type DashboardKpis = {
   revenue_total: number;
-  vat_7: number;
+  vat_amount: number;
   ticket_count: number;
   receipt_count: number;
   snacks_sold: number;
@@ -91,7 +91,7 @@ type DashboardData = {
   date_range: { start: string; end: string; days: number; prev_start?: string; prev_end?: string };
   kpis: DashboardKpis;
   per_store: PerStore[];
-  snapshots: Array<{ date: string; revenue_total: number; account_key: string; store_id: string; vat_7?: number; ticket_count?: number; tickets_sold?: number; receipt_count?: number; snacks_sold?: number; sale_count?: number; refund_count?: number; location_id?: string | null; sales_drinks_net?: number; sales_ticket_net?: number; sales_snack_net?: number; sales_goodies_net?: number; sales_card_surcharge?: number; payment_cash?: number; payment_scan?: number; payment_credit_card?: number } & Record<string, unknown>>;
+  snapshots: Array<{ date: string; revenue_total: number; account_key: string; store_id: string; vat_amount?: number; ticket_count?: number; tickets_sold?: number; receipt_count?: number; snacks_sold?: number; sale_count?: number; refund_count?: number; location_id?: string | null; sales_drinks_ttc?: number; sales_ticket_ttc?: number; sales_snack_ttc?: number; sales_merchandise_ttc?: number; sales_card_surcharge?: number; payment_cash?: number; payment_qr?: number; payment_credit_card?: number } & Record<string, unknown>>;
   prev_snapshots?: Array<Record<string, unknown>>;
 };
 type StatusData = {
@@ -766,7 +766,7 @@ export function LoyverseDashboard({
       if (d < startStr || d > endStr) return false;
       return inSelection(r);
     });
-    const filteredVat = filteredCurrentSnaps.reduce((a, b) => a + Number((b as unknown as { vat_7?: number }).vat_7 ?? 0), 0);
+    const filteredVat = filteredCurrentSnaps.reduce((a, b) => a + Number((b as unknown as { vat_amount?: number }).vat_amount ?? 0), 0);
     const filteredSnacks = perStore.reduce((s, r) => s + r.snacks_sold, 0);
     const filteredDrinks = perStore.reduce((s, r) => s + r.drinks_sold, 0);
     const filteredTickets = perStore.reduce((s, r) => s + r.ticket_count, 0);
@@ -788,7 +788,7 @@ export function LoyverseDashboard({
 
     return {
       revenue_total: rev,
-      vat_7: filteredVat || kpis.vat_7 * (perStore.length / Math.max(1, kpis.store_count)),
+      vat_amount: filteredVat || kpis.vat_amount * (perStore.length / Math.max(1, kpis.store_count)),
       ticket_count: filteredTickets,
       receipt_count: filteredReceipts,
       snacks_sold: filteredSnacks,

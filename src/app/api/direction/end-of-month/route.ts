@@ -64,7 +64,7 @@ export async function GET(request: Request) {
       supabase.from("locations").select("id, name, default_service_charge_pct").eq("organization_id", DEFAULT_ORG_ID).eq("is_active", true).order("name"),
       supabase
         .from("daily_entries")
-        .select("location_id, entry_date, cash_safe, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, sales_card_surcharge")
+        .select("location_id, entry_date, cash_safe, sales_drinks_ttc, sales_ticket_ttc, sales_snack_ttc, sales_merchandise_ttc, sales_card_surcharge")
         .eq("organization_id", DEFAULT_ORG_ID)
         .gte("entry_date", bounds.start)
         .lte("entry_date", bounds.end),

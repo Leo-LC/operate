@@ -6,14 +6,14 @@ export type LoyverseSnapshot = {
   store_id: string;
   location_id: string | null;
   date: string; // YYYY-MM-DD
-  sales_drinks_net: number;
-  sales_ticket_net: number;
-  sales_snack_net: number;
-  sales_goodies_net: number;
+  sales_drinks_ttc: number;
+  sales_ticket_ttc: number;
+  sales_snack_ttc: number;
+  sales_merchandise_ttc: number;
   sales_card_surcharge: number;
-  vat_7: number;
+  vat_amount: number;
   payment_cash: number;
-  payment_scan: number;
+  payment_qr: number;
   payment_credit_card: number;
   receipt_count: number;
   sale_count: number;

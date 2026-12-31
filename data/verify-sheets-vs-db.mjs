@@ -23,19 +23,40 @@ const env = Object.fromEntries(
 const SB_URL = env.SUPABASE_URL;
 const SB_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 
+// Legacy 2026 sheet headers → renamed DB columns (post 2027 migration).
 const IMPORT_COLUMNS = [
-  "sales_drinks_net", "sales_ticket_net", "sales_snack_net", "sales_goodies_net",
-  "sales_card_surcharge", "vat_7", "payment_cash", "payment_scan", "payment_credit_card",
-  "exp_staff_food_cash", "exp_drinks_cash", "exp_goodies_cash", "exp_animals_cash",
-  "exp_supply_cash", "exp_boss_fees_cash", "exp_other_cash", "exp_makro_bank", "exp_other_bank",
-  "hr_salary_cash", "hr_salary_bank", "hr_challenge_cash", "hr_service_charge_cash",
-  "hr_accompte_cash", "cash_end_day", "cash_to_boss", "cash_safe",
+  ["sales_drinks_net", "sales_drinks_ttc"],
+  ["sales_ticket_net", "sales_ticket_ttc"],
+  ["sales_snack_net", "sales_snack_ttc"],
+  ["sales_goodies_net", "sales_merchandise_ttc"],
+  ["sales_card_surcharge", "sales_card_surcharge"],
+  ["vat_7", "vat_amount"],
+  ["payment_cash", "payment_cash"],
+  ["payment_scan", "payment_qr"],
+  ["payment_credit_card", "payment_credit_card"],
+  ["exp_staff_food_cash", "exp_staff_meals_cash"],
+  ["exp_drinks_cash", "exp_fnb_cash"],
+  ["exp_goodies_cash", "exp_merchandise_cash"],
+  ["exp_animals_cash", "exp_animal_care_cash"],
+  ["exp_supply_cash", "exp_supplies_maintenance_cash"],
+  ["exp_boss_fees_cash", "exp_boss_fees_cash"],
+  ["exp_other_cash", "exp_other_cash"],
+  ["exp_makro_bank", "exp_makro_bank"],
+  ["exp_other_bank", "exp_other_bank"],
+  ["hr_salary_cash", "hr_salary_cash"],
+  ["hr_salary_bank", "hr_salary_bank"],
+  ["hr_challenge_cash", "hr_challenge_cash"],
+  ["hr_service_charge_cash", "hr_service_charge_cash"],
+  ["hr_accompte_cash", "hr_advance_cash"],
+  ["cash_end_day", "cash_end_day"],
+  ["cash_to_boss", "cash_deposits"],
+  ["cash_safe", "cash_safe"],
 ];
 // Fields owned by Loyverse write-back: the DB is the source of truth there and
 // the sheet may legitimately be stale — diffs are informational, not errors.
 const LOYVERSE_OWNED = new Set([
-  "sales_drinks_net", "sales_ticket_net", "sales_snack_net", "sales_goodies_net",
-  "sales_card_surcharge", "vat_7", "payment_cash", "payment_scan", "payment_credit_card",
+  "sales_drinks_ttc", "sales_ticket_ttc", "sales_snack_ttc", "sales_merchandise_ttc",
+  "sales_card_surcharge", "vat_amount", "payment_cash", "payment_qr", "payment_credit_card",
 ]);
 
 function parseNumeric(raw) {
@@ -108,8 +129,8 @@ function parseSheetTab(values) {
     const entryDate = parseDate(rawDate);
     if (!entryDate) continue;
     const vals = {};
-    for (const col of IMPORT_COLUMNS) vals[col] = parseNumeric(String(cells[headers.indexOf(col)] ?? ""));
-    if (!IMPORT_COLUMNS.some((c) => vals[c] !== 0)) continue; // empty row
+    for (const [sheetHeader, dbCol] of IMPORT_COLUMNS) vals[dbCol] = parseNumeric(String(cells[headers.indexOf(sheetHeader)] ?? ""));
+    if (!IMPORT_COLUMNS.some(([, dbCol]) => vals[dbCol] !== 0)) continue; // empty row
     rows.push({ entry_date: entryDate, values: vals });
   }
   return rows;
@@ -133,7 +154,7 @@ for (const loc of locations) {
   let parsed;
   try { parsed = parseSheetTab(sheet.values ?? []); } catch (e) { entry.error = String(e.message ?? e); report.push(entry); continue; }
 
-  const db = await sb(`daily_entries?select=entry_date,${IMPORT_COLUMNS.join(",")}&location_id=eq.${loc.id}&order=entry_date`);
+  const db = await sb(`daily_entries?select=entry_date,${IMPORT_COLUMNS.map(([, db]) => db).join(",")}&location_id=eq.${loc.id}&order=entry_date`);
   const dbMap = new Map(db.map((r) => [r.entry_date, r]));
 
   const past = parsed.filter((r) => r.entry_date < today);
@@ -146,7 +167,7 @@ for (const loc of locations) {
   for (const r of past) {
     const d = dbMap.get(r.entry_date);
     if (!d) continue;
-    for (const col of IMPORT_COLUMNS) {
+    for (const [, col] of IMPORT_COLUMNS) {
       const sheetVal = r.values[col];
       const dbVal = Number(d[col] ?? 0);
       if (Math.abs(sheetVal - dbVal) > 0.005) {

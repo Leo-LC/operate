@@ -16,14 +16,14 @@ describe("accounting-copy", () => {
     const values = buildAccountingValues(
       null,
       {
-        sales_drinks_net: 1000,
-        sales_ticket_net: 200,
-        sales_snack_net: 50,
-        sales_goodies_net: 0,
+        sales_drinks_ttc: 1000,
+        sales_ticket_ttc: 200,
+        sales_snack_ttc: 50,
+        sales_merchandise_ttc: 0,
         sales_card_surcharge: 10,
-        vat_7: 80,
+        vat_amount: 80,
         payment_cash: 500,
-        payment_scan: 400,
+        payment_qr: 400,
         payment_credit_card: 360,
       },
       "2026-09-20",
@@ -50,14 +50,14 @@ describe("accounting-copy", () => {
 
 describe("overnight / incoherent shifts — Karon 22/23 Sept", () => {
   const snapshot = {
-    sales_drinks_net: 5000,
-    sales_ticket_net: 3000,
-    sales_snack_net: 100,
-    sales_goodies_net: 0,
+    sales_drinks_ttc: 5000,
+    sales_ticket_ttc: 3000,
+    sales_snack_ttc: 100,
+    sales_merchandise_ttc: 0,
     sales_card_surcharge: 0,
-    vat_7: 400,
+    vat_amount: 400,
     payment_cash: 6000,
-    payment_scan: 1000,
+    payment_qr: 1000,
     payment_credit_card: 1100,
   };
   const paymentMap = new Map([["cash-id", "Cash"]]);
@@ -94,14 +94,14 @@ describe("overnight / incoherent shifts — Karon 22/23 Sept", () => {
 
 describe("POS-swap legacy payment types — Phangan 9–17 Nov", () => {
   const snapshot = {
-    sales_drinks_net: 5000,
-    sales_ticket_net: 3811,
-    sales_snack_net: 0,
-    sales_goodies_net: 0,
+    sales_drinks_ttc: 5000,
+    sales_ticket_ttc: 3811,
+    sales_snack_ttc: 0,
+    sales_merchandise_ttc: 0,
     sales_card_surcharge: 0,
-    vat_7: 616,
+    vat_amount: 616,
     payment_cash: 3650,
-    payment_scan: 0,
+    payment_qr: 0,
     payment_credit_card: 5161,
   };
   // ids recréés lors du swap de POS : absents de la liste live des payment types
@@ -128,7 +128,7 @@ describe("POS-swap legacy payment types — Phangan 9–17 Nov", () => {
     );
     expect(values["payment_cash"]).toBe("3650");
     expect(values["payment_credit_card"]).toBe("5161");
-    expect(values["payment_scan"]).toBe("0");
+    expect(values["payment_qr"]).toBe("0");
     expect(paymentsFromSnapshot).toBe(false);
   });
 
@@ -154,15 +154,15 @@ describe("thousands separator — display formatted, copy raw", () => {
   it("keeps the clipboard value raw (no separator)", () => {
     expect(formatCopyNumber(1000000)).toBe("1000000");
     const line = buildCopyLine({
-      sales_drinks_net: formatCopyNumber(1000000),
-      sales_ticket_net: "0",
-      sales_snack_net: "",
-      sales_goodies_net: "",
+      sales_drinks_ttc: formatCopyNumber(1000000),
+      sales_ticket_ttc: "0",
+      sales_snack_ttc: "",
+      sales_merchandise_ttc: "",
       sales_card_surcharge: "",
       sales_net_inc_vat: "",
-      vat_7: "",
+      vat_amount: "",
       payment_cash: "",
-      payment_scan: "",
+      payment_qr: "",
       payment_credit_card: "",
     });
     expect(line.split("\t")[0]).toBe("1000000");

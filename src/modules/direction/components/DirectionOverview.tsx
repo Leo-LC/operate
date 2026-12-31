@@ -55,8 +55,7 @@ interface ShopAgg {
   expAnimalsCash: number;
   expSupplyCash: number;
   expOtherCash: number;
-  expMakroBank: number;
-  expOtherBank: number;
+  expBankExpenses: number;
   hrSalaryCash: number;
   hrServiceChargeCash: number;
   hrChallengeCash: number;

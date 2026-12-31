@@ -10,59 +10,63 @@ import type {
 import { isFreeKidEntry, lineBucketOverride, resolvePaymentBucket, resolveSalesBucket, resolveSalesBucketForSamui } from "../mapping-config";
 
 const AUTO_FILLABLE_FIELDS = [
-  "sales_drinks_net",
-  "sales_ticket_net",
-  "sales_snack_net",
-  "sales_goodies_net",
+  "sales_drinks_ttc",
+  "sales_ticket_ttc",
+  "sales_snack_ttc",
+  "sales_merchandise_ttc",
   "sales_card_surcharge",
-  "vat_7",
+  "vat_amount",
   "payment_cash",
-  "payment_scan",
+  "payment_qr",
   "payment_credit_card",
 ] as const;
 
 const FIELD_LABELS: Record<string, string> = {
-  sales_drinks_net: "Sales — Drinks",
-  sales_ticket_net: "Sales — Tickets",
-  sales_snack_net: "Sales — Snacks",
-  sales_goodies_net: "Sales — Goodies",
+  sales_drinks_ttc: "Sales — Drinks",
+  sales_ticket_ttc: "Sales — Tickets",
+  sales_snack_ttc: "Sales — Snacks",
+  sales_merchandise_ttc: "Sales — Goodies",
   sales_card_surcharge: "Card surcharge",
-  vat_7: "VAT 7%",
+  vat_amount: "VAT 7%",
   payment_cash: "Payment — Cash",
-  payment_scan: "Payment — Scan/QR",
+  payment_qr: "Payment — Scan/QR",
   payment_credit_card: "Payment — Card",
 };
 
 const MANUAL_FIELDS = [
-  "exp_staff_food_cash",
-  "exp_drinks_cash",
-  "exp_goodies_cash",
-  "exp_animals_cash",
-  "exp_supply_cash",
+  "exp_staff_meals_cash",
+  "exp_fnb_cash",
+  "exp_merchandise_cash",
+  "exp_animal_care_cash",
+  "exp_supplies_maintenance_cash",
   "exp_boss_fees_cash",
   "exp_other_cash",
+  "exp_bank_expenses",
   "exp_makro_bank",
   "exp_other_bank",
   "hr_salary_cash",
   "hr_salary_bank",
   "hr_challenge_cash",
+  "hr_challenge_bank",
   "hr_service_charge_cash",
-  "hr_accompte_cash",
+  "hr_service_charge_bank",
+  "hr_advance_cash",
+  "hr_advance_bank",
   "cash_end_day",
-  "cash_to_boss",
+  "cash_deposits",
   "cash_safe",
 ];
 
 function emptyProposed(): ProposedDailyEntry {
   return {
-    sales_drinks_net: 0,
-    sales_ticket_net: 0,
-    sales_snack_net: 0,
-    sales_goodies_net: 0,
+    sales_drinks_ttc: 0,
+    sales_ticket_ttc: 0,
+    sales_snack_ttc: 0,
+    sales_merchandise_ttc: 0,
     sales_card_surcharge: 0,
-    vat_7: 0,
+    vat_amount: 0,
     payment_cash: 0,
-    payment_scan: 0,
+    payment_qr: 0,
     payment_credit_card: 0,
   };
 }
@@ -132,7 +136,7 @@ export function aggregateReceipts(
       meta.sale_count++;
     }
 
-    proposed.vat_7 += (receipt.total_tax ?? 0) * mult;
+    proposed.vat_amount += (receipt.total_tax ?? 0) * mult;
     proposed.sales_card_surcharge += (receipt.surcharge ?? 0) * mult;
 
     for (const line of receipt.line_items ?? []) {
@@ -147,24 +151,24 @@ export function aggregateReceipts(
 
       switch (bucket) {
         case "drinks":
-          proposed.sales_drinks_net += amount;
+          proposed.sales_drinks_ttc += amount;
           drinksSold += (line.quantity ?? 0) * mult;
           break;
         case "ticket":
-          proposed.sales_ticket_net += amount;
+          proposed.sales_ticket_ttc += amount;
           // Entrées gratuites ("Kid Free" et variantes) : pas des visiteurs —
           // retirées du compteur d'entrées (stats/challenges), déc. 2026.
-          // Le montant reste dans sales_ticket_net (prix 0 en pratique).
+          // Le montant reste dans sales_ticket_ttc (prix 0 en pratique).
           if (!isFreeKidEntry(line.item_name)) {
             ticketsSold += (line.quantity ?? 0) * mult;
           }
           break;
         case "snack":
-          proposed.sales_snack_net += amount;
+          proposed.sales_snack_ttc += amount;
           snacksSold += (line.quantity ?? 0) * mult;
           break;
         case "goodies":
-          proposed.sales_goodies_net += amount;
+          proposed.sales_merchandise_ttc += amount;
           break;
         case "surcharge":
           proposed.sales_card_surcharge += amount;
@@ -183,7 +187,7 @@ export function aggregateReceipts(
           proposed.payment_cash += amount;
           break;
         case "scan":
-          proposed.payment_scan += amount;
+          proposed.payment_qr += amount;
           break;
         case "credit_card":
           proposed.payment_credit_card += amount;

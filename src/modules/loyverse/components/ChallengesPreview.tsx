@@ -79,7 +79,7 @@ export function ChallengesPreview({ date }: { date: string }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs text-(--fg-4)">
-        Panier = <code>revenue / entry_count</code> (revenue = sum sales net, VAT-inclus, jamais + <code>vat_7</code> — cf <code>challenges/AGENTS.md</code>). Seuils <code>constants.ts</code>.
+        Panier = <code>revenue / entry_count</code> (revenue = sum sales net, VAT-inclus, jamais + <code>vat_amount</code> — cf <code>challenges/AGENTS.md</code>). Seuils <code>constants.ts</code>.
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {rows.map((row) => (

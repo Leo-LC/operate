@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   ] = await Promise.all([
     supabase
       .from("daily_entries")
-      .select("location_id, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, exp_staff_food_cash, exp_drinks_cash, exp_goodies_cash, exp_animals_cash, exp_supply_cash, exp_boss_fees_cash, exp_other_cash, exp_makro_bank, exp_other_bank, hr_salary_cash, hr_salary_bank, hr_challenge_cash, hr_service_charge_cash, hr_accompte_cash")
+      .select("location_id, sales_drinks_ttc, sales_ticket_ttc, sales_snack_ttc, sales_merchandise_ttc, exp_staff_meals_cash, exp_fnb_cash, exp_merchandise_cash, exp_animal_care_cash, exp_supplies_maintenance_cash, exp_boss_fees_cash, exp_other_cash, exp_bank_expenses, hr_salary_cash, hr_salary_bank, hr_challenge_cash, hr_challenge_bank, hr_service_charge_cash, hr_service_charge_bank, hr_advance_cash, hr_advance_bank")
       .eq("organization_id", DEFAULT_ORG_ID)
       .in("location_id", targetLocIds)
       .gte("entry_date", `${month}-01`)
@@ -69,8 +69,8 @@ export async function GET(request: Request) {
   const accountingByLoc = new Map<string, { sales: number; expenses: number }>();
   for (const e of (accountingData ?? [])) {
     const curr = accountingByLoc.get(e.location_id) ?? { sales: 0, expenses: 0 };
-    const sales = Number(e.sales_drinks_net) + Number(e.sales_ticket_net) + Number(e.sales_snack_net) + Number(e.sales_goodies_net);
-    const exp = Number(e.exp_staff_food_cash) + Number(e.exp_drinks_cash) + Number(e.exp_goodies_cash) + Number(e.exp_animals_cash) + Number(e.exp_supply_cash) + Number(e.exp_boss_fees_cash) + Number(e.exp_other_cash) + Number(e.exp_makro_bank) + Number(e.exp_other_bank) + Number(e.hr_salary_cash) + Number(e.hr_salary_bank) + Number(e.hr_challenge_cash) + Number(e.hr_service_charge_cash) + Number(e.hr_accompte_cash);
+    const sales = Number(e.sales_drinks_ttc) + Number(e.sales_ticket_ttc) + Number(e.sales_snack_ttc) + Number(e.sales_merchandise_ttc);
+    const exp = Number(e.exp_staff_meals_cash) + Number(e.exp_fnb_cash) + Number(e.exp_merchandise_cash) + Number(e.exp_animal_care_cash) + Number(e.exp_supplies_maintenance_cash) + Number(e.exp_boss_fees_cash) + Number(e.exp_other_cash) + Number(e.exp_bank_expenses) + Number(e.hr_salary_cash) + Number(e.hr_salary_bank) + Number(e.hr_challenge_cash) + Number(e.hr_challenge_bank) + Number(e.hr_service_charge_cash) + Number(e.hr_service_charge_bank) + Number(e.hr_advance_cash) + Number(e.hr_advance_bank);
     accountingByLoc.set(e.location_id, { sales: curr.sales + sales, expenses: curr.expenses + exp });
   }
 

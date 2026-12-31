@@ -4,14 +4,14 @@ import { DEFAULT_ORG_ID } from "@/lib/constants";
 /** The daily_entries columns owned by Loyverse (write-back): sales, VAT and
  *  payments. The Sheets import skips exactly these when write-back is on. */
 export const AUTO_FILLABLE_FIELDS = [
-  "sales_drinks_net",
-  "sales_ticket_net",
-  "sales_snack_net",
-  "sales_goodies_net",
+  "sales_drinks_ttc",
+  "sales_ticket_ttc",
+  "sales_snack_ttc",
+  "sales_merchandise_ttc",
   "sales_card_surcharge",
-  "vat_7",
+  "vat_amount",
   "payment_cash",
-  "payment_scan",
+  "payment_qr",
   "payment_credit_card",
 ] as const;
 
@@ -124,14 +124,14 @@ export async function writeBackForDate(
     };
 
     const snapVals: Record<string, number> = {
-      sales_drinks_net: Number(snap.sales_drinks_net ?? 0),
-      sales_ticket_net: Number(snap.sales_ticket_net ?? 0),
-      sales_snack_net: Number(snap.sales_snack_net ?? 0),
-      sales_goodies_net: Number(snap.sales_goodies_net ?? 0),
+      sales_drinks_ttc: Number(snap.sales_drinks_ttc ?? 0),
+      sales_ticket_ttc: Number(snap.sales_ticket_ttc ?? 0),
+      sales_snack_ttc: Number(snap.sales_snack_ttc ?? 0),
+      sales_merchandise_ttc: Number(snap.sales_merchandise_ttc ?? 0),
       sales_card_surcharge: Number(snap.sales_card_surcharge ?? 0),
-      vat_7: Number(snap.vat_7 ?? 0),
+      vat_amount: Number(snap.vat_amount ?? 0),
       payment_cash: Number(snap.payment_cash ?? 0),
-      payment_scan: Number(snap.payment_scan ?? 0),
+      payment_qr: Number(snap.payment_qr ?? 0),
       payment_credit_card: Number(snap.payment_credit_card ?? 0),
     };
 

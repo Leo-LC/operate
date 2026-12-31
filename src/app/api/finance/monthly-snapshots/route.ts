@@ -67,7 +67,7 @@ async function computePreview(supabase: ReturnType<typeof getSupabaseServerClien
       supabase.from("finance_shop_settings").select("location_id,service_charge_rate_pct").eq("organization_id", DEFAULT_ORG_ID),
       supabase
         .from("daily_entries")
-        .select("location_id, entry_date, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, sales_card_surcharge")
+        .select("location_id, entry_date, sales_drinks_ttc, sales_ticket_ttc, sales_snack_ttc, sales_merchandise_ttc, sales_card_surcharge")
         .eq("organization_id", DEFAULT_ORG_ID)
         .gte("entry_date", monthStart)
         .lt("entry_date", nextMonth),
@@ -127,10 +127,10 @@ async function computePreview(supabase: ReturnType<typeof getSupabaseServerClien
   for (const row of daily) {
     const loc = String((row as Record<string, unknown>).location_id);
     const rev =
-      Number((row as Record<string, unknown>).sales_drinks_net ?? 0) +
-      Number((row as Record<string, unknown>).sales_ticket_net ?? 0) +
-      Number((row as Record<string, unknown>).sales_snack_net ?? 0) +
-      Number((row as Record<string, unknown>).sales_goodies_net ?? 0) +
+      Number((row as Record<string, unknown>).sales_drinks_ttc ?? 0) +
+      Number((row as Record<string, unknown>).sales_ticket_ttc ?? 0) +
+      Number((row as Record<string, unknown>).sales_snack_ttc ?? 0) +
+      Number((row as Record<string, unknown>).sales_merchandise_ttc ?? 0) +
       Number((row as Record<string, unknown>).sales_card_surcharge ?? 0);
     revenueByLoc[loc] = (revenueByLoc[loc] ?? 0) + rev;
   }

@@ -1,57 +1,72 @@
 import { LEGACY_PAYMENT_TYPE_BUCKETS, resolvePaymentBucket } from "@/modules/loyverse-sandbox/mapping-config";
 import { detectDayShiftAnomalies } from "./shift-anomalies";
 
-// ── Accounting copy-row config — same order as Google Sheets DAILY_ENTRIES ──
+// ── Accounting copy-row config — same order as the "Accounting Master 2027" sheet ──
 // Shared lib powering the "copy" line in Shift & Sales (ShiftsPreview) and the
 // multi-day "Copy" tab of Loyverse Export, with the exact same single-line format.
+// Computed sheet columns (totals/variances) keep their tab position so a paste
+// lands on the right cells; their values stay empty (sheet formulas compute them).
 
 export const TEMPLATE_COLUMNS = [
   "date",
-  "sales_drinks_net",
-  "sales_ticket_net",
-  "sales_snack_net",
-  "sales_goodies_net",
+  "sales_drinks_ttc",
+  "sales_ticket_ttc",
+  "sales_snack_ttc",
+  "sales_merchandise_ttc",
   "sales_card_surcharge",
-  "sales_net_inc_vat",
-  "vat_7",
+  "sales_net_inc_vat",   // Total Sales (incl. VAT)
+  "vat_amount",
+  "sales_net_excl_vat",  // Total Sales (excl. VAT)
   "payment_cash",
-  "payment_scan",
+  "payment_qr",
   "payment_credit_card",
-  "payment_delta",
-  "exp_staff_food_cash",
-  "exp_drinks_cash",
-  "exp_goodies_cash",
-  "exp_animals_cash",
-  "exp_supply_cash",
-  "exp_boss_fees_cash",
+  "payments_total",      // Total Payments
+  "payment_delta",       // Payment Variance
+  "exp_staff_meals_cash",
+  "exp_fnb_cash",
+  "exp_merchandise_cash",
+  "exp_animal_care_cash",
+  "exp_supplies_maintenance_cash",
   "exp_other_cash",
-  "exp_cash_total",
-  "exp_makro_bank",
-  "exp_other_bank",
-  "exp_bank_total",
-  "exp_total",
+  "exp_pos_total",       // Total POS Expenses
+  "exp_cash_total",      // Cash Expenses (Safe)
+  "exp_bank_expenses",
+  "exp_total",           // Total Expenses
   "hr_salary_cash",
   "hr_salary_bank",
   "hr_challenge_cash",
+  "hr_challenge_bank",
   "hr_service_charge_cash",
-  "hr_accompte_cash",
-  "hr_total",
+  "hr_service_charge_bank",
+  "hr_advance_cash",
+  "hr_advance_bank",
+  "hr_cash_total",       // Total HR Cash
+  "hr_bank_total",       // Total HR Bank
+  "hr_total",            // Total HR Payments
   "cash_end_day",
-  "cash_to_boss",
-  "cash_safe",
+  "cash_deposits",
+  "cash_safe",           // Safe Balance
+  "actual_safe_balance",
+  "safe_variance",
+  "safe_adjustment",
 ] as const;
 
 export type TemplateColumn = (typeof TEMPLATE_COLUMNS)[number];
 
 export const COMPUTED_COLS = new Set<string>([
   "sales_net_inc_vat",
+  "sales_net_excl_vat",
+  "payments_total",
   "payment_delta",
+  "exp_pos_total",
   "exp_cash_total",
-  "exp_bank_total",
   "exp_total",
+  "hr_cash_total",
+  "hr_bank_total",
   "hr_total",
   "cash_end_day",
   "cash_safe",
+  "safe_variance",
 ]);
 
 // Visible columns in accounting copy table — stop at CC, no date, no scroll on desktop
@@ -61,49 +76,57 @@ export const VISIBLE_COLUMNS = TEMPLATE_COLUMNS.filter(
 
 export const COLUMN_LABELS: Record<string, string> = {
   date: "date",
-  sales_drinks_net: "Drinks",
-  sales_ticket_net: "Ticket",
-  sales_snack_net: "Snack",
-  sales_goodies_net: "Goodies",
-  sales_card_surcharge: "Surcharge",
-  sales_net_inc_vat: "Sales total",
-  vat_7: "VAT 7%",
+  sales_drinks_ttc: "Drinks",
+  sales_ticket_ttc: "Tickets",
+  sales_snack_ttc: "Snacks",
+  sales_merchandise_ttc: "Merchandise",
+  sales_card_surcharge: "Card Surcharge",
+  sales_net_inc_vat: "Sales incl. VAT",
+  vat_amount: "VAT Amount",
+  sales_net_excl_vat: "Sales excl. VAT",
   payment_cash: "Cash",
-  payment_scan: "Scan",
-  payment_credit_card: "CC",
-  payment_delta: "Δ Pay",
-  exp_staff_food_cash: "Staff food",
-  exp_drinks_cash: "Drinks",
-  exp_goodies_cash: "Goodies",
-  exp_animals_cash: "Animals",
-  exp_supply_cash: "Supply",
-  exp_boss_fees_cash: "Boss fees",
-  exp_other_cash: "Other cash",
-  exp_cash_total: "Cash tot",
-  exp_makro_bank: "Makro",
-  exp_other_bank: "Other bank",
-  exp_bank_total: "Bank tot",
-  exp_total: "Exp total",
-  hr_salary_cash: "Salary",
-  hr_salary_bank: "Sal. bank",
-  hr_challenge_cash: "Challenge",
-  hr_service_charge_cash: "Svc chg",
-  hr_accompte_cash: "Acompte",
-  hr_total: "HR",
-  cash_end_day: "EOD cash",
-  cash_to_boss: "→ Boss",
-  cash_safe: "Safe",
+  payment_qr: "QR Payment",
+  payment_credit_card: "Credit Card",
+  payments_total: "Total Payments",
+  payment_delta: "Payment Variance",
+  exp_staff_meals_cash: "Staff Meals",
+  exp_fnb_cash: "Food & Beverage",
+  exp_merchandise_cash: "Merchandise Purchase",
+  exp_animal_care_cash: "Animal Care",
+  exp_supplies_maintenance_cash: "Supplies & Maintenance",
+  exp_other_cash: "Other Expenses",
+  exp_pos_total: "Total POS Expenses",
+  exp_cash_total: "Cash Expenses (Safe)",
+  exp_bank_expenses: "Bank Expenses",
+  exp_total: "Total Expenses",
+  hr_salary_cash: "Salaries (Cash)",
+  hr_salary_bank: "Salaries (Bank)",
+  hr_challenge_cash: "Challenge Rewards (Cash)",
+  hr_challenge_bank: "Challenge Rewards (Bank)",
+  hr_service_charge_cash: "Service Charge (Cash)",
+  hr_service_charge_bank: "Service Charge (Bank)",
+  hr_advance_cash: "Salary Advances (Cash)",
+  hr_advance_bank: "Salary Advances (Bank)",
+  hr_cash_total: "Total HR Cash",
+  hr_bank_total: "Total HR Bank",
+  hr_total: "Total HR Payments",
+  cash_end_day: "Cash End of Day",
+  cash_deposits: "Cash Deposits",
+  cash_safe: "Safe Balance",
+  actual_safe_balance: "Actual Safe Balance",
+  safe_variance: "Safe Variance",
+  safe_adjustment: "Safe Adjustment",
 };
 
 export interface SnapshotLike {
-  sales_drinks_net: number | string | null;
-  sales_ticket_net: number | string | null;
-  sales_snack_net: number | string | null;
-  sales_goodies_net: number | string | null;
+  sales_drinks_ttc: number | string | null;
+  sales_ticket_ttc: number | string | null;
+  sales_snack_ttc: number | string | null;
+  sales_merchandise_ttc: number | string | null;
   sales_card_surcharge: number | string | null;
-  vat_7: number | string | null;
+  vat_amount: number | string | null;
   payment_cash: number | string | null;
-  payment_scan: number | string | null;
+  payment_qr: number | string | null;
   payment_credit_card: number | string | null;
 }
 
@@ -162,10 +185,10 @@ export function buildAccountingValuesFromShifts(
 
   // Sales — prefer snapshot (correct bucket mapping), fallback 0
   if (snapshot) {
-    out["sales_drinks_net"] = formatCopyNumber(n(snapshot.sales_drinks_net));
-    out["sales_ticket_net"] = formatCopyNumber(n(snapshot.sales_ticket_net));
-    out["sales_snack_net"] = formatCopyNumber(n(snapshot.sales_snack_net));
-    out["sales_goodies_net"] = formatCopyNumber(n(snapshot.sales_goodies_net));
+    out["sales_drinks_ttc"] = formatCopyNumber(n(snapshot.sales_drinks_ttc));
+    out["sales_ticket_ttc"] = formatCopyNumber(n(snapshot.sales_ticket_ttc));
+    out["sales_snack_ttc"] = formatCopyNumber(n(snapshot.sales_snack_ttc));
+    out["sales_merchandise_ttc"] = formatCopyNumber(n(snapshot.sales_merchandise_ttc));
     // surcharge: prefer aggregated shift surcharge, fallback snapshot
     const shiftSurcharge = useShiftFigures
       ? shifts.reduce((acc, s) => acc + n((s as Record<string, unknown>)["surcharge"]), 0)
@@ -178,7 +201,7 @@ export function buildAccountingValuesFromShifts(
     if (s) out["sales_card_surcharge"] = formatCopyNumber(s);
   }
 
-  // VAT — sum of shift.taxes[].money_amount across all shifts, fallback snapshot vat_7
+  // VAT — sum of shift.taxes[].money_amount across all shifts, fallback snapshot vat_amount
   if (useShiftFigures && shifts.some((s) => Array.isArray(s["taxes"]))) {
     let sum = 0;
     let count = 0;
@@ -190,10 +213,10 @@ export function buildAccountingValuesFromShifts(
         0,
       );
     }
-    if (sum !== 0 || count > 0) out["vat_7"] = formatCopyNumber(sum);
-    else if (snapshot) out["vat_7"] = formatCopyNumber(n(snapshot.vat_7));
+    if (sum !== 0 || count > 0) out["vat_amount"] = formatCopyNumber(sum);
+    else if (snapshot) out["vat_amount"] = formatCopyNumber(n(snapshot.vat_amount));
   } else if (snapshot) {
-    out["vat_7"] = formatCopyNumber(n(snapshot.vat_7));
+    out["vat_amount"] = formatCopyNumber(n(snapshot.vat_amount));
   }
 
   // Payments — from aggregated shift.payments bucketed, fallback snapshot
@@ -224,17 +247,17 @@ export function buildAccountingValuesFromShifts(
       // bucketed from the shift alone. The receipt-based snapshot carries the
       // complete, day-correct buckets — use it wholesale.
       out["payment_cash"] = formatCopyNumber(n(snapshot.payment_cash));
-      out["payment_scan"] = formatCopyNumber(n(snapshot.payment_scan));
+      out["payment_qr"] = formatCopyNumber(n(snapshot.payment_qr));
       out["payment_credit_card"] = formatCopyNumber(n(snapshot.payment_credit_card));
       paymentsFromSnapshot = true;
     } else {
       out["payment_cash"] = formatCopyNumber(buckets.cash);
-      out["payment_scan"] = formatCopyNumber(buckets.scan);
+      out["payment_qr"] = formatCopyNumber(buckets.scan);
       out["payment_credit_card"] = formatCopyNumber(buckets.credit_card);
     }
   } else if (snapshot) {
     out["payment_cash"] = formatCopyNumber(n(snapshot.payment_cash));
-    out["payment_scan"] = formatCopyNumber(n(snapshot.payment_scan));
+    out["payment_qr"] = formatCopyNumber(n(snapshot.payment_qr));
     out["payment_credit_card"] = formatCopyNumber(n(snapshot.payment_credit_card));
   }
 

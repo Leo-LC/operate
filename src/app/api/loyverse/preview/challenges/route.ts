@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const preview = rows.map((snap) => {
     const locationName = snap.location_id ? (locById.get(snap.location_id as string) ?? null) : null;
     const revenue = Number(snap.revenue_total ?? 0);
-    const goodies = Number(snap.sales_goodies_net ?? 0);
+    const goodies = Number(snap.sales_merchandise_ttc ?? 0);
     const entry_count = Number(snap.sale_count ?? 0) - Number(snap.refund_count ?? 0);
     const snacks_sold = Number(snap.snacks_sold ?? 0);
     const panier = Number(snap.avg_ticket ?? 0);
@@ -75,8 +75,8 @@ export async function GET(request: Request) {
         sale_count: snap.sale_count,
         refund_count: snap.refund_count,
       },
-      // Flag: challenges/AGENTS.md revenue = sum sales net (no vat_7) — we respect that
-      note: "Revenue = sum sales net (VAT-inclus, jamais + vat_7) — cf challenges/AGENTS.md",
+      // Flag: challenges/AGENTS.md revenue = sum sales net (no vat_amount) — we respect that
+      note: "Revenue = sum sales net (VAT-inclus, jamais + vat_amount) — cf challenges/AGENTS.md",
     };
   });
 

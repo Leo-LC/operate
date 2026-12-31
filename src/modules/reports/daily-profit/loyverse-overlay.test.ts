@@ -20,14 +20,14 @@ describe("toSnapshotSale", () => {
     const snap = toSnapshotSale({
       location_id: "loc-1",
       date: "2026-09-24",
-      sales_drinks_net: 500,
-      sales_ticket_net: 300,
-      sales_snack_net: 100,
-      sales_goodies_net: 50,
+      sales_drinks_ttc: 500,
+      sales_ticket_ttc: 300,
+      sales_snack_ttc: 100,
+      sales_merchandise_ttc: 50,
       sales_card_surcharge: 10,
-      vat_7: 67,
+      vat_amount: 67,
       payment_cash: 400,
-      payment_scan: 300,
+      payment_qr: 300,
       payment_credit_card: 260,
     });
     expect(snap).toMatchObject({ locationId: "loc-1", date: "2026-09-24", revenue: 960, vat: 67, cashIn: 960 });

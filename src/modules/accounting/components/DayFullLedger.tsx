@@ -45,7 +45,7 @@ function SectionBlock({ entry, section }: { entry?: DailyEntry; section: (typeof
               : section.id === "sales"
                 ? fmt(resolveField(entry, "__sales_net__"))
                 : section.id === "payments"
-                  ? fmt(entry.payment_cash + entry.payment_scan + entry.payment_credit_card)
+                  ? fmt(entry.payment_cash + entry.payment_qr + entry.payment_credit_card)
                   : section.id === "expenses"
                     ? fmt(resolveField(entry, "__exp_total__"))
                     : fmt(resolveField(entry, "__hr_total__"))}

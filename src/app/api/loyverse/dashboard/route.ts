@@ -14,11 +14,11 @@ const DASHBOARD_CACHE_TTL_MS = 5 * 60_000;
  *  metadata column of the table for up to 1500 rows on every cold load. */
 const SNAPSHOT_COLUMNS = [
   "date", "store_id", "account_key", "location_id",
-  "revenue_total", "vat_7",
+  "revenue_total", "vat_amount",
   "tickets_sold", "sale_count", "refund_count", "receipt_count",
   "snacks_sold", "drinks_sold",
-  "sales_drinks_net", "sales_ticket_net", "sales_snack_net", "sales_goodies_net", "sales_card_surcharge",
-  "payment_cash", "payment_scan", "payment_credit_card",
+  "sales_drinks_ttc", "sales_ticket_ttc", "sales_snack_ttc", "sales_merchandise_ttc", "sales_card_surcharge",
+  "payment_cash", "payment_qr", "payment_credit_card",
   "unmapped_line_items", "unmapped_payments",
 ].join(", ");
 
@@ -29,20 +29,20 @@ interface SnapshotRow {
   account_key: string;
   location_id: string | null;
   revenue_total?: number;
-  vat_7?: number;
+  vat_amount?: number;
   tickets_sold?: number;
   sale_count?: number;
   refund_count?: number;
   receipt_count?: number;
   snacks_sold?: number;
   drinks_sold?: number;
-  sales_drinks_net?: number;
-  sales_ticket_net?: number;
-  sales_snack_net?: number;
-  sales_goodies_net?: number;
+  sales_drinks_ttc?: number;
+  sales_ticket_ttc?: number;
+  sales_snack_ttc?: number;
+  sales_merchandise_ttc?: number;
   sales_card_surcharge?: number;
   payment_cash?: number;
-  payment_scan?: number;
+  payment_qr?: number;
   payment_credit_card?: number;
   unmapped_line_items?: number;
   unmapped_payments?: number;
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
     if (guard.allowedLocationIds !== null && guard.allowedLocationIds.length === 0) {
       return Response.json({
         date_range: { start: startStr, end: effectiveEnd, days },
-        kpis: { revenue_total: 0, vat_7: 0, ticket_count: 0, receipt_count: 0, snacks_sold: 0, drinks_sold: 0, store_count: 0, avg_ticket: 0, delta_vs_week_ago_pct: null },
+        kpis: { revenue_total: 0, vat_amount: 0, ticket_count: 0, receipt_count: 0, snacks_sold: 0, drinks_sold: 0, store_count: 0, avg_ticket: 0, delta_vs_week_ago_pct: null },
         per_store: [],
         snapshots: [],
       });
@@ -132,7 +132,7 @@ export async function GET(request: Request) {
     // Aggregate KPIs over current period (sum across all days in [start, end])
     const kpis = {
       revenue_total: currentRows.reduce((s, r) => s + Number(r.revenue_total ?? 0), 0),
-      vat_7: currentRows.reduce((s, r) => s + Number(r.vat_7 ?? 0), 0),
+      vat_amount: currentRows.reduce((s, r) => s + Number(r.vat_amount ?? 0), 0),
       ticket_count: currentRows.reduce((s, r) => s + ticketsSoldForRow(r), 0),
       receipt_count: currentRows.reduce((s, r) => s + Number(r.receipt_count ?? 0), 0),
       snacks_sold: currentRows.reduce((s, r) => s + Number(r.snacks_sold ?? 0), 0),
@@ -167,15 +167,15 @@ export async function GET(request: Request) {
       const ss = Number(r.snacks_sold ?? 0);
       const ds = Number(r.drinks_sold ?? 0);
       const buckets = {
-        drinks: Number(r.sales_drinks_net ?? 0),
-        ticket: Number(r.sales_ticket_net ?? 0),
-        snack: Number(r.sales_snack_net ?? 0),
-        goodies: Number(r.sales_goodies_net ?? 0),
+        drinks: Number(r.sales_drinks_ttc ?? 0),
+        ticket: Number(r.sales_ticket_ttc ?? 0),
+        snack: Number(r.sales_snack_ttc ?? 0),
+        goodies: Number(r.sales_merchandise_ttc ?? 0),
         surcharge: Number(r.sales_card_surcharge ?? 0),
       };
       const payments = {
         cash: Number(r.payment_cash ?? 0),
-        scan: Number(r.payment_scan ?? 0),
+        scan: Number(r.payment_qr ?? 0),
         credit_card: Number(r.payment_credit_card ?? 0),
       };
       const unmapped = {
@@ -225,7 +225,7 @@ export async function GET(request: Request) {
 
     return {
       date_range: { start: startStr, end: effectiveEnd, days, prev_start: prevStartStr, prev_end: prevEndStr },
-      kpis: { ...kpis, avg_ticket: avgTicket, delta_vs_week_ago_pct: deltaVsPrev, delta_vs_prev_period_pct: deltaVsPrev, prev_revenue_total: prevRevenue, prev_vat_7: prevRows.reduce((s, r) => s + Number(r.vat_7 ?? 0), 0) },
+      kpis: { ...kpis, avg_ticket: avgTicket, delta_vs_week_ago_pct: deltaVsPrev, delta_vs_prev_period_pct: deltaVsPrev, prev_revenue_total: prevRevenue, prev_vat_7: prevRows.reduce((s, r) => s + Number(r.vat_amount ?? 0), 0) },
       per_store: perStore,
       snapshots: rows,
       prev_snapshots: prevRows,

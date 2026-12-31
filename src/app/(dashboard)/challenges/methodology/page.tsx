@@ -125,7 +125,7 @@ export default async function MethodologyPage() {
         <MetricCard title="Monthly sales (net incl. VAT)" sources={["loyverse"]} gated={false} bonus="Gate only — no direct bonus">
           <Line label="How it's measured">
             <Code>
-              sales_drinks_net + sales_ticket_net + sales_snack_net + sales_goodies_net + sales_card_surcharge
+              sales_drinks_ttc + sales_ticket_ttc + sales_snack_ttc + sales_merchandise_ttc + sales_card_surcharge
             </Code>
             {" "}— the shop&apos;s full revenue for the month, VAT included (the VAT field is never added again).
           </Line>
@@ -155,7 +155,7 @@ export default async function MethodologyPage() {
       <Section title="The challenges" subtitle="One target per card. Hit it and the bonus is earned — then the sales target decides if it is paid.">
         <MetricCard title={CHALLENGE_LABELS.productsPct} sources={["loyverse"]} gated={false} bonus="up to 5,000 ฿ × sales target">
           <Line label="Target">
-            Merchandise share of sales: <Code>sales_goodies_net / total sales</Code>
+            Merchandise share of sales: <Code>sales_merchandise_ttc / total sales</Code>
           </Line>
           <Line label="Bonus tiers">
             <span className="font-mono text-xs text-(--fg-2)">

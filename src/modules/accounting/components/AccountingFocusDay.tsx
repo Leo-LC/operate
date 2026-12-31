@@ -118,7 +118,7 @@ export function AccountingFocusDay({ year, month, entries, locationId, locations
         const cashEnd = cashEndDayCalc(entry);
         const safe = entry.cash_safe_is_override
           ? entry.cash_safe
-          : cashSafeCalc(cashEnd, prevSafe, entry.cash_to_boss, hrCashPaid(entry));
+          : cashSafeCalc(cashEnd, prevSafe, entry.cash_deposits, hrCashPaid(entry));
         map.set(date, { cashEndDay: cashEnd, cashSafe: safe });
         prevSafe = safe;
       } else {
@@ -133,7 +133,7 @@ export function AccountingFocusDay({ year, month, entries, locationId, locations
   const sales    = entry ? salesNetTotal(entry) : 0;
   const expenses = entry ? expTotal(entry) : 0;
   const hr       = entry ? hrTotal(entry) : 0;
-  const payments = entry ? entry.payment_cash + entry.payment_scan + entry.payment_credit_card : 0;
+  const payments = entry ? entry.payment_cash + entry.payment_qr + entry.payment_credit_card : 0;
   const net      = sales - expenses - hr;
 
   const allDays = Array.from({ length: days }, (_, i) => i + 1);
@@ -172,7 +172,7 @@ export function AccountingFocusDay({ year, month, entries, locationId, locations
       const cashEnd = cashEndDayCalc(fakeEntry);
       const prevDateKey = selectedDay > 1 ? isoDate(year, month, selectedDay - 1) : null;
       const prevSafe = prevDateKey ? (computedValues.get(prevDateKey)?.cashSafe ?? 0) : (prevMonthCashSafe ?? 0);
-      const safeCash = cashSafeCalc(cashEnd, prevSafe, fakeEntry.cash_to_boss, hrCashPaid(fakeEntry));
+      const safeCash = cashSafeCalc(cashEnd, prevSafe, fakeEntry.cash_deposits, hrCashPaid(fakeEntry));
 
       const res = await fetch("/api/accounting/entries", {
         method: "POST",
@@ -432,7 +432,7 @@ export function AccountingFocusDay({ year, month, entries, locationId, locations
             </div>
             {[
               { label: "Cash", value: entry?.payment_cash ?? 0 },
-              { label: "QR / scan", value: entry?.payment_scan ?? 0 },
+              { label: "QR / scan", value: entry?.payment_qr ?? 0 },
               { label: "Credit card", value: entry?.payment_credit_card ?? 0 },
             ].map(({ label, value }) => (
               <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0 6px 12px", borderBottom: "1px solid var(--line-2)" }}>

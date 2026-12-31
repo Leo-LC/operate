@@ -145,21 +145,26 @@ export async function GET(request: Request) {
   const header = [
     "Date", "Location",
     // Sales
-    "Drinks", "Ticket", "Snack", "Goodies", "Card surcharge",
-    "Sales total",
+    "Drinks", "Tickets", "Snacks", "Merchandise", "Card Surcharge",
+    "Total Sales (incl. VAT)",
     // Payments
-    "VAT 7% (auto Loyverse)", "Payment cash", "Payment scan", "Payment credit card", "Payment delta",
+    "VAT Amount", "Cash", "QR Payment", "Credit Card", "Payment Variance",
     // Cash expenses
-    "Staff food cash", "Drinks cash", "Goodies cash", "Animals cash",
-    "Supply cash", "Boss fees cash", "Other cash", "Exp cash total",
+    "Staff Meals", "Food & Beverage", "Merchandise Purchase", "Animal Care",
+    "Supplies & Maintenance", "Boss fees (legacy)", "Other Expenses", "Cash Expenses (Safe)",
     // Bank expenses
-    "Makro bank", "Other bank", "Exp bank total",
+    "Bank Expenses",
     // Totals
-    "Exp total",
+    "Total Expenses",
     // HR
-    "Salary cash", "Salary bank", "Challenge cash", "Service charge cash", "Acompte cash", "HR total",
+    "Salaries (Cash)", "Salaries (Bank)",
+    "Challenge Rewards (Cash)", "Challenge Rewards (Bank)",
+    "Service Charge (Cash)", "Service Charge (Bank)",
+    "Salary Advances (Cash)", "Salary Advances (Bank)",
+    "Total HR Payments",
     // Treasury
-    "Cash end day", "Cash to boss", "Cash safe",
+    "Cash End of Day", "Cash Deposits", "Safe Balance",
+    "Actual Safe Balance", "Safe Adjustment",
     "Notes",
   ].join(",");
 
@@ -167,44 +172,47 @@ export async function GET(request: Request) {
     esc(r.entry_date),
     esc(r.locations?.name),
     // Sales
-    esc(r.sales_drinks_net),
-    esc(r.sales_ticket_net),
-    esc(r.sales_snack_net),
-    esc(r.sales_goodies_net),
+    esc(r.sales_drinks_ttc),
+    esc(r.sales_ticket_ttc),
+    esc(r.sales_snack_ttc),
+    esc(r.sales_merchandise_ttc),
     esc(r.sales_card_surcharge),
     esc(salesNetTotal(r)),
     // Payments
-    esc(r.vat_7),
+    esc(r.vat_amount),
     esc(r.payment_cash),
-    esc(r.payment_scan),
+    esc(r.payment_qr),
     esc(r.payment_credit_card),
     esc(paymentDelta(r)),
     // Cash expenses
-    esc(r.exp_staff_food_cash),
-    esc(r.exp_drinks_cash),
-    esc(r.exp_goodies_cash),
-    esc(r.exp_animals_cash),
-    esc(r.exp_supply_cash),
+    esc(r.exp_staff_meals_cash),
+    esc(r.exp_fnb_cash),
+    esc(r.exp_merchandise_cash),
+    esc(r.exp_animal_care_cash),
+    esc(r.exp_supplies_maintenance_cash),
     esc(r.exp_boss_fees_cash),
     esc(r.exp_other_cash),
     esc(expCashTotal(r)),
     // Bank expenses
-    esc(r.exp_makro_bank),
-    esc(r.exp_other_bank),
-    esc(expBankTotal(r)),
+    esc(r.exp_bank_expenses),
     // Totals
     esc(expTotal(r)),
     // HR
     esc(r.hr_salary_cash),
     esc(r.hr_salary_bank),
     esc(r.hr_challenge_cash),
+    esc(r.hr_challenge_bank),
     esc(r.hr_service_charge_cash),
-    esc(r.hr_accompte_cash),
+    esc(r.hr_service_charge_bank),
+    esc(r.hr_advance_cash),
+    esc(r.hr_advance_bank),
     esc(hrTotal(r)),
     // Treasury
     esc(r.cash_end_day),
-    esc(r.cash_to_boss),
+    esc(r.cash_deposits),
     esc(r.cash_safe),
+    esc(r.actual_safe_balance),
+    esc(r.safe_adjustment),
     esc(r.notes),
   ].join(","));
 

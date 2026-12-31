@@ -20,7 +20,7 @@ function thb(n: number): string {
 export function DaySummaryCards({ entry, cashSafe }: Props) {
   const hasEntry = !!entry;
   const sales    = entry ? salesNetTotal(entry) : 0;
-  const payments = entry ? entry.payment_cash + entry.payment_scan + entry.payment_credit_card : 0;
+  const payments = entry ? entry.payment_cash + entry.payment_qr + entry.payment_credit_card : 0;
   const expenses = entry ? expTotal(entry) : 0;
   const hr       = entry ? hrTotal(entry) : 0;
   const net      = sales - expenses - hr;

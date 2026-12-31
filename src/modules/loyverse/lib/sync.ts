@@ -103,14 +103,14 @@ async function upsertSnapshot(
     store_id: string;
     location_id: string | null;
     date: string;
-    sales_drinks_net: number;
-    sales_ticket_net: number;
-    sales_snack_net: number;
-    sales_goodies_net: number;
+    sales_drinks_ttc: number;
+    sales_ticket_ttc: number;
+    sales_snack_ttc: number;
+    sales_merchandise_ttc: number;
     sales_card_surcharge: number;
-    vat_7: number;
+    vat_amount: number;
     payment_cash: number;
-    payment_scan: number;
+    payment_qr: number;
     payment_credit_card: number;
     receipt_count: number;
     sale_count: number;
@@ -353,10 +353,10 @@ async function syncStoreDate(
     );
 
     const revenue_total =
-      proposed.sales_drinks_net +
-      proposed.sales_ticket_net +
-      proposed.sales_snack_net +
-      proposed.sales_goodies_net +
+      proposed.sales_drinks_ttc +
+      proposed.sales_ticket_ttc +
+      proposed.sales_snack_ttc +
+      proposed.sales_merchandise_ttc +
       proposed.sales_card_surcharge;
 
     const ticketsSold = challenges.tickets_sold;
@@ -367,14 +367,14 @@ async function syncStoreDate(
       store_id: storeId,
       location_id,
       date,
-      sales_drinks_net: proposed.sales_drinks_net,
-      sales_ticket_net: proposed.sales_ticket_net,
-      sales_snack_net: proposed.sales_snack_net,
-      sales_goodies_net: proposed.sales_goodies_net,
+      sales_drinks_ttc: proposed.sales_drinks_ttc,
+      sales_ticket_ttc: proposed.sales_ticket_ttc,
+      sales_snack_ttc: proposed.sales_snack_ttc,
+      sales_merchandise_ttc: proposed.sales_merchandise_ttc,
       sales_card_surcharge: proposed.sales_card_surcharge,
-      vat_7: proposed.vat_7,
+      vat_amount: proposed.vat_amount,
       payment_cash: proposed.payment_cash,
-      payment_scan: proposed.payment_scan,
+      payment_qr: proposed.payment_qr,
       payment_credit_card: proposed.payment_credit_card,
       receipt_count: meta.receipt_count,
       sale_count: meta.sale_count,
@@ -433,14 +433,14 @@ async function syncStoreDate(
         store_id: row.store_id,
         location_id: row.location_id,
         date: row.date,
-        sales_drinks_net: row.sales_drinks_net,
-        sales_ticket_net: row.sales_ticket_net,
-        sales_snack_net: row.sales_snack_net,
-        sales_goodies_net: row.sales_goodies_net,
+        sales_drinks_ttc: row.sales_drinks_ttc,
+        sales_ticket_ttc: row.sales_ticket_ttc,
+        sales_snack_ttc: row.sales_snack_ttc,
+        sales_merchandise_ttc: row.sales_merchandise_ttc,
         sales_card_surcharge: row.sales_card_surcharge,
-        vat_7: row.vat_7,
+        vat_amount: row.vat_amount,
         payment_cash: row.payment_cash,
-        payment_scan: row.payment_scan,
+        payment_qr: row.payment_qr,
         payment_credit_card: row.payment_credit_card,
         receipt_count: row.receipt_count,
         sale_count: row.sale_count,

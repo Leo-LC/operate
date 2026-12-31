@@ -39,7 +39,7 @@ async function main() {
 
   const before = await supabase
     .from("loyverse_daily_snapshots")
-    .select("tickets_sold, drinks_sold, snacks_sold, sales_drinks_net, sales_goodies_net, sales_ticket_net, sales_snack_net, sales_card_surcharge, revenue_total, receipt_count, sale_count")
+    .select("tickets_sold, drinks_sold, snacks_sold, sales_drinks_ttc, sales_merchandise_ttc, sales_ticket_ttc, sales_snack_ttc, sales_card_surcharge, revenue_total, receipt_count, sale_count")
     .eq("account_key", account.key).eq("store_id", STORE_ID).eq("date", DATE).maybeSingle();
   console.log(`AVANT  (${account.key} ${STORE_ID} ${DATE}):`, JSON.stringify(before.data));
 
@@ -58,8 +58,8 @@ async function main() {
   );
 
   const revenue_total =
-    proposed.sales_drinks_net + proposed.sales_ticket_net + proposed.sales_snack_net +
-    proposed.sales_goodies_net + proposed.sales_card_surcharge;
+    proposed.sales_drinks_ttc + proposed.sales_ticket_ttc + proposed.sales_snack_ttc +
+    proposed.sales_merchandise_ttc + proposed.sales_card_surcharge;
   const ticketsSold = challenges.tickets_sold;
 
   const row = {
@@ -67,14 +67,14 @@ async function main() {
     store_id: STORE_ID,
     location_id,
     date: DATE,
-    sales_drinks_net: proposed.sales_drinks_net,
-    sales_ticket_net: proposed.sales_ticket_net,
-    sales_snack_net: proposed.sales_snack_net,
-    sales_goodies_net: proposed.sales_goodies_net,
+    sales_drinks_ttc: proposed.sales_drinks_ttc,
+    sales_ticket_ttc: proposed.sales_ticket_ttc,
+    sales_snack_ttc: proposed.sales_snack_ttc,
+    sales_merchandise_ttc: proposed.sales_merchandise_ttc,
     sales_card_surcharge: proposed.sales_card_surcharge,
-    vat_7: proposed.vat_7,
+    vat_amount: proposed.vat_amount,
     payment_cash: proposed.payment_cash,
-    payment_scan: proposed.payment_scan,
+    payment_qr: proposed.payment_qr,
     payment_credit_card: proposed.payment_credit_card,
     receipt_count: meta.receipt_count,
     sale_count: meta.sale_count,
@@ -97,7 +97,7 @@ async function main() {
 
   const after = await supabase
     .from("loyverse_daily_snapshots")
-    .select("tickets_sold, drinks_sold, snacks_sold, sales_drinks_net, sales_goodies_net, sales_ticket_net, sales_snack_net, sales_card_surcharge, revenue_total, receipt_count, sale_count")
+    .select("tickets_sold, drinks_sold, snacks_sold, sales_drinks_ttc, sales_merchandise_ttc, sales_ticket_ttc, sales_snack_ttc, sales_card_surcharge, revenue_total, receipt_count, sale_count")
     .eq("account_key", account.key).eq("store_id", STORE_ID).eq("date", DATE).maybeSingle();
   console.log(`APRÈS  (${account.key} ${STORE_ID} ${DATE}):`, JSON.stringify(after.data));
   console.log(`Meta: receipts=${meta.receipt_count} sales=${meta.sale_count} cancelled=${meta.cancelled_count} unmapped_lines=${meta.unmapped_line_items}`);

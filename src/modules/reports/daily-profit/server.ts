@@ -46,16 +46,49 @@ function monthsBetween(from: string, to: string): Array<{ year: number; month: n
   return result;
 }
 
+/**
+ * Mirror payloads written before the 2027 rename store the old daily_entries
+ * column names (sales_drinks_net, vat_7, exp_makro_bank + exp_other_bank, …).
+ * Normalise them onto the 2027 field vocabulary so the methodology field
+ * lists stay a single vocabulary.
+ */
+const LEGACY_FIELD_ALIASES: Record<string, string> = {
+  sales_drinks_net: "sales_drinks_ttc",
+  sales_ticket_net: "sales_ticket_ttc",
+  sales_snack_net: "sales_snack_ttc",
+  sales_goodies_net: "sales_merchandise_ttc",
+  vat_7: "vat_amount",
+  payment_scan: "payment_qr",
+  exp_staff_food_cash: "exp_staff_meals_cash",
+  exp_drinks_cash: "exp_fnb_cash",
+  exp_goodies_cash: "exp_merchandise_cash",
+  exp_animals_cash: "exp_animal_care_cash",
+  exp_supply_cash: "exp_supplies_maintenance_cash",
+  hr_accompte_cash: "hr_advance_cash",
+  cash_to_boss: "cash_deposits",
+};
+
+export function normalizeLegacyPayload(payload: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    out[LEGACY_FIELD_ALIASES[key] ?? key] = value;
+  }
+  if (out.exp_bank_expenses === undefined && ("exp_makro_bank" in out || "exp_other_bank" in out)) {
+    out.exp_bank_expenses = Number(out.exp_makro_bank ?? 0) + Number(out.exp_other_bank ?? 0);
+  }
+  return out;
+}
+
 function toSourceEntry(row: Record<string, unknown>, payload?: Record<string, unknown>): SourceDailyEntry {
-  const value = payload ?? row;
+  const value = payload ? normalizeLegacyPayload(payload) : row;
   return {
     locationId: String(row.location_id),
     date: String(row.entry_date),
     revenue: DAILY_PROFIT_METHODOLOGY.revenueFields.reduce((sum, field) => sum + n(value[field]), 0),
-    vat: n(value.vat_7),
+    vat: n(value.vat_amount),
     directExpenses: DAILY_PROFIT_METHODOLOGY.expenseFields.reduce((sum, field) => sum + n(value[field]), 0),
     hrCash: DAILY_PROFIT_METHODOLOGY.excludedFields.reduce((sum, field) => sum + n(value[field]), 0),
-    cashIn: n(value.payment_cash) + n(value.payment_scan) + n(value.payment_credit_card),
+    cashIn: n(value.payment_cash) + n(value.payment_qr) + n(value.payment_credit_card),
   };
 }
 
@@ -114,7 +147,7 @@ export async function getDailyProfitData(
       .gte("service_to", extendedFrom),
     // Ventes Loyverse (source de vérité) — lecture seule, best-effort.
     supabase.from("loyverse_daily_snapshots")
-      .select("location_id,date,sales_drinks_net,sales_ticket_net,sales_snack_net,sales_goodies_net,sales_card_surcharge,vat_7,payment_cash,payment_scan,payment_credit_card")
+      .select("location_id,date,sales_drinks_ttc,sales_ticket_ttc,sales_snack_ttc,sales_merchandise_ttc,sales_card_surcharge,vat_amount,payment_cash,payment_qr,payment_credit_card")
       .gte("date", extendedFrom)
       .lte("date", extendedTo),
   ]);

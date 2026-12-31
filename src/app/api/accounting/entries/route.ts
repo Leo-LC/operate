@@ -86,8 +86,8 @@ export async function POST(request: Request) {
   // Ownership serveur : si un snapshot Loyverse existe pour (location, date),
   // les champs ventes/paiements/TVA viennent du write-back — on ignore la saisie manuelle.
   const LOYVERSE_OWNED = [
-    "sales_drinks_net", "sales_ticket_net", "sales_snack_net", "sales_goodies_net",
-    "sales_card_surcharge", "vat_7", "payment_cash", "payment_scan", "payment_credit_card",
+    "sales_drinks_ttc", "sales_ticket_ttc", "sales_snack_ttc", "sales_merchandise_ttc",
+    "sales_card_surcharge", "vat_amount", "payment_cash", "payment_qr", "payment_credit_card",
   ];
   let loyverseLocked = false;
   try {

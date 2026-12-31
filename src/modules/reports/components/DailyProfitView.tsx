@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalculatorIcon, CalendarDaysIcon, CheckCircle2Icon, RefreshCwIcon, Settings2Icon, TrendingDownIcon, TrendingUpIcon, WalletCardsIcon } from "lucide-react";
+import { CalculatorIcon, CalendarDaysIcon, RefreshCwIcon, Settings2Icon, TrendingDownIcon, TrendingUpIcon, WalletCardsIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { KpiStat } from "@/components/ui/kpi-stat";
@@ -309,31 +309,7 @@ export function DailyProfitView({ from, to, onFromChange, onToChange, locale = "
   );
 }
 
-function FormulaValue({ label, value, accent = false }: { label: string; value: number; accent?: boolean }) {
-  return <div style={{ minWidth: 0 }}><span style={{ display: "block", fontSize: 10, textTransform: "uppercase", letterSpacing: ".12em", opacity: .65 }}>{label}</span><strong className="mono" style={{ display: "block", marginTop: 3, fontSize: 19, color: accent ? "#f4cc77" : "white" }}>{money(value)}</strong></div>;
-}
 
-function MethodologyPanel({ data }: { data: DailyProfitResponse }) {
-  return <div style={{ display: "flex", flexDirection: "column", gap: "var(--s-4)" }}>
-    <Card style={{ gap: 14, borderColor: "#2d6655", background: "linear-gradient(135deg, color-mix(in srgb, var(--good) 8%, var(--surface)), var(--surface))" }}>
-      <div><span className="eyebrow" style={{ color: "var(--good)" }}>{data.methodology.version}</span><h2 style={{ margin: "5px 0 0", fontSize: 19 }}>The formula used today</h2></div>
-      <code style={{ padding: 14, borderRadius: "var(--r-md)", background: "var(--fg)", color: "var(--bg)", fontSize: 13, whiteSpace: "normal" }}>{data.methodology.formula}</code>
-      <p style={{ margin: 0, color: "var(--fg-3)", fontSize: 12 }}>This page is fed by the same settings as the calculation. Any saved change appears here on reload.</p>
-    </Card>
-    <div className="grid grid-cols-1 lg:grid-cols-2" style={{ gap: "var(--s-4)" }}>
-      <Card style={{ gap: 12 }}><strong>What comes from the Google Sheets</strong><DocList title="Added revenue" values={data.methodology.revenueFields} /><DocList title="Subtracted expenses" values={data.methodology.expenseFields} /><DocList title="HR explicitly excluded" values={data.methodology.excludedFields} tone="warn" /></Card>
-      <Card style={{ gap: 12 }}><strong>Weighting rules</strong>{data.methodology.rules.map((rule) => <div key={rule} style={{ display: "flex", gap: 9, fontSize: 12, color: "var(--fg-3)" }}><CheckCircle2Icon size={14} style={{ color: "var(--good)", flexShrink: 0 }} />{rule}</div>)}</Card>
-    </div>
-    <Card flush>
-      <div style={{ padding: "var(--s-4) var(--s-5)", borderBottom: "1px solid var(--line)" }}><strong>Settings actually applied · {data.scope.label}</strong></div>
-      {data.methodology.shopSettings.length === 0 ? <p style={{ padding: 20, color: "var(--warn)", margin: 0 }}>No monthly settings saved for this period: manual values are counted as zero.</p> : <div className="ui-table-scroll"><table style={tableStyle}><thead><tr>{["Shop / month", "Salaries", "Rent", "Electricity", "Water", "Other fixed", "SC rate", "Employees", "Bonus"].map((label) => <th key={label} style={thStyle}>{label}</th>)}</tr></thead><tbody>{data.methodology.shopSettings.map((row) => <tr key={`${row.locationId}:${row.period}`} style={{ borderTop: "1px solid var(--line)" }}><td style={tdLeft}><strong>{row.locationName}</strong><span style={{ color: "var(--fg-4)", marginLeft: 7 }}>{row.period}</span></td><td style={tdNumber}>{money(row.salaries)}</td><td style={tdNumber}>{money(row.rent)}</td><td style={tdNumber}>{money(row.electricity)}</td><td style={tdNumber}>{money(row.water)}</td><td style={tdNumber}>{money(row.otherFixed)}</td><td style={tdNumber}>{row.serviceChargeRatePct}%</td><td style={tdNumber}>{row.employeeCount}</td><td style={tdNumber}>{money(row.bonus)}</td></tr>)}</tbody></table></div>}
-    </Card>
-  </div>;
-}
-
-function DocList({ title, values, tone }: { title: string; values: readonly string[]; tone?: "warn" }) {
-  return <div><span style={{ display: "block", fontSize: 11, color: tone === "warn" ? "var(--warn)" : "var(--fg-4)", marginBottom: 6 }}>{title}</span><div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>{values.map((value) => <code key={value} style={{ padding: "3px 6px", borderRadius: 4, background: "var(--bg-2)", color: "var(--fg-3)", fontSize: 10 }}>{value}</code>)}</div></div>;
-}
 
 const tableStyle: React.CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: 12 };
 const thStyle: React.CSSProperties = { padding: "8px 12px", color: "var(--fg-4)", fontWeight: 500, textAlign: "right", background: "var(--bg-2)", whiteSpace: "nowrap" };

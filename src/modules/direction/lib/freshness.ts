@@ -17,21 +17,25 @@
 
 /** Champs comptables (jamais auto-remplis par Loyverse) dont la présence prouve une saisie. */
 export const REAL_ENTRY_FIELDS = [
-  "exp_staff_food_cash",
-  "exp_drinks_cash",
-  "exp_goodies_cash",
-  "exp_animals_cash",
-  "exp_supply_cash",
+  "exp_staff_meals_cash",
+  "exp_fnb_cash",
+  "exp_merchandise_cash",
+  "exp_animal_care_cash",
+  "exp_supplies_maintenance_cash",
   "exp_boss_fees_cash",
   "exp_other_cash",
+  "exp_bank_expenses",
   "exp_makro_bank",
   "exp_other_bank",
   "hr_salary_cash",
   "hr_salary_bank",
   "hr_challenge_cash",
+  "hr_challenge_bank",
   "hr_service_charge_cash",
-  "hr_accompte_cash",
-  "cash_to_boss",
+  "hr_service_charge_bank",
+  "hr_advance_cash",
+  "hr_advance_bank",
+  "cash_deposits",
   "cash_safe",
 ] as const;
 

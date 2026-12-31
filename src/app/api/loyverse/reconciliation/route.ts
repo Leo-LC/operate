@@ -7,20 +7,20 @@ const TOLERANCE = 1; // ฿ — en dessous = match (arrondis)
 
 function snapTotal(s: Record<string, unknown>): number {
   return (
-    Number(s.sales_drinks_net ?? 0) +
-    Number(s.sales_ticket_net ?? 0) +
-    Number(s.sales_snack_net ?? 0) +
-    Number(s.sales_goodies_net ?? 0) +
+    Number(s.sales_drinks_ttc ?? 0) +
+    Number(s.sales_ticket_ttc ?? 0) +
+    Number(s.sales_snack_ttc ?? 0) +
+    Number(s.sales_merchandise_ttc ?? 0) +
     Number(s.sales_card_surcharge ?? 0)
   );
 }
 
 function entryTotal(e: Record<string, unknown>): number {
   return (
-    Number(e.sales_drinks_net ?? 0) +
-    Number(e.sales_ticket_net ?? 0) +
-    Number(e.sales_snack_net ?? 0) +
-    Number(e.sales_goodies_net ?? 0) +
+    Number(e.sales_drinks_ttc ?? 0) +
+    Number(e.sales_ticket_ttc ?? 0) +
+    Number(e.sales_snack_ttc ?? 0) +
+    Number(e.sales_merchandise_ttc ?? 0) +
     Number(e.sales_card_surcharge ?? 0)
   );
 }
@@ -43,12 +43,12 @@ export async function GET(request: Request) {
     supabase.from("locations").select("id, name").eq("organization_id", DEFAULT_ORG_ID).eq("is_active", true),
     supabase
       .from("loyverse_daily_snapshots")
-      .select("location_id, date, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, sales_card_surcharge")
+      .select("location_id, date, sales_drinks_ttc, sales_ticket_ttc, sales_snack_ttc, sales_merchandise_ttc, sales_card_surcharge")
       .gte("date", from)
       .lte("date", to),
     supabase
       .from("daily_entries")
-      .select("location_id, entry_date, sales_drinks_net, sales_ticket_net, sales_snack_net, sales_goodies_net, sales_card_surcharge")
+      .select("location_id, entry_date, sales_drinks_ttc, sales_ticket_ttc, sales_snack_ttc, sales_merchandise_ttc, sales_card_surcharge")
       .eq("organization_id", DEFAULT_ORG_ID)
       .gte("entry_date", from)
       .lte("entry_date", to),

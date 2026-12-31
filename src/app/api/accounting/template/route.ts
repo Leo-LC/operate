@@ -2,46 +2,12 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { hasModuleAccess } from "@/core/permissions/guards";
 import { getUserPermissionsFromSession } from "@/core/permissions/server";
+import { LAYOUT_2027 } from "@/app/api/accounting/import/columns";
 
-// Full template columns in the same order as the accounting sheet.
-// Computed/display-only columns (sales_net_inc_vat, payment_delta, exp_cash_total,
-// exp_bank_total, exp_total, hr_total) are included for copy-paste convenience but
-// ignored by the import route.
-const TEMPLATE_COLUMNS = [
-  "date",
-  "sales_drinks_net",
-  "sales_ticket_net",
-  "sales_snack_net",
-  "sales_goodies_net",
-  "sales_card_surcharge",
-  "sales_net_inc_vat",
-  "vat_7",
-  "payment_cash",
-  "payment_scan",
-  "payment_credit_card",
-  "payment_delta",
-  "exp_staff_food_cash",
-  "exp_drinks_cash",
-  "exp_goodies_cash",
-  "exp_animals_cash",
-  "exp_supply_cash",
-  "exp_boss_fees_cash",
-  "exp_other_cash",
-  "exp_cash_total",
-  "exp_makro_bank",
-  "exp_other_bank",
-  "exp_bank_total",
-  "exp_total",
-  "hr_salary_cash",
-  "hr_salary_bank",
-  "hr_challenge_cash",
-  "hr_service_charge_cash",
-  "hr_accompte_cash",
-  "hr_total",
-  "cash_end_day",
-  "cash_to_boss",
-  "cash_safe",
-];
+// Template matching the "Accounting Master 2027" sheet layout. Only the input
+// columns are emitted — the sheet's computed columns (totals, variances) are
+// derived and never imported.
+const TEMPLATE_HEADERS = ["Date", ...LAYOUT_2027.columns.map((c) => c.sheet), "Notes"];
 
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
@@ -68,19 +34,19 @@ export async function GET(request: Request) {
   const monthStr = `${year}-${String(month).padStart(2, "0")}`;
   const daysInMonth = new Date(year, month, 0).getDate();
 
-  const headerRow = TEMPLATE_COLUMNS.join(",");
+  const headerRow = TEMPLATE_HEADERS.join(",");
 
   // One row per calendar day, date pre-filled, all other cells empty
   const dataRows = Array.from({ length: daysInMonth }, (_, i) => {
     const day = String(i + 1).padStart(2, "0");
     const date = `${year}-${String(month).padStart(2, "0")}-${day}`;
-    return [date, ...Array(TEMPLATE_COLUMNS.length - 1).fill("")].join(",");
+    return [date, ...Array(TEMPLATE_HEADERS.length - 1).fill("")].join(",");
   });
 
   const csv = [
-    `# Accounting template: ${locationName} — ${monthStr}`,
+    `# Accounting template (Accounting Master 2027 layout): ${locationName} — ${monthStr}`,
     `# Fill in values and import via the accounting module.`,
-    `# Computed columns (sales_net_inc_vat, payment_delta, *_total) are ignored on import.`,
+    `# Computed sheet columns (totals, variances) are ignored on import.`,
     headerRow,
     ...dataRows,
   ].join("\n");

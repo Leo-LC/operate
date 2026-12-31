@@ -60,10 +60,14 @@ export async function syncDailyProfitMirror(opts: {
   for (const location of locations ?? []) {
     const result = { locationId: String(location.id), locationName: String(location.name), inserted: 0, updated: 0, unchanged: 0, errors: [] as string[] };
     try {
-      const sheetUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(String(location.google_sheet_id))}/values/DAILY_ENTRIES`;
-      const sheetResponse = await fetch(sheetUrl, { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
-      if (!sheetResponse.ok) throw new Error(`Sheets API ${sheetResponse.status}`);
-      const sheet = await sheetResponse.json() as { values?: string[][] };
+      // 2027 masters name their tab "Daily Entries"; 2026 sheets "DAILY_ENTRIES".
+      const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(String(location.google_sheet_id))}/values`;
+      let sheet: { values?: string[][] } | null = null;
+      for (const tabName of ["DAILY_ENTRIES", "Daily%20Entries"]) {
+        const sheetResponse = await fetch(`${base}/${tabName}`, { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+        if (sheetResponse.ok) { sheet = await sheetResponse.json(); break; }
+      }
+      if (!sheet) throw new Error("Sheets API — daily-entries tab not found");
       const tab = parseDailyEntriesTab(sheet.values ?? []);
       if ("error" in tab) throw new Error(tab.error);
       result.errors.push(...tab.errors);

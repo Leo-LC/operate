@@ -1,7 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "@/modules/admin/lib/audit";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
-import { IMPORT_COLUMNS, REQUIRED_IMPORT_HEADERS } from "@/app/api/accounting/import/columns";
+import {
+  detectSheetLayout,
+  requiredHeadersFor,
+  type SheetLayout,
+  type SheetField,
+} from "@/app/api/accounting/import/columns";
 import { AUTO_FILLABLE_FIELDS, isWriteBackEnabled, writeBackForDates } from "@/modules/loyverse/lib/write-back";
 
 /**
@@ -13,11 +18,25 @@ import { AUTO_FILLABLE_FIELDS, isWriteBackEnabled, writeBackForDates } from "@/m
  * get their sales replayed from the snapshots right after the upsert.
  */
 const LOYVERSE_OWNED_FIELDS = new Set<string>(AUTO_FILLABLE_FIELDS);
-const SHEET_OWNED_COLUMNS = IMPORT_COLUMNS.filter((c) => !LOYVERSE_OWNED_FIELDS.has(c.db));
+const SHEET_OWNED_COLUMNS_CACHE = new Map<SheetLayout, Array<{ sheet: string; db: SheetField }>>();
+function sheetOwnedColumns(layout: SheetLayout) {
+  let cols = SHEET_OWNED_COLUMNS_CACHE.get(layout);
+  if (!cols) {
+    cols = layout.columns.filter((c) => !LOYVERSE_OWNED_FIELDS.has(c.db));
+    SHEET_OWNED_COLUMNS_CACHE.set(layout, cols);
+  }
+  return cols;
+}
 
 export function parseNumeric(raw: string): number {
   const s = (raw ?? "").trim().replace(/[^\d.,-]/g, "");
   if (!s || s === "-") return 0;
+  // Thousands separators vs decimal comma: "1,500" (groups of exactly 3)
+  // is thousands; "1234,56" / "1.234,56" are European decimals. Sheets
+  // render formatted values, so both forms can appear in the same column.
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+    return parseFloat(s.replace(/,/g, "")) || 0;
+  }
   const lastComma = s.lastIndexOf(",");
   const lastDot   = s.lastIndexOf(".");
   if (lastComma > lastDot) {
@@ -31,7 +50,7 @@ const MONTH_MAP: Record<string, string> = {
   jul:"07", aug:"08", sep:"09", oct:"10", nov:"11", dec:"12",
 };
 
-export function parseDate(raw: string): string | null {
+export function parseDate(raw: string, defaultYear?: number): string | null {
   const s = raw.trim();
   if (!s) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -50,12 +69,23 @@ export function parseDate(raw: string): string | null {
     const m = MONTH_MAP[mdy[1].toLowerCase().slice(0, 3)];
     if (m) return `${mdy[3]}-${m}-${mdy[2].padStart(2, "0")}`;
   }
+  // "Fri, 01 Jan" — the Accounting Master 2027 layout omits the year. The
+  // workbook covers exactly one year, so the year comes from context
+  // (defaults to the current calendar year).
+  const weekdayDmy = s.match(/^[A-Za-z]+,?\s+(\d{1,2})\s+([A-Za-z]+)$/);
+  if (weekdayDmy) {
+    const m = MONTH_MAP[weekdayDmy[2].toLowerCase().slice(0, 3)];
+    if (m) {
+      const year = defaultYear ?? new Date().getFullYear();
+      return `${year}-${m}-${weekdayDmy[1].padStart(2, "0")}`;
+    }
+  }
   return null;
 }
 
 export type ParsedDailyEntryRow = {
   entryDate: string;
-  /** IMPORT_COLUMNS values keyed by their db column name (date excluded). */
+  /** Sheet values keyed by their db column name (date excluded). */
   values: Record<string, number>;
   notes: string | null;
 };
@@ -63,6 +93,7 @@ export type ParsedDailyEntryRow = {
 export type ParseDailyEntriesTab =
   | { error: string }
   | {
+      layout: SheetLayout;
       headers: string[];
       rows: ParsedDailyEntryRow[];
       skippedEmpty: number;
@@ -70,13 +101,16 @@ export type ParseDailyEntriesTab =
     };
 
 /**
- * Single parser for the `DAILY_ENTRIES` tab, shared by the accounting import
- * (`importLocationFromSheet`) and the Daily P&L sheet mirror
- * (`/api/reports/daily-profit/sync`). Both used to duplicate this loop —
- * header sniffing, date parsing, numeric coercion, empty-row skip — and had
- * already started to drift. One implementation, one behaviour.
+ * Single parser for the daily-entries tab, shared by the accounting import
+ * (`importLocationFromSheet`), the CSV upload route and the Daily P&L sheet
+ * mirror (`/api/reports/daily-profit/sync`). Understands both layouts:
+ * the "Accounting Master 2027" sheets (human labels) and the legacy 2026
+ * snake_case sheets.
  */
-export function parseDailyEntriesTab(rows: string[][]): ParseDailyEntriesTab {
+export function parseDailyEntriesTab(
+  rows: string[][],
+  opts?: { year?: number },
+): ParseDailyEntriesTab {
   if (rows.length < 2) return { error: "Sheet has no data rows" };
 
   const headerRowIndex = rows.slice(0, 5).findIndex(
@@ -84,10 +118,12 @@ export function parseDailyEntriesTab(rows: string[][]): ParseDailyEntriesTab {
   );
   if (headerRowIndex === -1) return { error: "Header row with 'date' not found in first 5 rows" };
 
-  const headers = rows[headerRowIndex].map((h) => (h ?? "").trim().toLowerCase());
-  const idx = (name: string) => headers.indexOf(name);
-  const notesIdx = idx("notes");
-  const columns = IMPORT_COLUMNS.filter((c) => c.db !== "date");
+  const headers = rows[headerRowIndex].map((h) => (h ?? "").trim());
+  const headersLower = headers.map((h) => h.toLowerCase());
+  const layout = detectSheetLayout(headersLower);
+  if (!layout) return { error: "Unrecognised sheet layout — headers match neither the 2027 master nor the 2026 sheets" };
+
+  const notesIdx = headersLower.indexOf("notes");
 
   const errors: string[] = [];
   const parsed: ParsedDailyEntryRow[] = [];
@@ -95,25 +131,25 @@ export function parseDailyEntriesTab(rows: string[][]): ParseDailyEntriesTab {
 
   for (let i = headerRowIndex + 1; i < rows.length; i++) {
     const cells = rows[i] ?? [];
-    const rawDate = String(cells[idx("date")] ?? "").trim();
+    const rawDate = String(cells[headersLower.indexOf("date")] ?? "").trim();
     if (!rawDate || rawDate === "YYYY-MM-DD") { skippedEmpty++; continue; }
-    const entryDate = parseDate(rawDate);
+    const entryDate = parseDate(rawDate, opts?.year);
     if (!entryDate) { errors.push(`Row ${i + 1}: unrecognised date "${rawDate}"`); continue; }
 
     const values: Record<string, number> = {};
-    for (const col of columns) {
-      values[col.db] = parseNumeric(String(cells[idx(col.csv)] ?? ""));
+    for (const col of layout.columns) {
+      values[col.db] = parseNumeric(String(cells[headersLower.indexOf(col.sheet.toLowerCase())] ?? ""));
     }
     const notes = notesIdx >= 0 ? String(cells[notesIdx] ?? "").trim() || null : null;
 
     // A row that is entirely zero (notes alone don't count) carries no data.
-    const meaningful = columns.some((col) => Number(values[col.db] ?? 0) !== 0);
+    const meaningful = layout.columns.some((col) => Number(values[col.db] ?? 0) !== 0);
     if (!meaningful) { skippedEmpty++; continue; }
 
     parsed.push({ entryDate, values, notes });
   }
 
-  return { headers, rows: parsed, skippedEmpty, errors };
+  return { layout, headers, rows: parsed, skippedEmpty, errors };
 }
 
 export type ImportLocationResult = {
@@ -149,32 +185,42 @@ export async function importLocationFromSheet(
   if (locErr || !loc) return { location_id: locationId, location_name: "", inserted: 0, skipped_existing: 0, skipped_empty: 0, skipped_future: 0, errors: [], batch_id: null, error: "Location not found" };
   if (!loc.google_sheet_id) return { location_id: locationId, location_name: loc.name as string, inserted: 0, skipped_existing: 0, skipped_empty: 0, skipped_future: 0, errors: [], batch_id: null, error: "No Sheet ID configured" };
 
-  const sheetUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(loc.google_sheet_id as string)}/values/DAILY_ENTRIES`;
-  const sheetRes = await fetch(sheetUrl, { headers: { Authorization: `Bearer ${accessToken}` } });
-
-  if (!sheetRes.ok) {
-    const msg = sheetRes.status === 403 || sheetRes.status === 401
-      ? "Cannot access spreadsheet — check permissions"
-      : sheetRes.status === 404
-        ? "Tab 'DAILY_ENTRIES' not found"
+  // The 2027 masters name their tab "Daily Entries"; 2026 sheets use
+  // "DAILY_ENTRIES". Try both, most specific first.
+  const tabs = ["DAILY_ENTRIES", "Daily Entries"];
+  let sheetData: { values?: string[][] } | null = null;
+  let lastStatus = 0;
+  for (const tab of tabs) {
+    const sheetUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(loc.google_sheet_id as string)}/values/${encodeURIComponent(tab)}`;
+    const sheetRes = await fetch(sheetUrl, { headers: { Authorization: `Bearer ${accessToken}` } });
+    lastStatus = sheetRes.status;
+    if (sheetRes.ok) { sheetData = await sheetRes.json(); break; }
+    if (sheetRes.status !== 404 && sheetRes.status !== 400) {
+      const msg = sheetRes.status === 403 || sheetRes.status === 401
+        ? "Cannot access spreadsheet — check permissions"
         : `Sheets API error ${sheetRes.status}`;
-    return { location_id: locationId, location_name: loc.name as string, inserted: 0, skipped_existing: 0, skipped_empty: 0, skipped_future: 0, errors: [], batch_id: null, error: msg };
+      return { location_id: locationId, location_name: loc.name as string, inserted: 0, skipped_existing: 0, skipped_empty: 0, skipped_future: 0, errors: [], batch_id: null, error: msg };
+    }
+  }
+  if (!sheetData) {
+    return { location_id: locationId, location_name: loc.name as string, inserted: 0, skipped_existing: 0, skipped_empty: 0, skipped_future: 0, errors: [], batch_id: null, error: "Tab 'DAILY_ENTRIES' / 'Daily Entries' not found" + (lastStatus ? ` (last status ${lastStatus})` : "") };
   }
 
-  const sheetData = (await sheetRes.json()) as { values?: string[][] };
   const tab = parseDailyEntriesTab(sheetData.values ?? []);
   if ("error" in tab) {
     return { location_id: locationId, location_name: loc.name as string, inserted: 0, skipped_existing: 0, skipped_empty: 0, skipped_future: 0, errors: [], batch_id: null, error: tab.error };
   }
 
-  const missing = REQUIRED_IMPORT_HEADERS.filter((h) => !tab.headers.includes(h));
+  const missing = requiredHeadersFor(tab.layout)
+    .map((h) => h.toLowerCase())
+    .filter((h) => !tab.headers.map((x) => x.toLowerCase()).includes(h));
   if (missing.length > 0) return { location_id: locationId, location_name: loc.name as string, inserted: 0, skipped_existing: 0, skipped_empty: 0, skipped_future: 0, errors: [], batch_id: null, error: `Missing columns: ${missing.join(", ")}` };
 
   const errors = tab.errors;
   const skippedEmpty = tab.skippedEmpty;
   // Loyverse owns the sales/payment/vat columns when write-back is on — the
   // sheet draft must not overwrite them (see LOYVERSE_OWNED_FIELDS above).
-  const importColumns = isWriteBackEnabled() ? SHEET_OWNED_COLUMNS : IMPORT_COLUMNS;
+  const importColumns = isWriteBackEnabled() ? sheetOwnedColumns(tab.layout) : tab.layout.columns;
   type ParsedRow = { dateVal: string; row: Record<string, unknown> };
   const parsed: ParsedRow[] = tab.rows.map(({ entryDate, values, notes }) => {
     const row: Record<string, unknown> = {
@@ -187,7 +233,6 @@ export async function importLocationFromSheet(
       notes,
     };
     for (const col of importColumns) {
-      if (col.db === "date") continue;
       row[col.db] = values[col.db];
     }
     return { dateVal: entryDate, row };
@@ -204,7 +249,7 @@ export async function importLocationFromSheet(
   const parsedDates = Array.from(new Set(pastOrToday.map((p) => p.dateVal)));
 
   // Fetch existing entries for these dates to compare values
-  const dbColumns = importColumns.filter((c) => c.db !== "date").map((c) => c.db).join(", ");
+  const dbColumns = importColumns.map((c) => c.db).join(", ");
   const { data: existingEntries } = await supabase
     .from("daily_entries")
     .select("entry_date, " + dbColumns + ", notes")
@@ -228,7 +273,6 @@ export async function importLocationFromSheet(
 
     // Compare all importable columns
     for (const col of importColumns) {
-      if (col.db === "date") continue;
       const sheetVal = Number(p.row[col.db] ?? 0);
       const dbVal = Number(existing[col.db] ?? 0);
       if (sheetVal !== dbVal) return true; // value changed

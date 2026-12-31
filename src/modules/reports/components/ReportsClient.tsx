@@ -43,8 +43,7 @@ interface ShopAgg {
   expAnimalsCash: number;
   expSupplyCash: number;
   expOtherCash: number;
-  expMakroBank: number;
-  expOtherBank: number;
+  expBankExpenses: number;
   hrSalaryCash: number;
   hrServiceChargeCash: number;
   hrChallengeCash: number;
@@ -507,8 +506,7 @@ export function OperationsView({ data, locale = "en" }: { data: AccountingData; 
     { label: "Animals cash", value: o.expAnimalsCash },
     { label: "Supply cash", value: o.expSupplyCash },
     { label: "Other cash", value: o.expOtherCash },
-    { label: "Makro bank", value: o.expMakroBank },
-    { label: "Other bank", value: o.expOtherBank },
+    { label: "Bank Expenses", value: o.expBankExpenses },
   ].filter((r) => r.value !== 0).sort((a, b) => b.value - a.value);
   const totalOpex = costRows.reduce((s, r) => s + r.value, 0);
 
@@ -1004,8 +1002,7 @@ const ALL_SHOP_METRICS: ShopMetricDef[] = [
   { key: "expAnimalsCash", label: "Animals", shortLabel: "Animals", color: "var(--warn)", opacity: 0.65, getValue: (s) => s.expAnimalsCash },
   { key: "expSupplyCash", label: "Supply", shortLabel: "Supply", color: "var(--warn)", opacity: 0.65, getValue: (s) => s.expSupplyCash },
   { key: "expOtherCash", label: "Other opex (cash)", shortLabel: "Opex cash", color: "var(--warn)", opacity: 0.65, getValue: (s) => s.expOtherCash },
-  { key: "expMakroBank", label: "Makro (bank)", shortLabel: "Makro", color: "var(--warn)", opacity: 0.65, getValue: (s) => s.expMakroBank },
-  { key: "expOtherBank", label: "Other opex (bank)", shortLabel: "Opex bank", color: "var(--warn)", opacity: 0.65, getValue: (s) => s.expOtherBank },
+  { key: "expBankExpenses", label: "Bank Expenses", shortLabel: "Bank", color: "var(--warn)", opacity: 0.65, getValue: (s) => s.expBankExpenses },
   { key: "hrSalaryCash", label: "Salary", shortLabel: "Salary", color: "var(--info)", opacity: 0.65, getValue: (s) => s.hrSalaryCash },
   { key: "hrServiceChargeCash", label: "Service charge", shortLabel: "Svc chg", color: "var(--info)", opacity: 0.65, getValue: (s) => s.hrServiceChargeCash },
   { key: "hrChallengeCash", label: "Challenge bonus", shortLabel: "Challenge", color: "var(--info)", opacity: 0.65, getValue: (s) => s.hrChallengeCash },

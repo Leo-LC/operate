@@ -47,9 +47,9 @@ describe("aggregateReceipts", () => {
       }),
     ];
     const { proposed, challenges, meta } = aggregateReceipts(receipts, "2026-08-23", "store-1", itemCategoryMap, categoryNames);
-    expect(proposed.sales_drinks_net).toBe(100);
+    expect(proposed.sales_drinks_ttc).toBe(100);
     expect(challenges.drinks_sold).toBe(1);
-    expect(proposed.vat_7).toBe(7);
+    expect(proposed.vat_amount).toBe(7);
     expect(proposed.sales_card_surcharge).toBe(2);
     expect(proposed.payment_cash).toBe(100);
     expect(challenges.entry_count).toBe(1);
@@ -67,8 +67,8 @@ describe("aggregateReceipts", () => {
       }),
     ];
     const { proposed, challenges, meta } = aggregateReceipts(receipts, "2026-08-23", "store-1", itemCategoryMap, categoryNames);
-    expect(proposed.sales_snack_net).toBe(-50);
-    expect(proposed.vat_7).toBe(-3);
+    expect(proposed.sales_snack_ttc).toBe(-50);
+    expect(proposed.vat_amount).toBe(-3);
     expect(proposed.payment_cash).toBe(-50);
     expect(challenges.snacks_sold).toBe(0);
     expect(challenges.entry_count).toBe(-1);
@@ -81,8 +81,8 @@ describe("aggregateReceipts", () => {
       mkReceipt({ line_items: [{ item_id: "item-drink", total_money: 10 }], total_tax: 1 }),
     ];
     const { proposed, meta } = aggregateReceipts(receipts, "2026-08-23", "store-1", itemCategoryMap, categoryNames);
-    expect(proposed.sales_drinks_net).toBe(10);
-    expect(proposed.vat_7).toBe(1);
+    expect(proposed.sales_drinks_ttc).toBe(10);
+    expect(proposed.vat_amount).toBe(1);
     expect(meta.cancelled_count).toBe(1);
     expect(meta.receipt_count).toBe(1);
   });
@@ -109,10 +109,10 @@ describe("aggregateReceipts", () => {
       ["cat-snack", "Snacks & Food"],
     ]);
     const { proposed, challenges } = aggregateReceipts(receipts, "2026-08-23", "store-1", map, cats);
-    expect(proposed.sales_drinks_net).toBe(10);
-    expect(proposed.sales_ticket_net).toBe(20);
-    expect(proposed.sales_snack_net).toBe(30);
-    expect(proposed.sales_goodies_net).toBe(40);
+    expect(proposed.sales_drinks_ttc).toBe(10);
+    expect(proposed.sales_ticket_ttc).toBe(20);
+    expect(proposed.sales_snack_ttc).toBe(30);
+    expect(proposed.sales_merchandise_ttc).toBe(40);
     expect(challenges.snacks_sold).toBe(3);
   });
 
@@ -148,7 +148,7 @@ describe("aggregateReceipts", () => {
     ];
     const { proposed, meta } = aggregateReceipts(receipts, "2026-08-23", "store-1", itemCategoryMap, categoryNames);
     expect(proposed.payment_cash).toBe(100);
-    expect(proposed.payment_scan).toBe(50);
+    expect(proposed.payment_qr).toBe(50);
     expect(proposed.payment_credit_card).toBe(70);
     expect(meta.unmapped_payments).toBe(1);
   });
@@ -160,7 +160,7 @@ describe("aggregateReceipts", () => {
       mkReceipt({ store_id: "store-2", receipt_date: "2026-08-23T12:00:00+07:00", line_items: [{ item_id: "item-drink", total_money: 99 }] }),
     ];
     const { proposed } = aggregateReceipts(receipts, "2026-08-23", "store-1", itemCategoryMap, categoryNames);
-    expect(proposed.sales_drinks_net).toBe(10);
+    expect(proposed.sales_drinks_ttc).toBe(10);
   });
 
   it("counts unmapped line items when bucket resolves to other", () => {
@@ -185,7 +185,7 @@ describe("aggregateReceipts", () => {
     const { challenges, proposed } = aggregateReceipts(receipts, "2026-08-23", "store-1", itemCategoryMap, categoryNames);
     expect(challenges.tickets_sold).toBe(2);
     expect(challenges.entry_count).toBe(1); // receipt-level count (1 receipt), untouched by the kid-free filter
-    expect(proposed.sales_ticket_net).toBe(270);
+    expect(proposed.sales_ticket_ttc).toBe(270);
   });
 });
 
@@ -242,8 +242,8 @@ describe("snacks → Animal food rename (Sept 2026)", () => {
       ["cat-drinks", "Drinks"],
     ]);
     const { proposed, challenges, meta } = aggregateReceipts(receipts, "2026-09-10", "store-1", map, cats, { isSamui: true });
-    expect(proposed.sales_snack_net).toBe(200);
-    expect(proposed.sales_ticket_net).toBe(400);
+    expect(proposed.sales_snack_ttc).toBe(200);
+    expect(proposed.sales_ticket_ttc).toBe(400);
     expect(challenges.snacks_sold).toBe(2);
     expect(challenges.tickets_sold).toBe(1);
     expect(meta.unmapped_line_items).toBe(0);
@@ -271,8 +271,8 @@ describe("snacks → Animal food rename (Sept 2026)", () => {
       ["cat-snacks", "Snacks"],
     ]);
     const { proposed, challenges, meta } = aggregateReceipts(receipts, "2026-11-21", "store-1", map, cats, { isSamui: true });
-    expect(proposed.sales_ticket_net).toBe(600);
-    expect(proposed.sales_snack_net).toBe(100);
+    expect(proposed.sales_ticket_ttc).toBe(600);
+    expect(proposed.sales_snack_ttc).toBe(100);
     expect(challenges.tickets_sold).toBe(2);
     expect(challenges.snacks_sold).toBe(1);
     expect(meta.unmapped_line_items).toBe(0);
@@ -373,8 +373,8 @@ describe("lineBucketOverride — Karon fresh coconut (2026-11-30)", () => {
       }),
     );
     const { proposed, challenges } = aggregateReceipts(receipts, DAY, KARON_STORE, new Map(), new Map());
-    expect(proposed.sales_drinks_net).toBe(6 * 80);
-    expect(proposed.sales_goodies_net).toBe(0);
+    expect(proposed.sales_drinks_ttc).toBe(6 * 80);
+    expect(proposed.sales_merchandise_ttc).toBe(0);
     expect(challenges.drinks_sold).toBe(6);
   });
 
@@ -384,8 +384,8 @@ describe("lineBucketOverride — Karon fresh coconut (2026-11-30)", () => {
       karonReceipt({ receipt_number: "1-4022" }), // targeted
     ];
     const { proposed, challenges } = aggregateReceipts(receipts, DAY, KARON_STORE, new Map(), new Map());
-    expect(proposed.sales_goodies_net).toBe(80);
-    expect(proposed.sales_drinks_net).toBe(80);
+    expect(proposed.sales_merchandise_ttc).toBe(80);
+    expect(proposed.sales_drinks_ttc).toBe(80);
     expect(challenges.drinks_sold).toBe(1);
   });
 
@@ -427,10 +427,10 @@ describe("lineBucketOverride — Karon fresh coconut (2026-11-30)", () => {
       ["cat-snack", "Snacks"],
     ]);
     const { proposed, challenges } = aggregateReceipts(receipts, DAY, KARON_STORE, map, cats);
-    expect(proposed.sales_ticket_net).toBe(800);
-    expect(proposed.sales_snack_net).toBe(200);
-    expect(proposed.sales_drinks_net).toBe(160);
-    expect(proposed.sales_goodies_net).toBe(0);
+    expect(proposed.sales_ticket_ttc).toBe(800);
+    expect(proposed.sales_snack_ttc).toBe(200);
+    expect(proposed.sales_drinks_ttc).toBe(160);
+    expect(proposed.sales_merchandise_ttc).toBe(0);
     expect(challenges.tickets_sold).toBe(2);
     expect(challenges.drinks_sold).toBe(2);
   });
@@ -470,14 +470,14 @@ describe("computeCoverage", () => {
 describe("buildFieldDiffs", () => {
   it("computes deltas vs existing entry, null when no existing", () => {
     const diffs = buildFieldDiffs(
-      { sales_drinks_net: 100, sales_ticket_net: 0, sales_snack_net: 0, sales_goodies_net: 0, sales_card_surcharge: 0, vat_7: 7, payment_cash: 50, payment_scan: 0, payment_credit_card: 0 },
-      { sales_drinks_net: 90, vat_7: 7, payment_cash: 50 },
+      { sales_drinks_ttc: 100, sales_ticket_ttc: 0, sales_snack_ttc: 0, sales_merchandise_ttc: 0, sales_card_surcharge: 0, vat_amount: 7, payment_cash: 50, payment_qr: 0, payment_credit_card: 0 },
+      { sales_drinks_ttc: 90, vat_amount: 7, payment_cash: 50 },
     );
-    const drinks = diffs.find((d) => d.field === "sales_drinks_net")!;
+    const drinks = diffs.find((d) => d.field === "sales_drinks_ttc")!;
     expect(drinks.proposed).toBe(100);
     expect(drinks.existing).toBe(90);
     expect(drinks.delta).toBe(10);
-    const snack = diffs.find((d) => d.field === "sales_snack_net")!;
+    const snack = diffs.find((d) => d.field === "sales_snack_ttc")!;
     expect(snack.existing).toBe(null);
     expect(snack.delta).toBe(null);
   });

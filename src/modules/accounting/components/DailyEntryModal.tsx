@@ -150,13 +150,13 @@ function ValidationWarnings({ form, preview }: { form: EntryFormState; preview: 
   const warnings: { level: "error" | "warn"; text: string }[] = [];
 
   const sales = salesNetTotal(preview);
-  const cashPaid = (preview.payment_cash ?? 0) + (preview.payment_scan ?? 0) + (preview.payment_credit_card ?? 0);
+  const cashPaid = (preview.payment_cash ?? 0) + (preview.payment_qr ?? 0) + (preview.payment_credit_card ?? 0);
   const delta = paymentDelta(preview);
 
-  if (sales === 0 && (cashPaid > 0 || Number(form.vat_7) > 0)) {
+  if (sales === 0 && (cashPaid > 0 || Number(form.vat_amount) > 0)) {
     warnings.push({ level: "warn", text: "Sales are zero — is the shop closed today?" });
   }
-  if (sales > 0 && preview.sales_ticket_net === 0) {
+  if (sales > 0 && preview.sales_ticket_ttc === 0) {
     warnings.push({ level: "warn", text: "Entry sales missing — required for Challenges calculations" });
   }
   if (cashPaid > 0 && preview.payment_cash > sales + 1000) {
@@ -166,15 +166,14 @@ function ValidationWarnings({ form, preview }: { form: EntryFormState; preview: 
     warnings.push({ level: "warn", text: `Payment methods don't match sales (gap: ฿${Math.round(Math.abs(delta)).toLocaleString()})` });
   }
   if (
-    preview.exp_staff_food_cash === 0 &&
-    preview.exp_drinks_cash === 0 &&
-    preview.exp_goodies_cash === 0 &&
-    preview.exp_animals_cash === 0 &&
-    preview.exp_supply_cash === 0 &&
+    preview.exp_staff_meals_cash === 0 &&
+    preview.exp_fnb_cash === 0 &&
+    preview.exp_merchandise_cash === 0 &&
+    preview.exp_animal_care_cash === 0 &&
+    preview.exp_supplies_maintenance_cash === 0 &&
     preview.exp_boss_fees_cash === 0 &&
     preview.exp_other_cash === 0 &&
-    preview.exp_makro_bank === 0 &&
-    preview.exp_other_bank === 0 &&
+    preview.exp_bank_expenses === 0 &&
     sales > 0
   ) {
     warnings.push({ level: "warn", text: "No expenses recorded — a typical operating day usually has some" });
@@ -483,7 +482,7 @@ export function DailyEntryModal({
               {s.id === "treasury" && (
                 <>
                   <ReadOnlyRow label="Cash end of day" value={computedCashEndDay ?? 0} hint="auto" />
-                  <NumInput field="cash_to_boss" label="Cash to boss" form={form} onChange={onChange} />
+                  <NumInput field="cash_deposits" label="Cash Deposits" form={form} onChange={onChange} />
                   <ReadOnlyRow label="Cash safe" value={computedCashSafe ?? 0} hint="auto" />
                 </>
               )}

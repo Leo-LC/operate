@@ -47,7 +47,7 @@ export const LOYVERSE_CATALOG: CatalogEndpoint[] = [
     id: "taxes",
     path: "/taxes",
     label: "Taxes",
-    description: "Tax definitions — compare with manual vat_7 entry.",
+    description: "Tax definitions — compare with manual vat_amount entry.",
     relevance: "high",
     listKey: "taxes",
   },

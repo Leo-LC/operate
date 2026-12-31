@@ -26,8 +26,8 @@ export function toSnapshotSale(row: Record<string, unknown>): LoyverseSnapshotSa
     locationId,
     date,
     revenue: DAILY_PROFIT_METHODOLOGY.revenueFields.reduce((sum, field) => sum + num(row[field]), 0),
-    vat: num(row.vat_7),
-    cashIn: num(row.payment_cash) + num(row.payment_scan) + num(row.payment_credit_card),
+    vat: num(row.vat_amount),
+    cashIn: num(row.payment_cash) + num(row.payment_qr) + num(row.payment_credit_card),
   };
 }
 

@@ -6,11 +6,11 @@ function loyverseRow(location_id: string, entry_date: string, sales: number) {
   return {
     location_id,
     entry_date,
-    sales_drinks_net: sales,
-    exp_staff_food_cash: 0, exp_drinks_cash: 0, exp_goodies_cash: 0, exp_animals_cash: 0,
-    exp_supply_cash: 0, exp_boss_fees_cash: 0, exp_other_cash: 0, exp_makro_bank: 0, exp_other_bank: 0,
-    hr_salary_cash: 0, hr_salary_bank: 0, hr_challenge_cash: 0, hr_service_charge_cash: 0, hr_accompte_cash: 0,
-    cash_to_boss: 0, cash_safe: 0,
+    sales_drinks_ttc: sales,
+    exp_staff_meals_cash: 0, exp_fnb_cash: 0, exp_merchandise_cash: 0, exp_animal_care_cash: 0,
+    exp_supplies_maintenance_cash: 0, exp_boss_fees_cash: 0, exp_other_cash: 0, exp_makro_bank: 0, exp_other_bank: 0,
+    hr_salary_cash: 0, hr_salary_bank: 0, hr_challenge_cash: 0, hr_service_charge_cash: 0, hr_advance_cash: 0,
+    cash_deposits: 0, cash_safe: 0,
   };
 }
 
@@ -18,7 +18,7 @@ function loyverseRow(location_id: string, entry_date: string, sales: number) {
 function sheetRow(location_id: string, entry_date: string, fields: Partial<Record<string, number>>) {
   return {
     ...loyverseRow(location_id, entry_date, 12_345),
-    exp_staff_food_cash: 100,
+    exp_staff_meals_cash: 100,
     ...fields,
   };
 }
@@ -31,7 +31,7 @@ describe("realEntryAmount", () => {
   });
 
   it("compte les champs comptables présents", () => {
-    expect(realEntryAmount(sheetRow("a", "2026-11-28", { cash_to_boss: 500 }))).toBeGreaterThan(0);
+    expect(realEntryAmount(sheetRow("a", "2026-11-28", { cash_deposits: 500 }))).toBeGreaterThan(0);
   });
 });
 

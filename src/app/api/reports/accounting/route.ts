@@ -15,32 +15,31 @@ function agg(entries: DailyEntry[]) {
   const hrCosts = entries.reduce((s, e) => s + hrTotal(e), 0);
   const netProfit = revenue - expenses - hrCosts;
   const margin = revenue > 0 ? (netProfit / revenue) * 100 : 0;
-  const drinks = entries.reduce((s, e) => s + e.sales_drinks_net, 0);
-  const tickets = entries.reduce((s, e) => s + e.sales_ticket_net, 0);
-  const snacks = entries.reduce((s, e) => s + e.sales_snack_net, 0);
-  const goodies = entries.reduce((s, e) => s + e.sales_goodies_net, 0);
+  const drinks = entries.reduce((s, e) => s + e.sales_drinks_ttc, 0);
+  const tickets = entries.reduce((s, e) => s + e.sales_ticket_ttc, 0);
+  const snacks = entries.reduce((s, e) => s + e.sales_snack_ttc, 0);
+  const goodies = entries.reduce((s, e) => s + e.sales_merchandise_ttc, 0);
   const surcharge = entries.reduce((s, e) => s + e.sales_card_surcharge, 0);
   const cash = entries.reduce((s, e) => s + e.payment_cash, 0);
-  const scan = entries.reduce((s, e) => s + e.payment_scan, 0);
+  const scan = entries.reduce((s, e) => s + e.payment_qr, 0);
   const creditCard = entries.reduce((s, e) => s + e.payment_credit_card, 0);
 
   // Cost driver line items
-  const expStaffFoodCash = entries.reduce((s, e) => s + e.exp_staff_food_cash, 0);
-  const expDrinksCash = entries.reduce((s, e) => s + e.exp_drinks_cash, 0);
-  const expGoodiesCash = entries.reduce((s, e) => s + e.exp_goodies_cash, 0);
-  const expAnimalsCash = entries.reduce((s, e) => s + e.exp_animals_cash, 0);
-  const expSupplyCash = entries.reduce((s, e) => s + e.exp_supply_cash, 0);
+  const expStaffFoodCash = entries.reduce((s, e) => s + e.exp_staff_meals_cash, 0);
+  const expDrinksCash = entries.reduce((s, e) => s + e.exp_fnb_cash, 0);
+  const expGoodiesCash = entries.reduce((s, e) => s + e.exp_merchandise_cash, 0);
+  const expAnimalsCash = entries.reduce((s, e) => s + e.exp_animal_care_cash, 0);
+  const expSupplyCash = entries.reduce((s, e) => s + e.exp_supplies_maintenance_cash, 0);
   const expOtherCash = entries.reduce((s, e) => s + e.exp_other_cash + e.exp_boss_fees_cash, 0);
-  const expMakroBank = entries.reduce((s, e) => s + e.exp_makro_bank, 0);
-  const expOtherBank = entries.reduce((s, e) => s + e.exp_other_bank, 0);
+  const expBankExpenses = entries.reduce((s, e) => s + e.exp_bank_expenses, 0);
 
   // HR line items
-  const hrSalaryCash = entries.reduce((s, e) => s + e.hr_salary_cash + e.hr_salary_bank + e.hr_accompte_cash, 0);
-  const hrServiceChargeCash = entries.reduce((s, e) => s + e.hr_service_charge_cash, 0);
-  const hrChallengeCash = entries.reduce((s, e) => s + e.hr_challenge_cash, 0);
+  const hrSalaryCash = entries.reduce((s, e) => s + e.hr_salary_cash + e.hr_salary_bank + e.hr_advance_cash, 0);
+  const hrServiceChargeCash = entries.reduce((s, e) => s + e.hr_service_charge_cash + e.hr_service_charge_bank, 0);
+  const hrChallengeCash = entries.reduce((s, e) => s + e.hr_challenge_cash + e.hr_challenge_bank, 0);
 
-  const vat = entries.reduce((s, e) => s + e.vat_7, 0);
-  const cashToBoss = entries.reduce((s, e) => s + e.cash_to_boss, 0);
+  const vat = entries.reduce((s, e) => s + e.vat_amount, 0);
+  const cashToBoss = entries.reduce((s, e) => s + e.cash_deposits, 0);
 
   // Closing cash safe: use the value from the latest dated entry in the period
   const sortedByDate = [...entries].sort((a, b) => a.entry_date.localeCompare(b.entry_date));
@@ -50,7 +49,7 @@ function agg(entries: DailyEntry[]) {
     revenue, expenses, hrCosts, netProfit, margin,
     drinks, tickets, snacks, goodies, surcharge,
     cash, scan, creditCard,
-    expStaffFoodCash, expDrinksCash, expGoodiesCash, expAnimalsCash, expSupplyCash, expOtherCash, expMakroBank, expOtherBank,
+    expStaffFoodCash, expDrinksCash, expGoodiesCash, expAnimalsCash, expSupplyCash, expOtherCash, expBankExpenses,
     hrSalaryCash, hrServiceChargeCash, hrChallengeCash,
     vat, cashToBoss, closingCashSafe,
   };
@@ -129,8 +128,8 @@ export async function GET(request: Request) {
       .select([
         ...DAILY_ENTRY_SUMMARY_COLUMNS,
         "location_id", "entry_date",
-        "payment_cash", "payment_scan", "payment_credit_card",
-        "cash_safe", "cash_to_boss", "vat_7",
+        "payment_cash", "payment_qr", "payment_credit_card",
+        "cash_safe", "cash_deposits", "vat_amount",
       ].join(", "))
       .eq("organization_id", DEFAULT_ORG_ID)
       .gte("entry_date", from)
@@ -140,8 +139,8 @@ export async function GET(request: Request) {
       .select([
         ...DAILY_ENTRY_SUMMARY_COLUMNS,
         "location_id", "entry_date",
-        "payment_cash", "payment_scan", "payment_credit_card",
-        "cash_safe", "cash_to_boss", "vat_7",
+        "payment_cash", "payment_qr", "payment_credit_card",
+        "cash_safe", "cash_deposits", "vat_amount",
       ].join(", "))
       .eq("organization_id", DEFAULT_ORG_ID)
       .gte("entry_date", prev.from)

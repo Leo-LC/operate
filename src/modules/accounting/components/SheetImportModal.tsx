@@ -287,7 +287,7 @@ export function SheetImportModal({ location, onClose, onImported, defaultTab = "
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   <p style={{ fontSize: 13, color: "var(--fg-3)", lineHeight: 1.5 }}>
-                    Pulls data from the <strong>DAILY_ENTRIES</strong> tab. Every row with data is imported — existing entries for those dates are overwritten with the latest sheet values (including zero-sales days).
+                    Pulls data from the daily-entries tab (<strong>DAILY_ENTRIES</strong> on 2026 sheets, <strong>Daily Entries</strong> on the 2027 masters). Every row with data is imported — existing entries for those dates are overwritten with the latest sheet values (including zero-sales days).
                   </p>
 
                   {!preview ? (

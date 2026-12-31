@@ -89,14 +89,14 @@ export default async function HomePage() {
       ? (async () => {
           const { data } = await supabase
             .from("daily_entries")
-            .select("payment_cash, payment_scan, payment_credit_card, entry_date")
+            .select("payment_cash, payment_qr, payment_credit_card, entry_date")
             .eq("organization_id", DEFAULT_ORG_ID)
             .eq("entry_date", yesterdayIso)
             .limit(5);
           if (data && data.length > 0) {
-            type Row = { payment_cash: number; payment_scan: number; payment_credit_card: number };
+            type Row = { payment_cash: number; payment_qr: number; payment_credit_card: number };
             const total = (data as Row[]).reduce(
-              (s, r) => s + (r.payment_cash ?? 0) + (r.payment_scan ?? 0) + (r.payment_credit_card ?? 0), 0
+              (s, r) => s + (r.payment_cash ?? 0) + (r.payment_qr ?? 0) + (r.payment_credit_card ?? 0), 0
             );
             snippets.accounting = `Yesterday: ฿${fmtCurrency(total)} across ${data.length} shop${data.length !== 1 ? "s" : ""}`;
           } else {
