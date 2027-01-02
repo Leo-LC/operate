@@ -30,12 +30,10 @@ function isMonthlyFullPass(now = new Date()): boolean {
   return now.getUTCDate() <= 2;
 }
 
-/**
- * Pages through a location's reviews. With `sinceMs`, stops early: once a
- * whole page is older than the cutoff (reviews come newest-first in
- * practice), the remaining pages cannot contain newer reviews. Locations
- * with no cached history pass no cutoff and fetch everything.
- */
+/** Pages through a location's reviews. With `sinceMs`, stops early: once
+ *  consecutive pages are entirely older than the cutoff, the remaining pages
+ *  cannot contain newer reviews. Locations with no cached history pass no
+ *  cutoff and fetch everything. */
 async function fetchReviewsForLocation(
   accessToken: string,
   accountId: string,
@@ -44,6 +42,7 @@ async function fetchReviewsForLocation(
 ): Promise<Review[]> {
   const out: Review[] = [];
   let pageToken: string | undefined;
+  let stalePages = 0;
   const baseUrl = `${REVIEWS_BASE}/accounts/${accountId}/${locationName}/reviews`;
 
   do {
@@ -58,15 +57,24 @@ async function fetchReviewsForLocation(
     const data = (await res.json()) as { reviews?: Review[]; nextPageToken?: string };
     const page = data.reviews ?? [];
     out.push(...page);
-    if (
-      sinceMs !== undefined &&
+    // The reviews list is NOT contractually sorted newest-first (out-of-order
+    // rows observed on live data), so one all-old page is not proof that the
+    // rest is older too — a single-page stop silently skipped reviews that sat
+    // after it. Require two consecutive all-old pages instead: nearly the same
+    // request budget, an order swap of <2 pages can no longer lose data.
+    const since = sinceMs; // const → narrowing reaches the closure below
+    const allOld =
+      since !== undefined &&
       page.length > 0 &&
       page.every((r) => {
         const t = r.createTime ? Date.parse(r.createTime) : NaN;
-        return Number.isNaN(t) || t < sinceMs;
-      })
-    ) {
-      break;
+        return Number.isNaN(t) || t < since;
+      });
+    if (allOld) {
+      stalePages += 1;
+      if (sinceMs !== undefined && stalePages >= 2) break;
+    } else {
+      stalePages = 0;
     }
     pageToken = data.nextPageToken;
   } while (pageToken);
@@ -87,6 +95,8 @@ async function hasColumns(
 
 export type ReviewsSyncResult = {
   synced: number;
+  /** Rows removed because Google no longer returns them (full pass only). */
+  purged?: number;
   locations: number;
   syncedAt: string;
   mode: "full" | "incremental";
@@ -143,6 +153,7 @@ export async function syncReviews(opts: ReviewsSyncOptions = {}): Promise<Review
   ]);
   const syncedAt = new Date().toISOString();
   let totalSynced = 0;
+  let totalPurged = 0;
 
   // Incremental watermark: newest cached create_time per location. Locations
   // with no cached rows fetch their entire history (brand-new shop archive).
@@ -252,10 +263,10 @@ export async function syncReviews(opts: ReviewsSyncOptions = {}): Promise<Review
             console.error(`[challenges/sync] upsert error for ${shortName}:`, error.message);
           } else {
             totalSynced += toWrite.length;
-            // Full pass is authoritative: purge rows for this location written
-            // under a previous Google account path (review ids embed
-            // `accounts/{accountId}/…`; the locations moved accounts once, so
-            // stale copies linger and double-count every DB-side aggregation).
+            // Zombie purge: rows for this location written under a previous
+            // Google account path (review ids embed `accounts/{accountId}/…`;
+            // the locations moved accounts once, so stale copies linger and
+            // double-count every DB-side aggregation).
             const del = await supabase
               .from("reviews_cache")
               .delete()
@@ -264,6 +275,47 @@ export async function syncReviews(opts: ReviewsSyncOptions = {}): Promise<Review
               .not("id", "like", `accounts/${accountId}/%`);
             if (del.error) {
               console.error(`[challenges/sync] zombie purge error for ${shortName}:`, del.error.message);
+            }
+
+            // Full pass is authoritative — reconcile the location's cache
+            // against what Google returned. Reviews the API no longer lists
+            // (removed on Google's side) must leave the cache, otherwise the
+            // stats tab drifts upward forever (≈800 rows had accumulated).
+            // Runs per location only after a successful full fetch, so a
+            // failing location is never emptied.
+            if (full) {
+              const fetchedIds = new Set(rows.map((r) => r!.id));
+              const staleIds: string[] = [];
+              for (let offset = 0; ; offset += 1000) {
+                const { data: existing, error: readErr } = await supabase
+                  .from("reviews_cache")
+                  .select("id")
+                  .eq("location_id", shortName)
+                  .eq("organization_id", DEFAULT_ORG_ID)
+                  .range(offset, offset + 999);
+                if (readErr) {
+                  console.error(`[challenges/sync] reconcile read error for ${shortName}:`, readErr.message);
+                  break;
+                }
+                for (const row of (existing ?? []) as Array<{ id: string }>) {
+                  if (!fetchedIds.has(row.id)) staleIds.push(row.id);
+                }
+                if (!existing || existing.length < 1000) break;
+              }
+              for (let i = 0; i < staleIds.length; i += 200) {
+                const chunk = staleIds.slice(i, i + 200);
+                const { error: delErr } = await supabase.from("reviews_cache").delete().in("id", chunk);
+                if (delErr) {
+                  console.error(`[challenges/sync] reconcile purge error for ${shortName}:`, delErr.message);
+                  break;
+                }
+                totalPurged += chunk.length;
+              }
+              if (staleIds.length > 0) {
+                console.log(
+                  `[challenges/sync] ${shortName}: purged ${staleIds.length} review(s) Google no longer returns`,
+                );
+              }
             }
           }
         } catch (e) {
@@ -322,5 +374,5 @@ export async function syncReviews(opts: ReviewsSyncOptions = {}): Promise<Review
       .upsert(ratingRows, { onConflict: "location_id,organization_id" });
   }
 
-  return { synced: totalSynced, locations: gbpEntries.length, syncedAt, mode: full ? "full" : "incremental" };
+  return { synced: totalSynced, purged: totalPurged, locations: gbpEntries.length, syncedAt, mode: full ? "full" : "incremental" };
 }
